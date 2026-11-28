@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Chroma Lanes</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10101a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0, u = 1, laneW = 0, left = 0;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    u = Math.min(W, H) / 400;
+    laneW = Math.min(W, 520 * u) / 3;
+    left = (W - laneW * 3) / 2;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const store = {
+    get(k) { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  };
+
+  const COLORS = ['#ff4f7b', '#ffd23f', '#3ddc97', '#4f9dff'];
+  const NAMES = ['PINK', 'YELLOW', 'GREEN', 'BLUE'];
+
+  let state = 'menu', best = store.get('cl_best');
+  let lane, laneX, orbColor, rows, speed, score, spacing, parts, pulse, overAt = 0, combo;
+
+  function lanePos(i) { return left + laneW * (i + 0.5); }
+  function orbY() { return H * 0.78; }
+
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function makeRow(y) {
+    const pick = shuffle([0, 1, 2, 3]).slice(0, 3);
+    return { y, colors: pick, passed: false };
+  }
+
+  function reset() {
+    lane = 1; laneX = lanePos(1);
+    speed = 170 * u; score = 0; combo = 0; spacing = 260 * u; parts = []; pulse = 0;
+    rows = [];
+    for (let i = 0; i < 6; i++) rows.push(makeRow(-i * spacing - 60 * u));
+    orbColor = rows[0].colors[Math.floor(Math.random() * 3)];
+  }
+  reset();
+
+  function move(d) {
+    if (state !== 'play') { if (performance.now() - overAt > 500) { state = 'play'; reset(); } return; }
+    lane = Math.max(0, Math.min(2, lane + d));
+  }
+
+  function burst(x, y, c, n, sp) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = Math.random() * sp * u;
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.6, c });
+    }
+  }
+
+  function die() {
+    state = 'over'; overAt = performance.now();
+    if (score > best) { best = score; store.set('cl_best', best); }
+    burst(laneX, orbY(), COLORS[orbColor], 50, 500);
+  }
+
+  function update(dt) {
+    for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+    parts = parts.filter(q => q.life > 0);
+    pulse = Math.max(0, pulse - dt * 3);
+    laneX += (lanePos(lane) - laneX) * Math.min(1, dt * 18);
+    if (state !== 'play') return;
+
+    speed = Math.min(520 * u, speed + dt * 5 * u);
+    for (const r of rows) r.y += speed * dt;
+
+    const oy = orbY();
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.passed && r.y >= oy) {
+        r.passed = true;
+        if (r.colors[lane] !== orbColor) { die(); return; }
+        score++; combo++; pulse = 1;
+        burst(lanePos(lane), oy, COLORS[orbColor], 16, 260);
+        const next = rows.find(n => !n.passed);
+        if (next) orbColor = next.colors[Math.floor(Math.random() * 3)];
+      }
+    }
+    if (rows[0].y > H + 40 * u) {
+      rows.shift();
+      const lastY = rows[rows.length - 1].y;
+      spacing = Math.max(170 * u, 260 * u - score * 2 * u);
+      rows.push(makeRow(lastY - spacing));
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  function draw() {
+    ctx.fillStyle = '#10101a'; ctx.fillRect(0, 0, W, H);
+    // lanes
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 ? '#161626' : '#13131f';
+      ctx.fillRect(left + laneW * i, 0, laneW, H);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 2 * u;
+    for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(left + laneW * i, 0); ctx.lineTo(left + laneW * i, H); ctx.stroke(); }
+
+    // gates
+    const gh = 22 * u;
+    for (const r of rows) {
+      for (let i = 0; i < 3; i++) {
+        const c = COLORS[r.colors[i]];
+        ctx.globalAlpha = r.passed ? 0.25 : 1;
+        ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = r.passed ? 0 : 14 * u;
+        roundRect(left + laneW * i + 6 * u, r.y - gh / 2, laneW - 12 * u, gh, 8 * u); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // orb
+    if (state !== 'over') {
+      const c = COLORS[orbColor], oy = orbY(), rad = (20 + pulse * 6) * u;
+      ctx.shadowColor = c; ctx.shadowBlur = 30 * u; ctx.fillStyle = c;
+      ctx.beginPath(); ctx.arc(laneX, oy, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.arc(laneX - rad * 0.3, oy - rad * 0.3, rad * 0.28, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    for (const q of parts) { ctx.globalAlpha = Math.max(0, q.life * 1.6); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 4 * u, 4 * u); }
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    if (state === 'play') {
+      ctx.font = `bold ${34 * u}px system-ui, sans-serif`; ctx.fillText(score, W / 2, 60 * u);
+      ctx.font = `bold ${14 * u}px system-ui, sans-serif`; ctx.fillStyle = COLORS[orbColor];
+      ctx.fillText('MATCH ' + NAMES[orbColor], W / 2, H * 0.9);
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${40 * u}px system-ui, sans-serif`;
+      ctx.fillText(state === 'menu' ? 'CHROMA LANES' : 'WRONG COLOR', W / 2, H * 0.4);
+      ctx.font = `${18 * u}px system-ui, sans-serif`;
+      ctx.fillText(state === 'over' ? `Score ${score}   ·   Best ${best}` : `Best ${best}`, W / 2, H * 0.48);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText('Tap left / right (or swipe) to switch lanes', W / 2, H * 0.56);
+      ctx.fillText('Pass only through your orb\'s color', W / 2, H * 0.6);
+    }
+  }
+
+  let last = performance.now();
+  function loop(t) {
+    const dt = Math.min(0.033, (t - last) / 1000); last = t;
+    update(dt); draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  let sx = null;
+  cv.addEventListener('touchstart', e => { e.preventDefault(); sx = e.touches[0].clientX; }, { passive: false });
+  cv.addEventListener('touchend', e => {
+    e.preventDefault();
+    const x = e.changedTouches[0].clientX;
+    if (sx !== null && Math.abs(x - sx) > 30) move(x > sx ? 1 : -1);
+    else move(x > W / 2 ? 1 : -1);
+    sx = null;
+  }, { passive: false });
+  cv.addEventListener('mousedown', e => move(e.clientX > W / 2 ? 1 : -1));
+  window.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1);
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1);
+    else if (e.code === 'Space') move(0);
+  });
+})();
+</script>
+</body>
+</html>

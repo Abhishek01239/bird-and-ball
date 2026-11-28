@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.abhishek.games'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.abhishek.games'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // One flavor per game: each builds its own APK with its own name, icon and HTML.
+    flavorDimensions 'game'
+    productFlavors {
+        gravityflip {
+            dimension 'game'
+            applicationIdSuffix '.gravityflip'
+            resValue 'string', 'app_name', 'Gravity Flip'
+        }
+        chromalanes {
+            dimension 'game'
+            applicationIdSuffix '.chromalanes'
+            resValue 'string', 'app_name', 'Chroma Lanes'
+        }
+        orbithop {
+            dimension 'game'
+            applicationIdSuffix '.orbithop'
+            resValue 'string', 'app_name', 'Orbit Hop'
+        }
+    }
+
+    sourceSets {
+        gravityflip { assets.srcDirs = ['../../games/gravity-flip'] }
+        chromalanes { assets.srcDirs = ['../../games/chroma-lanes'] }
+        orbithop    { assets.srcDirs = ['../../games/orbit-hop'] }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

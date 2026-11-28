@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Gravity Flip</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f1a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0, u = 1, top = 0, bot = 0;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    u = Math.min(W, H) / 400;
+    top = H * 0.18; bot = H * 0.82;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const store = {
+    get(k) { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+  };
+
+  let state = 'menu';
+  let best = store.get('gf_best');
+  let p, obs, parts, stars, speed, dist, nextGap, flash, shake, overAt = 0;
+
+  function reset() {
+    const s = 22 * u;
+    p = { x: W * 0.25, y: bot - s, s, vy: 0, dir: 1, grounded: true, rot: 0 };
+    obs = []; parts = [];
+    speed = 260 * u; dist = 0; nextGap = 300 * u; flash = 0; shake = 0;
+  }
+  stars = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.7 }));
+  reset();
+
+  function flip() {
+    if (state !== 'play') { state = 'play'; reset(); return; }
+    if (!p.grounded) return;
+    p.dir *= -1; p.grounded = false; p.vy = -p.dir * 120 * u;
+    for (let i = 0; i < 12; i++) {
+      parts.push({ x: p.x + p.s / 2, y: p.y + p.s / 2, vx: (Math.random() - 0.5) * 300 * u,
+        vy: (Math.random() - 0.5) * 300 * u, life: 0.5, c: '#5ef2ff' });
+    }
+  }
+
+  function spawn() {
+    const corridor = bot - top;
+    const onFloor = Math.random() < 0.5;
+    const w = (30 + Math.random() * 60) * u;
+    const h = corridor * (0.22 + Math.random() * 0.33);
+    obs.push({ x: W + 10, w, h, onFloor });
+    // occasionally a quick double on the opposite side
+    let extra = w;
+    if (dist > 2500 * u && Math.random() < 0.3) {
+      const off = w + speed * (0.75 + Math.random() * 0.25);
+      obs.push({ x: W + 10 + off, w: 30 * u, h: corridor * 0.3, onFloor: !onFloor });
+      extra = off + 30 * u;
+    }
+    // gaps are measured in seconds of travel so difficulty stays fair as speed rises
+    const minGap = speed * Math.max(0.7, 1.3 - dist / (30000 * u));
+    nextGap = extra + minGap + Math.random() * speed * 0.6;
+  }
+
+  function die() {
+    state = 'over'; shake = 0.35; flash = 1; overAt = performance.now();
+    const score = Math.floor(dist / (10 * u));
+    if (score > best) { best = score; store.set('gf_best', best); }
+    for (let i = 0; i < 40; i++) {
+      parts.push({ x: p.x + p.s / 2, y: p.y + p.s / 2, vx: (Math.random() - 0.5) * 700 * u,
+        vy: (Math.random() - 0.5) * 700 * u, life: 0.9, c: i % 2 ? '#ff4f7b' : '#ffd23f' });
+    }
+  }
+
+  function update(dt) {
+    for (const s of stars) { s.x -= dt * 0.05 * s.z * (state === 'play' ? speed / (260 * u) : 0.4); if (s.x < 0) { s.x = 1; s.y = Math.random(); } }
+    for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+    parts = parts.filter(q => q.life > 0);
+    flash = Math.max(0, flash - dt * 3); shake = Math.max(0, shake - dt);
+    if (state !== 'play') return;
+
+    speed = Math.min(520 * u, speed + dt * 6 * u);
+    dist += speed * dt;
+    nextGap -= speed * dt;
+    if (nextGap <= 0) spawn();
+
+    p.vy += p.dir * 2600 * u * dt;
+    p.y += p.vy * dt;
+    if (!p.grounded) p.rot += dt * 10 * p.dir;
+    if (p.y + p.s >= bot) { p.y = bot - p.s; p.vy = 0; if (!p.grounded && p.dir === 1) land(); }
+    if (p.y <= top) { p.y = top; p.vy = 0; if (!p.grounded && p.dir === -1) land(); }
+
+    for (const o of obs) o.x -= speed * dt;
+    obs = obs.filter(o => o.x + o.w > -20);
+
+    const m = p.s * 0.15;
+    for (const o of obs) {
+      const oy = o.onFloor ? bot - o.h : top;
+      if (p.x + m < o.x + o.w && p.x + p.s - m > o.x && p.y + m < oy + o.h && p.y + p.s - m > oy) { die(); break; }
+    }
+  }
+  function land() { p.grounded = true; p.rot = 0; }
+
+  function draw() {
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * 14 * u * shake, (Math.random() - 0.5) * 14 * u * shake);
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#120a2a'); g.addColorStop(1, '#0b1a2e');
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+    for (const s of stars) { ctx.fillStyle = `rgba(255,255,255,${0.3 * s.z})`; ctx.fillRect(s.x * W, s.y * H, 2 * s.z * u, 2 * s.z * u); }
+
+    // rails
+    ctx.fillStyle = '#1d2b4f';
+    ctx.fillRect(0, 0, W, top); ctx.fillRect(0, bot, W, H - bot);
+    ctx.strokeStyle = '#5ef2ff'; ctx.lineWidth = 3 * u; ctx.shadowColor = '#5ef2ff'; ctx.shadowBlur = 12 * u;
+    ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(W, top); ctx.moveTo(0, bot); ctx.lineTo(W, bot); ctx.stroke();
+
+    // obstacles with spikes
+    ctx.shadowColor = '#ff4f7b';
+    for (const o of obs) {
+      const oy = o.onFloor ? bot - o.h : top;
+      ctx.fillStyle = '#3a1030'; ctx.fillRect(o.x, oy, o.w, o.h);
+      ctx.strokeStyle = '#ff4f7b'; ctx.strokeRect(o.x, oy, o.w, o.h);
+      const n = Math.max(1, Math.round(o.w / (14 * u))), sw = o.w / n, sh = 10 * u;
+      ctx.fillStyle = '#ff4f7b'; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = o.x + i * sw;
+        if (o.onFloor) { ctx.moveTo(x, oy); ctx.lineTo(x + sw / 2, oy - sh); ctx.lineTo(x + sw, oy); }
+        else { ctx.moveTo(x, oy + o.h); ctx.lineTo(x + sw / 2, oy + o.h + sh); ctx.lineTo(x + sw, oy + o.h); }
+      }
+      ctx.fill();
+    }
+
+    // player
+    if (state !== 'over') {
+      ctx.shadowColor = '#5ef2ff'; ctx.shadowBlur = 18 * u;
+      ctx.save(); ctx.translate(p.x + p.s / 2, p.y + p.s / 2); ctx.rotate(p.rot);
+      ctx.fillStyle = '#5ef2ff'; ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s);
+      ctx.fillStyle = '#0b0f1a'; const e = p.s * 0.18;
+      ctx.fillRect(p.s * 0.08, -p.s * 0.22 * p.dir, e, e);
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+    for (const q of parts) { ctx.globalAlpha = Math.max(0, q.life * 1.5); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 4 * u, 4 * u); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (flash > 0) { ctx.fillStyle = `rgba(255,79,123,${flash * 0.35})`; ctx.fillRect(0, 0, W, H); }
+
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    const score = Math.floor(dist / (10 * u));
+    if (state === 'play') {
+      ctx.font = `bold ${28 * u}px system-ui, sans-serif`; ctx.fillText(score, W / 2, top * 0.6);
+    } else {
+      ctx.font = `bold ${40 * u}px system-ui, sans-serif`;
+      ctx.fillText(state === 'menu' ? 'GRAVITY FLIP' : 'GAME OVER', W / 2, H * 0.42);
+      ctx.font = `${18 * u}px system-ui, sans-serif`;
+      if (state === 'over') ctx.fillText(`Score ${score}   ·   Best ${best}`, W / 2, H * 0.5);
+      else ctx.fillText(`Best ${best}`, W / 2, H * 0.5);
+      ctx.fillStyle = '#5ef2ff';
+      ctx.fillText('Tap to flip gravity — dodge the spikes', W / 2, H * 0.58);
+    }
+  }
+
+  let last = performance.now();
+  function loop(t) {
+    const dt = Math.min(0.033, (t - last) / 1000); last = t;
+    update(dt); draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  const press = e => {
+    e.preventDefault();
+    if (state === 'over' && performance.now() - overAt < 500) return;
+    flip();
+  };
+  cv.addEventListener('touchstart', press, { passive: false });
+  cv.addEventListener('mousedown', press);
+  window.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') press(e); });
+})();
+</script>
+</body>
+</html>

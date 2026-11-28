@@ -1,0 +1,55 @@
+name: Build game APKs
+
+on:
+  push:
+    branches: [main]
+    paths: ['games/**', 'android/**', '.github/workflows/build-apks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APKs (one per game)
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/gravityflip/debug/*.apk out/gravity-flip.apk
+          cp android/app/build/outputs/apk/chromalanes/debug/*.apk out/chroma-lanes.apk
+          cp android/app/build/outputs/apk/orbithop/debug/*.apk out/orbit-hop.apk
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-apks
+          path: out/*.apk
+
+      - name: Publish to the "games" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: games-latest
+          name: Mini Games (Android APKs)
+          body: |
+            Sideload these on Android 8.0+ (allow "Install unknown apps" for your browser or file manager).
+            - gravity-flip.apk
+            - chroma-lanes.apk
+            - orbit-hop.apk
+          files: out/*.apk
+          make_latest: true
