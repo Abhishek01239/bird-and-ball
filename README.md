@@ -46,3 +46,8 @@ android/          Android WebView wrapper (Gradle, one flavor per game)
 flappy_bird.py    Pygame
 dodge_ball.py     Pygame
 ```
+
+---
+
+## 💰 Ads (AdMob)
+The Android builds show a banner and an interstitial (every 3rd game over) using Google AdMob. The IDs in `MainActivity.java` and `AndroidManifest.xml` are Google's **test** IDs. Replace them with your AdMob IDs before a real release.

@@ -76,6 +76,7 @@
 
   function die() {
     state = 'over'; shake = 0.35; flash = 1; overAt = performance.now();
+    if (window.Android && Android.onGameOver) Android.onGameOver();
     const score = Math.floor(dist / (10 * u));
     if (score > best) { best = score; store.set('gf_best', best); }
     for (let i = 0; i < 40; i++) {

@@ -72,6 +72,7 @@
 
   function die() {
     state = 'over'; overAt = performance.now();
+    if (window.Android && Android.onGameOver) Android.onGameOver();
     if (score > best) { best = score; store.set('cl_best', best); }
     burst(laneX, orbY(), COLORS[orbColor], 50, 500);
   }

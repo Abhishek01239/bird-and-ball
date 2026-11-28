@@ -91,6 +91,7 @@
 
   function die() {
     state = 'over'; overAt = performance.now();
+    if (window.Android && Android.onGameOver) Android.onGameOver();
     if (score > best) { best = score; store.set('oh_best', best); }
     burst(ship.x, ship.y, 0, 40, 400);
   }
