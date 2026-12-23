@@ -9,7 +9,7 @@ const Z := [
 	{sky = "waste", ra = .1, dir = Vector3(-.62, .50, .34), sun = Color(1., .86, .66), se = 3.0, e = 1.0, hz = Color(.82, .68, .54), fd = .0022, amb = Vector3(.60, .52, .46), wet = .05, far = 3},
 	{sky = "table2", ra = .0, dir = Vector3(.45, .66, .40), sun = Color(1., .96, .88), se = 2.9, e = 1.08, hz = Color(.60, .78, .90), fd = .0014, amb = Vector3(.46, .60, .72), wet = .3, far = 4},
 	{sky = "evening", ra = .35, tint = Color(.78, .66, 1.25), dir = Vector3(-.50, .42, .46), sun = Color(.86, .74, 1.), se = 2.0, e = .85, hz = Color(.42, .30, .62), fd = .0034, amb = Vector3(.42, .40, .70), wet = .5, far = 5, stars = .55, planet = 1., aurora = .8},
-	{sky = "dusk", ra = .15, tint = Color(1.12, .84, .74), dir = Vector3(.55, .34, .42), sun = Color(1., .62, .38), se = 2.3, e = .85, hz = Color(.52, .32, .24), fd = .0036, amb = Vector3(.52, .40, .36), wet = .2, far = 6}]
+	{sky = "dusk", ra = .15, tint = Color(1.25, .74, .58), dir = Vector3(.55, .34, .42), sun = Color(1., .62, .38), se = 2.3, e = .85, hz = Color(.155, .078, .062), fd = .0032, amb = Vector3(.52, .40, .36), wet = .2, far = 6}]
 const NF := 7
 var env := Environment.new()
 var dome := MeshInstance3D.new()
@@ -146,7 +146,7 @@ func _far(i: int) -> Node3D:
 	elif i == 5:
 		_range(root, "alps", func(h: float, d: float) -> float: return h * 1.15 - 40. + d * 30., "cliff_side", Color(.42, .28, .62), Color(.55, .90, .95), Color(.16, .22, .30), 150., .4)
 	elif i == 6:
-		_range(root, "alps", func(h: float, d: float) -> float: return h * .8 - 36. + d * 24., "dark_rock", Color(.26, .20, .19), Color(.9, .3, .1), Color(.13, .10, .09), 999., .3)
+		_range(root, "alps", func(h: float, d: float) -> float: return h * .8 - 36. + d * 24., "dark_rock", Color(.075, .050, .045), Color(.9, .3, .1), Color(.13, .10, .09), 999., .3)
 	else:
 		_range(root, "hills", func(h: float, d: float) -> float: return h * .5 - 34. + d * 10., "lichen_rock", Color(.30, .33, .33), Color.WHITE, Color(.10, .14, .09), 999., 1.)
 		_town(root, i)

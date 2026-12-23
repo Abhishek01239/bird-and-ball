@@ -5,7 +5,7 @@ const KINDS := {
 	moss_colossus = {name = "Mossback Ancient", s = 5.4, c = Color(.30, .36, .18), b = Color(.45, .36, .24), g = Color(.75, 1, .35), leg = 2.5, body = 1.05, neck = 1.3, fur = 1.2, horn = "antler", skin = 1},
 	dune_colossus = {name = "Dune Strider", s = 5.2, c = Color(.78, .56, .36), b = Color(.92, .76, .54), g = Color(1, .7, .2), leg = 3.0, body = .82, neck = 1.7, fur = 0., horn = "crest", skin = 0},
 	void_colossus = {name = "Starhide Walker", s = 5.4, c = Color(.22, .16, .42), b = Color(.45, .28, .62), g = Color(.3, 1, .9), leg = 3.1, body = .85, neck = 1.2, fur = 0., horn = "crest", skin = 0},
-	frost_stalker = {name = "Whiteout Stalker", s = 1.25, c = Color(.68, .73, .80), b = Color(.36, .42, .52), g = Color(.35, .85, 1), leg = 1.25, body = .62, neck = .55, fur = .8, horn = "none", skin = 1},
+	frost_stalker = {name = "Whiteout Stalker", s = 1.25, c = Color(.44, .49, .56), b = Color(.22, .27, .36), g = Color(.35, .85, 1), leg = 1.25, body = .62, neck = .55, fur = .8, horn = "none", skin = 1},
 	forest_stalker = {name = "Thornback Prowler", s = 1.35, c = Color(.20, .17, .13), b = Color(.42, .32, .20), g = Color(1, .65, .15), leg = 1.3, body = .64, neck = .55, fur = .8, horn = "spine", skin = 1}}
 var kind := ""
 var info: Dictionary

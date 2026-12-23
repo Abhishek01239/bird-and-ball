@@ -15,6 +15,8 @@ func _ready() -> void:
 		a[p[0]] = p[1] if p.size() > 1 else "1"
 	if a.get("part", "route") == "route":
 		route(int(a.get("seed", "1")), float(a.get("len", "5000")))
+	elif a.part == "wild":
+		await wild()
 	else:
 		await flow()
 	print("%s: %d checks, %d failed" % [a.get("part", "route"), n, bad])
@@ -212,6 +214,62 @@ func flow() -> void:
 	G.to_menu()
 	await wait(.2)
 	ok(G.st == G.MENU, "back to menu")
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
+
+## Every encounter from start to finish: the marked spots hurt, moving out of them does not, rides start on a tap and end safely.
+func wild() -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	for q in [["dragon", "fire", 8, 1], ["dragon", "ice", 4, 1], ["dragon", "storm", 0, 1], ["dragon", "elder", 2, 1], ["dragon", "aurora", 7, 1], ["whale", "", 6, 1], ["jelly", "", 7, 1], ["strike", "sand_worm", 5, 0], ["strike", "ember_worm", 8, 0], ["strike", "sea_serpent", 6, 0], ["stalker", "forest_stalker", 2, 0], ["stalker", "frost_stalker", 4, 0], ["colossus", "moss_colossus", 2, 0], ["colossus", "frost_colossus", 4, 0], ["colossus", "dune_colossus", 5, 0], ["colossus", "void_colossus", 7, 0], ["meteors", "", 8, 0]]:
+		var nm := "%s %s" % [q[0], q[1]]
+		G.W.planner.force_ev = "%s:%s" % [q[0], q[1]]
+		G.W.planner.force_zone = q[2]
+		G.new_world()
+		G.start()
+		G.P.god = true
+		G.P.bot = true
+		var g := 0.
+		while G.E.ev == "" and g < 25.:
+			await get_tree().process_frame
+			g += 1 / 60.
+		ok(G.E.ev == q[0], nm + " starts")
+		var rides0: int = G.E.stat.rides
+		var rode := false
+		var low := 0.
+		g = 0.
+		while G.E.ev == q[0] and g < 45.:
+			await get_tree().process_frame
+			g += 1 / 60.
+			if G.P.ride:
+				rode = true
+				low = minf(low, G.P.h - G.W.T.y(G.P.s))
+		ok(G.E.ev != q[0] and g < 44., nm + " ends (%.0f s)" % g)
+		ok(G.W.haz.is_empty() and G.E.marks.is_empty() and G.E.prompt == "", nm + " leaves nothing behind")
+		ok(G.E.stat.hits <= 1, nm + " can be dodged (%d hits)" % G.E.stat.hits)
+		if q[3]:
+			ok(rode and G.E.stat.rides == rides0 + 1, nm + " can be ridden")
+			ok(low > -1.5, nm + " ride stays above the water")
+			await wait(4.)
+			ok(not G.P.ride and G.P.alive and not G.P.air_t > 4., nm + " sets the rider down")
+		G.to_menu()
+		await wait(.1)
+	# standing still in a marked lane costs a chamber
+	G.W.planner.force_ev = "dragon:fire"
+	G.W.planner.force_zone = 8
+	G.new_world()
+	G.start()
+	G.P.god = false
+	G.P.bot = false
+	G.P.safe = 0.
+	G.E.begin("meteors", "")
+	G.W.haz.append({s = G.P.s + 6., x = G.P.x, hw = 9., hl = 2., top = 9., armed = true})
+	await wait(.95)
+	ok(G.P.chambers == 2, "a strike costs one chamber (%d left)" % G.P.chambers)
 	Save.d = before
 	G.queue_free()
 	await wait(.1)

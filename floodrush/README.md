@@ -1,13 +1,13 @@
 # Frostline Dash: Flood Rush
 
-Endless water-riding adventure for Android, portrait. A small animal in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks and a frozen valley. Godot 4.4.1, GDScript, no plugins.
+Endless water-riding adventure for Android, portrait. A small animal in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks, a frozen valley, red canyons, tide islands, an alien reach and ember fields, with the dragons, giants, serpents and whale of Frostline: Wild Dimension living in them. Godot 4.4.1, GDScript, no plugins.
 
 ## Controls
 
 | Gesture | Action |
 |---|---|
 | Drag left / right | Steer (follows the finger) |
-| Flick up, or tap | Hop |
+| Flick up, or tap | Hop; with a creature's prompt on screen, tap to mount, surf or float |
 | Flick down | Duck (drop faster while airborne) |
 | Hold, or press the round gauge | Boost |
 
@@ -22,6 +22,24 @@ The gauge shows the three air chambers and the boost charge. Losing all three ch
 | Spring Melt | rapids, a gorge with rockfall, waterfalls, trestle bridges, fallen trunks |
 | Ironworks | canals, flooded mill halls with turning machinery and falling beams, big pipes, a water wheel |
 | Frost Valley | meltwater and ice, fences, hay bales, ride-through barns, snowy gorge |
+| Red Canyon | rapids between sandstone walls, natural arches, mesas on the horizon |
+| Tide Isles | open sea with islands, stacks, a marked channel |
+| Alien Reach | glowing water, crystals, veined rock, aurora |
+| Ember Fields | basalt columns, lava veins and lava falls |
+
+The menu's place picker sets where a run starts; the route then tours the others.
+
+## Creatures (`scripts/wild.gd`)
+
+| Encounter | What happens |
+|---|---|
+| Five dragons | Dodge marked lanes of breath, then tap to ride the tired dragon over the route |
+| Four colossi | Ride between the walking legs |
+| Two worms, sea serpent | Dodge the ringed strikes |
+| Two stalkers | Dodge the pounce lane |
+| Whale | It breaches; tap to surf its swell |
+| Gravity bloom | Tap to float in its field |
+| Falling fire | Read the rings |
 
 ## Code map (`scripts/`)
 
@@ -39,6 +57,9 @@ The gauge shows the three air chambers and the boost charge. Losing all three ch
 | `sky_light.gd` | Skies, sun, fog, exposure per zone |
 | `quality.gd` | Low / Medium / High and automatic resolution |
 | `audio_manager.gd`, `save_system.gd`, `game_ui.gd` | Sound, profile, screens |
+| `wild.gd` | Creature encounters, rides, telegraphs, distant life |
+| `creature.gd`, `dragon.gd`, `beasts.gd`, `serpents.gd`, `drifters.gd` | Creature bodies and animation |
+| `zone_far.gd` | Scenery of the canyon, isles, alien and ember places |
 | `bot.gd`, `qa.gd` | Autopilot and screenshot tools, active only with command-line arguments |
 
 The section data a builder writes is the same data the physics reads, so what you see is what you hit.
@@ -55,7 +76,7 @@ Autopilot soak:
 godot --headless --fixed-fps 60 --path . -- --qa --bot --seed=21 --secs=170
 ```
 
-Useful arguments: `--zone=0..4`, `--force=street` (repeat one rooftop piece), `--god`, `--q=0..2`, `--log`.
+Useful arguments: `--zone=0..8`, `--ev=dragon:fire` (which creature appears), `--perf` (script time per frame; run with `--max-fps 60`), `--force=street` (repeat one rooftop piece), `--god`, `--q=0..2`, `--log`.
 
 ## Build
 

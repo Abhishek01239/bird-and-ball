@@ -94,7 +94,7 @@ func build(k: String) -> Drifter:
 		bone("s0", "", Vector3.ZERO)
 		bone("rim", "s0", Vector3(0, -.2, 0))
 		var rg := []
-		for p in [[-.45, 1.75, 1], [-.1, 1.95, 1], [.4, 1.7, 1], [.9, 1.2, 0], [1.25, .6, 0], [1.35, .03, 0]]:
+		for p in [[-.45, 1.75, 1], [-.1, 1.95, 1], [.15, 1.88, 1], [.4, 1.72, 1], [.65, 1.50, 0], [.88, 1.22, 0], [1.07, .90, 0], [1.21, .57, 0], [1.29, .27, 0], [1.32, .02, 0]]:
 			rg.append({p = Vector3(0, p[0], 0), r = Vector3.RIGHT, u = Vector3.BACK, x = p[1], y = p[1], c = Color(C.lerp(info.b, (p[0] + .4) / 1.8), .45 if p[2] else .6), b0 = ids.rim if p[2] else 0})
 		B.loft(rg, 22, false, 1., 4.)
 		B.bind(0)

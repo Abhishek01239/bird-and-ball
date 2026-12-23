@@ -22,6 +22,9 @@ var prompt := ""
 var rng := RandomNumberGenerator.new()
 var fire: GPUParticles3D
 var glow := OmniLight3D.new()
+var wall := MeshInstance3D.new() ## burning lanes
+var beam := MeshInstance3D.new() ## breath from jaw to water
+var burn := 0.
 var rocks: Array = []
 var amb: Creature
 var am := {}
@@ -36,14 +39,25 @@ func setup(g: Node) -> void:
 	G = g
 	P = g.P
 	W = g.W
-	fire = FX.make(170, .55, 1.5)
+	for q: MeshInstance3D in [wall, beam]:
+		q.mesh = ArrayMesh.new()
+		q.material_override = _fire_mat(Color(1, .38, .06))
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.extra_cull_margin = 100.
+		q.visible = false
+		add_child(q)
+	beam.material_override.set_shader_parameter("speed", 5.)
+	beam.material_override.set_shader_parameter("len", 7.)
+	fire = FX.make(150, .7, .22)
 	var m: ParticleProcessMaterial = fire.process_material
 	m.direction = Vector3.UP
 	m.spread = 22.
 	m.initial_velocity_min = 2.
 	m.initial_velocity_max = 7.
 	m.gravity = Vector3(0, 5, 0)
-	m.scale_curve = FX.curve(.5, 1.2, .3)
+	m.scale_curve = FX.curve(1., .8, .2)
+	m.turbulence_enabled = true
+	m.turbulence_noise_strength = 1.5
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	fire.emitting = false
 	add_child(fire)
@@ -75,6 +89,9 @@ func _clear() -> void:
 		prop.queue_free()
 		prop = null
 	fire.emitting = false
+	wall.visible = false
+	beam.visible = false
+	burn = 0.
 	glow.visible = false
 	prompt = ""
 	ev = ""
@@ -358,7 +375,9 @@ func _dragon(dt: float) -> void:
 					h.s = P.s + 14.
 					lay(marks[i], P.s - 4., P.s + 32., h.x, 4.2 if i == 0 else 3.4)
 				var on := cy > T and cy < T + .75
-				g.look = g.look.lerp(Vector2(clampf((aim - d.x) * .06, -.6, .6), -.25), minf(1., dt * 5.))
+				g.look = g.look.lerp(Vector2(clampf((d.x - aim) * .05, -.5, .5), -.78), minf(1., dt * 5.))
+				burn = move_toward(burn, 1. if on else 0., dt * (5. if on else 3.5))
+				_blaze(g, cy - T)
 				g.breath = move_toward(g.breath, 1. if cy > T - .25 and cy < T + .75 else (.45 if cy < T else 0.), dt * 5.)
 				if on:
 					if not W.haz[0].armed:
@@ -369,10 +388,14 @@ func _dragon(dt: float) -> void:
 					var h0: Dictionary = W.haz[0]
 					fire.transform = W.T.frame(P.s + 13., h0.x, base(P.s + 13.) + .5)
 					fire.rotation.x = atan(W.T.slope(P.s + 13.))
-					light(W.T.pos(P.s + 9., h0.x, base(P.s) + 3.), g.info.g, 6.)
+					light(W.T.pos(P.s + 9., h0.x, base(P.s) + 3.), g.info.g, 8.)
 					shake(.28)
 				elif cy >= T + .75:
 					fire.emitting = false
+					if burn > 0.:
+						for h in W.haz:
+							h.armed = false
+						return _dragon_end(g, dt)
 					for m in marks.duplicate():
 						unmark(m)
 					W.haz.clear()
@@ -385,6 +408,8 @@ func _dragon(dt: float) -> void:
 				G.U.banner("It's tiring", "Tap to leap onto its back")
 				prompt = "MOUNT"
 				g.do_roar(2.)
+			wall.visible = false
+			beam.visible = false
 			g.breath = move_toward(g.breath, 0., dt * 4.)
 			g.glide = lerpf(g.glide, .7, minf(1., dt * 2.))
 			g.look = g.look.lerp(Vector2.ZERO, minf(1., dt * 3.))
@@ -445,10 +470,87 @@ func _dragon(dt: float) -> void:
 	if g and ev != "":
 		g.animate(dt)
 
+## let the last flames die before the next lane is marked
+func _dragon_end(g: Dragon, dt: float) -> void:
+	for m in marks:
+		m.visible = false
+	g.breath = move_toward(g.breath, 0., dt * 5.)
+	g.animate(dt)
+
+func _fire_mat(col: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/flame.gdshader")
+	m.set_shader_parameter("col", col)
+	return m
+
+func _sheet(q: MeshInstance3D, v: PackedVector3Array, u: PackedVector2Array, k: PackedColorArray, rows: int) -> void:
+	var ix := PackedInt32Array()
+	for r in v.size() / (rows * 2):
+		for i in rows - 1:
+			var a := r * rows * 2 + i * 2
+			ix.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	var A := []
+	A.resize(Mesh.ARRAY_MAX)
+	A[Mesh.ARRAY_VERTEX] = v
+	A[Mesh.ARRAY_TEX_UV] = u
+	A[Mesh.ARRAY_COLOR] = k
+	A[Mesh.ARRAY_INDEX] = ix
+	var am_: ArrayMesh = q.mesh
+	am_.clear_surfaces()
+	am_.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
+
+## fire standing on every marked lane, spreading toward the player, and the breath that lights it
+func _blaze(g: Dragon, since: float) -> void:
+	wall.visible = burn > 0.
+	beam.visible = burn > 0. and since < .8
+	if burn <= 0. or W.haz.is_empty():
+		return
+	for q in [wall, beam]:
+		q.material_override.set_shader_parameter("col", g.info.g)
+		q.material_override.set_shader_parameter("amt", burn)
+	var v := PackedVector3Array()
+	var u := PackedVector2Array()
+	var k := PackedColorArray()
+	const R := 15
+	var front := lerpf(30., -3., smoothstep(0., .22, since))
+	for h in W.haz:
+		for j in 4:
+			var x: float = h.x + (j - 1.5) * h.hw * .56
+			for i in R:
+				var a := lerpf(front, 31., i / float(R - 1))
+				var s := P.s + a
+				var p := W.T.pos(s, x + sin(a * 1.3 + j * 2.) * .25, base(s) + swell(s) - .25)
+				var hh := (2.6 + .7 * sin(a * .8 + j * 1.7)) * (.55 + .45 * burn)
+				var e := smoothstep(front, front + 3., a) * smoothstep(31., 27., a)
+				v.append_array([p, p + Vector3(0, hh, 0)])
+				u.append_array([Vector2(s, 0), Vector2(s, 1)])
+				k.append_array([Color(j * .23, .5, 0, e), Color(j * .23, .5, 0, e)])
+	_sheet(wall, v, u, k, R)
+	v.clear()
+	u.clear()
+	k.clear()
+	var m := g.bone_pos("head", Vector3(0, -.15, -1.6))
+	var hit := maxf(front, 2.) + 4.
+	var to := W.T.pos(P.s + hit, W.haz[0].x, base(P.s + hit) + .4)
+	var dir := (to - m)
+	var sx := dir.cross(Vector3.UP).normalized()
+	var sy := sx.cross(dir).normalized()
+	for j in 3:
+		var w := sx.rotated(dir.normalized(), PI * j / 3.)
+		for i in 9:
+			var a := i / 8.
+			var p := m + dir * a + sy * sin(a * PI) * 1.2
+			var r := lerpf(.4, 2.5, pow(a, .8))
+			for side_ in [-1., 1.]:
+				v.append(p + w * r * side_)
+				u.append(Vector2(side_ * r, a * .5 + .05))
+				k.append(Color(j * .31, side_ * .5 + .5, 0, 1.))
+	_sheet(beam, v, u, k, 9)
+
 func _flame(col: Color, w: float) -> void:
 	var m: ParticleProcessMaterial = fire.process_material
 	m.emission_box_extents = Vector3(w * .8, .2, 15.)
-	m.color_ramp = FX.ramp(Color(1, .96, .8, .55), Color(col, .42), Color(col.darkened(.5), 0))
+	m.color_ramp = FX.ramp(Color(1, .9, .6, .95), Color(col, .9), Color(col.darkened(.5), 0))
 	fire.restart()
 	fire.emitting = true
 
@@ -745,8 +847,8 @@ func _make_wave() -> void:
 			for j in C + 1:
 				var x := lerpf(-62., 62., j / float(C))
 				var e := smoothstep(62., 34., absf(x))
-				var crest := smoothstep(.72, 1., h) * .75
-				g.vert(B, Vector3(x, h * e, z), Vector3(0, 1, sl * 5. * e).normalized(), Vector3.RIGHT, Color(.9, .8, crest * e, 1.), Vector2(x, -z))
+				var crest := smoothstep(.80, 1., h) * .34 + smoothstep(.10, .0, h) * .1
+				g.vert(B, Vector3(x, h * e, z), Vector3(0, 1, sl * 3. * e).normalized(), Vector3.RIGHT, Color(.9, .8, crest * e, 1.), Vector2(x, -z))
 		for i in R:
 			for j in C:
 				var a := i * (C + 1) + j
@@ -846,13 +948,24 @@ func _drop(s: float, x: float) -> void:
 	m.scale = Vector3.ONE * (1.5 / maxf(.2, ZoneFar.box.r_e0.size.x))
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
-	var f := FX.make(46, .6, 1.3)
-	var pm: ParticleProcessMaterial = f.process_material
-	pm.gravity = Vector3(0, 3, 0)
-	pm.initial_velocity_max = 1.5
-	pm.spread = 180.
-	pm.scale_curve = FX.curve(1.3, .9, .1)
-	pm.color_ramp = FX.ramp(Color(1, .92, .6, .6), Color(1, .42, .08, .42), Color(.3, .05, .02, 0))
+	var f := MeshInstance3D.new()
+	f.mesh = ArrayMesh.new()
+	f.material_override = _fire_mat(Color(1, .40, .07))
+	f.material_override.set_shader_parameter("speed", 4.)
+	f.material_override.set_shader_parameter("len", 4.)
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var v := PackedVector3Array()
+	var u := PackedVector2Array()
+	var k := PackedColorArray()
+	for j in 3:
+		var w := Vector3.RIGHT.rotated(Vector3.FORWARD, PI * j / 3.)
+		for i in 7:
+			var e := i / 6.
+			for sd in [-1., 1.]:
+				v.append(Vector3(0, 0, -1.6 + e * 13.) + w * sd * lerpf(2.1, .8, e))
+				u.append(Vector2(sd * 1.4, .06 + e * .94))
+				k.append(Color(j * .31, sd * .5 + .5, 0, 1))
+	_sheet(f, v, u, k, 7)
 	add_child(f)
 	var r := ring(Color(1, .5, .12), 2.4)
 	put(r, s, x)
@@ -869,9 +982,11 @@ func _rocks(dt: float) -> void:
 			r.node.position = W.T.pos(r.s + 16. * (1. - q), r.x + 9. * (1. - q) * side, base(r.s) + 42. * (1. - q))
 			r.node.rotate_x(dt * 7.)
 			r.fx.position = r.node.position
+			var F := W.T.frame(r.s, 0., 0.).basis
+			r.fx.look_at(r.node.position + F.z * 16. - F.x * 9. * side - Vector3(0, 42., 0))
 		elif r.node.visible:
 			r.node.visible = false
-			r.fx.emitting = false
+			r.fx.visible = false
 			r.h.armed = true
 			spray(r.s, r.x, 1.5)
 			FX.burst(self, W.T.pos(r.s, r.x, base(r.s) + .5), Color(1, .45, .1), 40, 12., .7, true, .7, -8.)

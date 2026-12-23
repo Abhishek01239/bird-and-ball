@@ -6,14 +6,14 @@ const BK := {
 	2: {soft = "soil", low = "mrock", rock = "rock", st = .84, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6", "mossrock7", "mossrock8"], trees = ["fir_a", "fir_b", "pine_a", "firsap", "fir_b", "firsap"], td = 1., small = ["fern", "fern1", "shrub", "shrub1", "grass1", "grass2", "grass3", "grass4"], sd = 1.},
 	4: {soft = "snow", low = "rock", rock = "rock", st = .80, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6", "mossrock7", "mossrock8"], trees = ["fir_a", "fir_b", "pine_a", "firsap", "fir_b", "firsap"], td = 1., small = ["shrub2", "grass3", "shrub", "twigs"], sd = 1.},
 	5: {soft = "sand", low = "redrock", rock = "redrock", st = .86, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["r_quiver", "r_searsia", "r_quiver", "r_snag"], td = .30, small = ["shrub2", "twigs", "grass3"], sd = .35},
-	6: {soft = "beach", low = "beach", rock = "limestone", st = .72, stones = ["r_shore", "r_sand1", "r_shore"], trees = ["r_palm0", "r_palm1", "r_palm0"], td = .7, small = ["shrub", "fern", "grass1", "shrub1"], sd = .7},
+	6: {soft = "beach", low = "beach", rock = "limestone", st = .72, stones = ["r_sand1", "r_sand0", "r_sand2"], trees = ["r_palm0", "r_palm1", "r_palm0"], td = .7, small = ["shrub", "fern", "grass1", "shrub1"], sd = .7},
 	7: {soft = "xsoil", low = "xrockm", rock = "xrockm", st = .84, stones = ["r_x0", "r_x1", "r_x2", "r_x3"], trees = ["r_glow0", "r_glow1", "xtal", "xtal1"], td = .62, small = ["xfern", "xfern1", "xgrass", "xgrass1"], sd = 1.},
 	8: {soft = "ash", low = "basalt", rock = "basalt", st = .90, stones = ["r_e0", "r_e1", "r_e2"], trees = ["r_dead", "column", "column1", "r_dead"], td = .34, small = ["r_e0", "r_e1"], sd = .12}}
 ## styled copies of scanned models: key -> [source mesh keys, scan shader values, foliage shader values, scale]
 const ST := {
 	r_sand = [["nboulder", "nboulder1", "nboulder2"], {gain = 1.25, tint = Color(1., .82, .68)}, {}, 1.],
 	r_quiver = [["quiver2"], {gain = 1.3}, {}, 1.3], r_searsia = [["searsia"], {gain = 1.1}, {gain = 1.2}, 1.1], r_snag = [["snag"], {gain = 1.2}, {}, 1.],
-	r_shore = [["crocks"], {gain = 1.35}, {}, .7], r_palm = [["isl_a", "isl_b"], {gain = 1.1}, {gain = 1.35}, 1.],
+	r_shore = [["crocks"], {gain = 1.35}, {}, .26], r_palm = [["isl_a", "isl_b"], {gain = 1.1}, {gain = 1.35}, 1.],
 	r_stack = [["mount"], {gain = 1.4, tint = Color(1., .95, .86), top_amt = .55, top_col = Color(.20, .30, .08)}, {}, .8], r_scliff = [["ccliff", "ccliff1"], {gain = 1.3}, {}, 1.],
 	r_mesa = [["mount"], {gain = 1.45, tint = Color(1., .62, .44), gray = .5}, {}, 1.2],
 	r_x = [["moonrock", "nboulder", "nboulder1", "moonrock1"], {gray = .7, tint = Color(.86, .70, 1.), gain = 1.1, glow_col = Color(.10, .8, .7), glow = 1.1}, {}, 1.],
@@ -194,6 +194,7 @@ static func sea(c: WorldGen.Ctx) -> void:
 		for j in 4:
 			var a := c.r.randf() * TAU
 			var U := c.at(s + sin(a) * R * .95, x + cos(a) * R * 1.2, -.5, a * 3.)
+			U.basis = U.basis * Basis.from_scale(Vector3.ONE * 2.2)
 			c.inst("r_shore", U)
 			var V := c.at(s + sin(a) * R * .5, x + cos(a) * R * .6, R * .05, a)
 			V.basis = V.basis * Basis.from_scale(Vector3.ONE * 1.6)
@@ -203,7 +204,7 @@ static func sea(c: WorldGen.Ctx) -> void:
 		var x := e * (q.hw0 + c.r.randf_range(46., 100.))
 		var U := c.at(q.s0 + c.r.randf() * L, x, -3., c.r.randf() * TAU)
 		U.basis = U.basis * Basis.from_scale(Vector3.ONE * c.r.randf_range(.55, 1.1))
-		c.inst("r_stack" if c.r.randf() < .55 else ["r_scliff", "r_scliff1"][i], U)
+		c.inst("r_stack" if c.r.randf() < .55 else ["r_scliff0", "r_scliff1"][i], U)
 	if q.opt.get("arch", false):
 		arch(c, q.s0 + 40.)
 

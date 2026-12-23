@@ -378,7 +378,7 @@ func settings() -> void:
 		Save.d.quality = i
 		Perf.level = i
 		Perf.apply(G.W, G.A))
-	for q in [["Buttons", "buttons"], ["Camera shake", "shake"], ["Vibration", "haptic"], ["Fast display", "fast"]]:
+	for q in [["Buttons", "buttons"], ["Camera shake", "shake"], ["Vibration", "haptic"], ["High refresh", "fast"]]:
 		_choice(v, q[0], ["Off", "On"], int(Save.d[q[1]]), func(i: int) -> void:
 			Save.d[q[1]] = i == 1
 			Perf.fps())
@@ -587,7 +587,7 @@ func tick(dt: float) -> void:
 	L.prompt.visible = G.E.prompt != ""
 	if L.prompt.visible:
 		L.prompt.text = G.E.prompt
-		L.prompt.modulate.a = .82 + .18 * sin(G.W.time * 9.)
+		L.prompt.modulate.a = .93 + .07 * sin(G.W.time * 9.)
 	_tutor(dt)
 
 func _process(dt: float) -> void:

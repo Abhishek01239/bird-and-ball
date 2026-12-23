@@ -67,6 +67,8 @@ func build(k: String) -> Dragon:
 	# dorsal crest
 	for i in 30:
 		var z := -5.7 + i * .58
+		if z > -1.1 and z < 1.7:
+			continue # room for a rider
 		var r := .4
 		for j in prof.size() - 1:
 			if z <= prof[j][0] and z >= prof[j + 1][0]:
@@ -206,7 +208,7 @@ func animate(dt: float) -> void:
 	apply(dt)
 	roar = move_toward(roar, 0, dt * .7)
 	param("charge", breath)
-	breath_fx.emitting = breath > .75
+	breath_fx.emitting = false
 	if breath_fx.emitting:
 		breath_fx.global_transform = Transform3D(global_basis.orthonormalized() * Basis.from_euler(Vector3(look.y * .9 - .2, look.x * 1.2, 0)), bone_pos("head", Vector3(0, -.15, -2.)))
 

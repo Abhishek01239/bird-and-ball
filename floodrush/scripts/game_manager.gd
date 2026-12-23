@@ -122,7 +122,7 @@ func new_world() -> void:
 			W.planner.next()
 			while W.secs.size() > 3 and W.secs[0].s1 < float(qa.at) - 60.:
 				W.secs.pop_front()
-			W.T.trim(float(qa.at) - 90.)
+			W.T.trim(minf(float(qa.at) - 90., W.T.end() - 60.))
 		P.start_s = float(qa.at)
 	W.update(P.start_s, true)
 	zone = zone_at(P.start_s)
@@ -278,12 +278,28 @@ func _pop(why: String) -> void:
 		if st == DEAD:
 			U.over_open(why, best))
 
+var cost := PackedInt32Array()
+
 func _process(dt: float) -> void:
+	if qa.has("perf"):
+		var t0 := Time.get_ticks_usec()
+		_frame(dt)
+		var c := Time.get_ticks_usec() - t0
+		cost.append(c)
+		if c > 9000:
+			print("SLOW %.1f ms s=%d ev=%s:%d sec=%s" % [c / 1000., P.s, E.ev, E.ph, W.sec_at(P.s).kind])
+	else:
+		_frame(dt)
+
+func _frame(dt: float) -> void:
 	dt = minf(dt, .05)
 	if secs > 0.:
 		secs -= dt
 		if secs <= 0.:
 			print("END s=%d dist=%d score=%d ducks=%d crash=%d rub=%d pop=%s wild=%s" % [P.s, dist, score, ducks, stat.crash, stat.rub, stat.pop, E.stat])
+			if not cost.is_empty():
+				cost.sort()
+				print("PERF frames=%d median=%.2f p99=%.2f p99.9=%.2f max=%.2f ms" % [cost.size(), cost[cost.size() / 2] / 1000., cost[int(cost.size() * .99)] / 1000., cost[int(cost.size() * .999)] / 1000., cost[-1] / 1000.])
 			get_tree().quit()
 	if st == PAUSE:
 		return
@@ -295,7 +311,7 @@ func _process(dt: float) -> void:
 	var n := 2 if dt > .02 else 1
 	for i in n:
 		P.tick(dt / n)
-	W.update(P.s, qa.has("bot"))
+	W.update(P.s, qa.has("bot") and not qa.has("perf"))
 	if st == RUN:
 		dist = P.s - P.start_s
 		score += P.vs * dt * 1.5
