@@ -463,10 +463,12 @@ func _hud() -> void:
 		s.add_theme_font_size_override("font_size", 90)
 		for st in ["normal", "hover", "pressed"]:
 			s.add_theme_stylebox_override(st, sb(Color(PAPER, .55 if st != "pressed" else .85), 105, 10))
-		s.button_down.connect(func() -> void: G.I.btn_dir = d)
-		s.button_up.connect(func() -> void:
-			if G.I.btn_dir == d:
-				G.I.btn_dir = 0.)
+		s.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventScreenTouch:
+				if e.pressed:
+					G.I.btn_dir = d
+				elif G.I.btn_dir == d:
+					G.I.btn_dir = 0.)
 		b.add_child(s)
 		L["steer%d" % int(d)] = s
 	b.add_child(gap())

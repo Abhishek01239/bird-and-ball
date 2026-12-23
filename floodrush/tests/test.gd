@@ -85,17 +85,18 @@ func route(sd: int, L: float) -> void:
 func wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 
-func touch(p: Vector2, on: bool) -> void:
+func touch(p: Vector2, on: bool, id := 0) -> void:
 	var e := InputEventScreenTouch.new()
-	e.position = p
+	e.index = id
+	e.position = get_viewport().get_final_transform() * p
 	e.pressed = on
 	Input.parse_input_event(e)
 
 func drag(a: Vector2, b: Vector2, k := 6) -> void:
 	for i in k:
 		var e := InputEventScreenDrag.new()
-		e.position = a.lerp(b, (i + 1.) / k)
-		e.relative = (b - a) / k
+		e.position = get_viewport().get_final_transform() * a.lerp(b, (i + 1.) / k)
+		e.relative = get_viewport().get_final_transform().basis_xform((b - a) / k)
 		Input.parse_input_event(e)
 		await get_tree().process_frame
 
@@ -156,6 +157,39 @@ func flow() -> void:
 	touch(c, false)
 	await wait(.1)
 	ok(not G.P.boosting, "release stops boost")
+	# round gauge as boost button, while another finger is steering
+	Save.d.buttons = true
+	G.U.hud_open()
+	await wait(.2)
+	var gp: Vector2 = G.U.L.gauge.get_global_rect().get_center()
+	G.P.boost = 1.
+	G.P.hop_t = 0.
+	touch(c, true, 0)
+	await get_tree().process_frame
+	await drag(c, c + Vector2(-v.x * .1, 0))
+	touch(gp, true, 1)
+	await wait(.15)
+	ok(G.I.btn_boost and G.P.boosting, "gauge boosts with a second finger")
+	touch(gp, false, 1)
+	await wait(.1)
+	ok(not G.I.btn_boost, "gauge releases")
+	touch(c, false, 0)
+	await wait(.1)
+	var bp: Vector2 = G.U.L["steer1"].get_global_rect().get_center()
+	touch(bp, true, 0)
+	await wait(.15)
+	ok(G.I.btn_dir == 1. and G.I.id == -1, "steering button works and is not read as a gesture")
+	touch(gp, true, 1)
+	await wait(.1)
+	touch(bp, false, 0)
+	await wait(.1)
+	touch(bp, true, 2)
+	await wait(.1)
+	ok(G.I.btn_dir == 1. and G.I.btn_boost, "steer with one thumb while the other holds boost")
+	touch(gp, false, 1)
+	touch(bp, false, 2)
+	await wait(.1)
+	ok(G.I.btn_dir == 0., "steering button releases")
 	G.pause(true)
 	var s0: float = G.P.s
 	await wait(.3)
