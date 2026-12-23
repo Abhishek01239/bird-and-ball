@@ -999,13 +999,13 @@ func _serpent(dt: float) -> void:
 				_end()
 				return
 	var hd := W.pos(P.s + dpos.z, dpos.x, W.Y(P.s + dpos.z) + dpos.y)
-	var bs := W.pos(P.s + 44., side * 19., W.Y(P.s) - 4.)
+	var bs := W.pos(P.s + 44., side * 19., W.Y(P.s) - 10.)
 	w.position = Vector3.ZERO
 	var look := (W.pos(P.s, P.x, P.h) - hd).normalized() if dpos.y > 4. else Vector3(0, -1, .2).normalized()
 	var tt := t
 	w.follow(func(u: float) -> Vector3:
 		if u < .55: var k := maxf(u, -.1) / .55; var c1 := hd - look * 12.; var c22 := bs + Vector3(0, 17, 0); return (hd * pow(1 - k, 3) + c1 * 3 * pow(1 - k, 2) * k + c22 * 3 * (1 - k) * k * k + bs * k * k * k)
-		var k := (u - .55) / .45; return bs + Vector3(side * k * 14., -1. + 7. * sin(k * 7. + tt * 2.) * (1. - k), -k * 22.))
+		var k := (u - .55) / .45; return bs + Vector3(side * k * 14., 5. * minf(1., k * 5.) + 7. * sin(k * 7. + tt * 2.) * (1. - k), -k * 22.))
 
 # ---------------------------------------------------------------- flying fish, manta dives
 func _fish(dt: float) -> void:
