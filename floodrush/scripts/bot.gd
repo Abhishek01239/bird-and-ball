@@ -83,7 +83,7 @@ static func drive(P: PlayerTube, W: WorldGen) -> void:
 		at = b
 		if j == 4:
 			aim = at
-	P.tx = P.x if aim == here else (aim - N / 2) * DX + signf(aim - here) * .5
+	P.tx = P.x if aim == here else P.x + ((aim - N / 2) * DX - P.x) * 1.9
 	P.tx -= P.wind / 34.
 	for h in W.haz:
 		if h.has("hop") and absf(h.x - P.x) < h.hw + 1.3 and h.s > P.s and h.s - h.hl - P.s < (P.vs + 7.) * .30 and not P.air:

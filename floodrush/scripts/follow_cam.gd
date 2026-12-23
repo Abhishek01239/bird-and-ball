@@ -115,10 +115,10 @@ func update(dt: float, menu: bool) -> void:
 	var cy := y + hh
 	if P.run and not P.ride:
 		# look a moment ahead, so the move is finished before the obstacle arrives
-		var a := _side(P.s - back + P.vs * .12, cx, cy)
+		var a := _side(P.s - back + P.vs * .2, cx, cy)
 		var b := _side(P.s - back, cx, cy)
 		var w := a if absf(a) > absf(b) else b
-		dodge = lerpf(dodge, w, 1. - exp(-dt * (11. if absf(w) > absf(dodge) else 3.)))
+		dodge = lerpf(dodge, w, 1. - exp(-dt * (13. if absf(w) > absf(dodge) else 3.)))
 	else:
 		dodge = lerpf(dodge, 0., 1. - exp(-dt * 4.))
 	cx = clampf(cx + dodge, -lim - 1., lim + 1.)
@@ -128,7 +128,7 @@ func update(dt: float, menu: bool) -> void:
 	var look := W.T.pos(P.s + 1.3, fx * .97, y + .45)
 	var ahead := W.T.pos(P.s + 14., fx * .7, lerpf(y, W.T.y(P.s + 14.), .5 if not P.ride else .12))
 	look = look.lerp(ahead, .10)
-	behind = move_toward(behind, want_behind, dt * 1.7)
+	behind = move_toward(behind, want_behind, dt * 1.05)
 	if behind > 0.:
 		# swing past the rider's shoulder and look back at what is coming
 		var k := smoothstep(0., 1., behind)

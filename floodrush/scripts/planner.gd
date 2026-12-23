@@ -135,7 +135,7 @@ func _storm() -> void:
 			11:
 				wild("dunes", 58, 3., 9.5, {depth = .6, flow = "canyon", v = 18., opt = {empty = true}}, turn(.2))
 		return
-	if zs > 620.:
+	if zs > (820. if zone == 10 else 640.):
 		_leave()
 		return
 	if bag.is_empty():
@@ -143,7 +143,7 @@ func _storm() -> void:
 			9:
 				bag = ["slope", "narrows", "split", "slope", "icefall", "slope", "narrows", "split"]
 			10:
-				bag = ["line", "station", "line", "crossing", "trestle", "line", "railtunnel", "crossing"]
+				bag = ["line", "station", "trestle", "line", "railtunnel", "line", "crossing", "line", "station", "line"]
 			11:
 				bag = ["dunes", "ruins", "pillars", "dunes", "sandgorge", "ruins", "dunes", "pillars"]
 	call("_" + bag.pop_front())

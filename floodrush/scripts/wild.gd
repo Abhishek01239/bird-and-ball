@@ -265,11 +265,12 @@ func tick(dt: float) -> void:
 			P.dismount()
 		call("_" + ev, dt)
 		if ev != "":
-			_hazards()
 			# the open water has run out: whatever is here lets go
 			var far_ := W.sec_at(P.s + (55. if ev != "train" else 40.))
 			if far_.dark > .3 and far_.kind != "railtunnel" and not P.ride and ev != "":
 				_end()
+	if not W.haz.is_empty() and run:
+		_hazards()
 	_rocks(dt)
 	D.idle(dt)
 	_ambient(dt)
@@ -281,6 +282,8 @@ func begin(k: String, species: String) -> void:
 	if amb:
 		_retire(amb)
 		amb = null
+	D.clear()
+	W.haz.clear()
 	ev = k
 	sp = species
 	ph = 0
@@ -302,7 +305,7 @@ func _end() -> void:
 func _hazards() -> void:
 	for h in W.haz:
 		if h.armed and absf(P.s - h.s) < h.hl + .4 and absf(P.x - h.x) < h.hw + .35 and P.h - base(P.s) < h.top:
-			P.why = "%s hl=%.1f top=%.1f hop=%s" % [ev, h.hl, h.top, h.has("hop")]
+			P.why = "%s/%s hl=%.1f top=%.1f hop=%s" % [ev, G.zone, h.hl, h.top, h.has("hop")]
 			if P.strike():
 				stat.hits += 1
 
@@ -666,7 +669,7 @@ func _stalker(dt: float) -> void:
 			if once():
 				aim = clampf(P.x, -hw + 1., hw - 1.)
 				lane(Color(1, .35, .1))
-				danger(P.s, aim, 1.35, 1.8, 2.6)
+				danger(P.s, aim, 1.35, 1.8, 2.6).lane = true
 				Sfx.play("roar_predator", -5., 1.1)
 			var q := pt / lerpf(1.2, .9, diff())
 			var h: Dictionary = W.haz[0]

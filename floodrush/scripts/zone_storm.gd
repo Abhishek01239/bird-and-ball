@@ -415,7 +415,7 @@ static func drifts(c: WorldGen.Ctx, n: int) -> void:
 		if is_nan(at.x):
 			continue
 		var T := c.at(at.x, at.y, -.05)
-		c.o.ball("sand", Transform3D(T.basis * Basis.from_scale(Vector3(2.1, .30, 2.8)), T.origin), 22, 8, K)
+		c.o.ball("sand", Transform3D(T.basis * Basis.from_scale(Vector3(2.1, .30, 2.8)) * Basis(Vector3.RIGHT, PI * .5), T.origin), 22, 14, K)
 		c.solid(at.x - 2.2, at.x + 2.2, at.y - 1.6, at.y + 1.6, .25, .5, WorldGen.GRIT)
 
 static func wall(c: WorldGen.Ctx, s: float, x0: float, x1: float, h: float) -> void:

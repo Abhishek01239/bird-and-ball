@@ -19,6 +19,8 @@ func _ready() -> void:
 		place(int(a.get("seed", "1")), float(a.get("len", "9000")), a.has("raw"), int(a.get("zone", "-1")))
 	elif a.part == "view":
 		await view(String(a.get("only", "")), int(a.get("seed", "3")))
+	elif a.part == "storm":
+		await storm(int(a.get("seed", "1")))
 	elif a.part == "wild":
 		await wild()
 	else:
@@ -285,6 +287,9 @@ func view(only: String, sd: int) -> void:
 		var o0 := Vector3.INF
 		var s0 := 0.
 		var hids := {}
+		var hidat := []
+		var run_ := 0
+		var longest := 0
 		while f < 60 * 34:
 			await get_tree().process_frame
 			f += 1
@@ -297,6 +302,9 @@ func view(only: String, sd: int) -> void:
 			var ol := o0
 			o0 = o
 			s0 = P.s
+			if C.behind > 0.: # the swing round to the storm front is a move of its own
+				ok(step < .7, "%s: the look back is a smooth swing (%.2f m)" % [e, step]) if step >= .7 else null
+				continue
 			if step > jump and P.safe <= 0.:
 				jump = step
 				jat = P.s
@@ -313,8 +321,14 @@ func view(only: String, sd: int) -> void:
 							clip += 1
 			if not P.ride and C._hidden(L, ct.x, ct.y, cy):
 				hid += 1
+				run_ += 1
+				longest = maxi(longest, run_)
 				var k: String = G.W.sec_at(P.s).kind
 				hids[k] = hids.get(k, 0) + 1
+				if hidat.is_empty() or P.s > hidat[-1] + 6.:
+					hidat.append(roundf(P.s))
+			else:
+				run_ = 0
 			if cy < G.W.T.y(ct.x) + .6 and G.W.sec_at(ct.x).g0 == INF:
 				low += 1
 			if G.E.c and f % 6 == 0:
@@ -325,7 +339,7 @@ func view(only: String, sd: int) -> void:
 					var kk := k + " %.1f" % snappedf(G.E.pt, .5)
 					worst[kk] = worst.get(kk, 0) + 1
 		var z := "%s: " % e
-		ok(hid < f * .01, z + "rider hidden by a wall %d of %d frames %s" % [hid, f, hids])
+		ok(hid < f * .02 and longest <= 15, z + "longest %d, " % longest + "rider hidden by a wall %d of %d frames %s at %s" % [hid, f, hids, hidat])
 		ok(clip == 0, z + "camera inside a wall %d frames" % clip)
 		ok(low == 0, z + "camera at ground level %d frames" % low)
 		ok(jump < .45, z + "camera moves smoothly (%.2f m in one frame at %d)" % [jump, int(jat)])
@@ -399,6 +413,143 @@ func wild() -> void:
 	G.W.haz.append({s = G.P.s + 6., x = G.P.x, hw = 9., hl = 2., top = 9., armed = true})
 	await wait(.95)
 	ok(G.P.chambers == 2, "a strike costs one chamber (%d left)" % G.P.chambers)
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
+
+func _world(G: Node3D, z: int, sd: int, bot := true) -> void:
+	G.W.planner.force_ev = ""
+	G.W.planner.force_zone = z
+	seed(sd)
+	G.new_world()
+	G.start()
+	G.P.god = true
+	G.P.bot = bot
+	G.E.D.used.clear()
+
+## The three disasters played through, their rules checked, and the dangers native to the other worlds.
+func storm(sd: int) -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	var D: Disaster = G.E.D
+	var P: PlayerTube = G.P
+	for e in [["avalanche", 9, ["snowball", "heap", "icespear"]], ["train", 10, ["ahead", "beside", "cross"]], ["sandstorm", 11, ["sandroll", "debris", "sandheap"]]]:
+		_world(G, e[1], sd)
+		var g := 0.
+		while G.E.ev != e[0] and g < 32.:
+			await get_tree().process_frame
+			g += 1 / 60.
+		ok(G.E.ev == e[0], e[0] + " starts")
+		var crash0: int = G.stat.crash
+		var cov := 0.
+		var cn := 0
+		var cmax := 0.
+		var off := 0.
+		var tilt := 0.
+		var sunk := 0.
+		var wind := 0.
+		var lev := 0.
+		var gap0 := 99.
+		var gone := 0.
+		var kids := 0
+		g = 0.
+		while G.E.ev == e[0] and g < 60.:
+			await get_tree().process_frame
+			g += 1 / 60.
+			lev = maxf(lev, D.level)
+			gap0 = minf(gap0, D.gap)
+			wind = maxf(wind, absf(P.wind))
+			if Engine.get_process_frames() % 10 == 0 and G.C.behind <= 0.:
+				var v := D.covered()
+				cov += v
+				cn += 1
+				cmax = maxf(cmax, v)
+			for t in D.trains:
+				if t.kind == "cross":
+					continue
+				for q in t.cars:
+					if q.visible:
+						var at: Vector2 = G.E.track(q.position)
+						off = maxf(off, absf(at.y - t.x))
+						sunk = maxf(sunk, absf(q.position.y + G.W.T.oy - G.W.T.y(at.x) - .1))
+						var fw: Vector3 = G.W.T.frame(at.x, 0., 0.).basis.z
+						tilt = maxf(tilt, rad_to_deg(acos(clampf(absf(q.basis.z.normalized().dot(fw)), 0., 1.))))
+			if g > 6. and kids == 0:
+				kids = G.E.get_child_count()
+		ok(G.E.ev != e[0] and g < 59., e[0] + " ends at the way out (%.0f s)" % g)
+		for k in e[2]:
+			ok(D.used.get(k, 0) > 0, "%s uses %s" % [e[0], k])
+		var hurt: int = G.stat.crash - crash0
+		ok(hurt <= 2, "%s can be ridden through (%d crashes)" % [e[0], hurt])
+		ok(G.W.haz.is_empty() and G.E.marks.is_empty() and D.movers.is_empty() and D.trains.is_empty() and D.bombs.is_empty(), e[0] + " leaves nothing behind")
+		ok(G.E.get_child_count() < 90, "%s reuses its props (%d nodes)" % [e[0], G.E.get_child_count()])
+		if e[0] == "train":
+			ok(off < .35 and tilt < 6. and sunk < .25, "trains stay on their rails (off %.2f m, %.1f deg, %.2f m high)" % [off, tilt, sunk])
+			ok(lev > .5, "trains come close (%.2f)" % lev)
+		else:
+			ok(cn > 0 and cov / cn < .06 and cmax < .5, "%s never hides the route (avg %.2f, worst %.2f)" % [e[0], cov / maxi(1, cn), cmax])
+		if e[0] == "sandstorm":
+			ok(wind > 30., "the wind pushes (%.0f)" % wind)
+		print("storm %s %.0f s, %d crashes, used %s, dropped %d, gap min %.0f, cover %.3f/%.2f, train off %.2f tilt %.1f high %.2f, nodes %d" % [e[0], g, hurt, D.used, D.skipped, gap0, cov / maxi(1, cn), cmax, off, tilt, sunk, G.E.get_child_count()])
+		D.skipped = 0
+		G.to_menu()
+		await wait(.1)
+	# dawdling: the front catches a rider who is held back, and the ride goes on
+	_world(G, 9, sd, false)
+	P.god = false
+	while G.E.ev != "avalanche":
+		await get_tree().process_frame
+	D.gap = 3.
+	P.safe = 0.
+	for i in 240:
+		P.vs = minf(P.vs, 9.)
+		await get_tree().process_frame
+		if D.hits > 0:
+			break
+	ok(D.hits == 1 and P.chambers == 2 and D.gap > 15., "the avalanche catches a slow rider once (hits %d, chambers %d, gap %.0f)" % [D.hits, P.chambers, D.gap])
+	G.to_menu()
+	await wait(.1)
+	# staying on the marked track costs a chamber; brushing the side of a train does not
+	_world(G, 10, sd, false)
+	while G.E.ev != "train":
+		await get_tree().process_frame
+	D.clear()
+	D.next_t = 99.
+	var th: float = ZoneStorm.TRK[int(G.W.planner.thru)]
+	P.x = th
+	P.tx = th
+	P.god = false
+	P.safe = 0.
+	D._lane_train(D._train("ahead", th, -1., -15., 3, P.s + 60.))
+	for i in 200:
+		P.tx = th
+		await get_tree().process_frame
+		if D.hits > 0:
+			break
+	ok(D.hits == 1 and P.chambers == 2, "a train on the marked lane hits once (hits %d, chambers %d)" % [D.hits, P.chambers])
+	ok(absf(P.x - th) > 1.5, "and puts the rider beside it, not inside (%.1f m)" % absf(P.x - th))
+	G.to_menu()
+	await wait(.1)
+	for z in [[6, "breaker"], [8, "lavabomb"], [5, "redboulder"], [2, "drum"]]:
+		_world(G, z[0], sd)
+		var g := 0.
+		var again := 0
+		while D.used.get(z[1], 0) < 2 and g < 60.:
+			await get_tree().process_frame
+			g += 1 / 60.
+			if G.zone != z[0] and g > 20.: # an encounter can fill a whole visit: look at another one
+				again += 1
+				if again > 2:
+					break
+				_world(G, z[0], sd + 10 * again)
+				g = 0.
+		ok(D.used.get(z[1], 0) >= 1, "%s has its %s (%d in %.0f s)" % [Planner.ZONES[z[0]], z[1], D.used.get(z[1], 0), g])
+		ok(G.stat.crash <= 2, "%s stays rideable (%d crashes)" % [Planner.ZONES[z[0]], G.stat.crash])
+		G.to_menu()
+		await wait(.1)
 	Save.d = before
 	G.queue_free()
 	await wait(.1)

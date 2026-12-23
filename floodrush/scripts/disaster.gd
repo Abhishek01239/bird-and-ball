@@ -25,6 +25,8 @@ var gust_to := 0.
 var gust_t := 0.
 var edges: Array = [] ## bright brackets in front of the next obstacles when the air is thick
 var snd_t := 0.
+var wait := 6.
+var used := {} ## attack -> times launched
 var skipped := 0 ## attacks dropped because they would have closed the route
 
 func _init(e: Wild) -> void:
@@ -76,6 +78,42 @@ func _mesh(key: String) -> Mesh:
 		"icespear":
 			for i in 3:
 				ZoneStorm.ice(g, Kit.O(sin(i * 2.1) * .4 * minf(i, 1), 2.9 - i * .4, cos(i * 2.1) * .4 * minf(i, 1)), .55 - i * .08, 3.1 - i * .5)
+		"breaker":
+			# a steepening face of green water with a tumbling crest
+			var B := g.buf("ceramic")
+			var F := g.buf("snow")
+			for i in 61:
+				var x := lerpf(-1., 1., i / 60.)
+				var w := 1. + .13 * sin(i * .55) + .07 * sin(i * 1.7)
+				for j in 13:
+					var a := j / 12.
+					var hh := pow(sin(PI * pow(a, .62)), 1.25) * w
+					g.vert(B, Vector3(x, hh, lerpf(-1.9, .9, a)), Vector3(0, .8, lerpf(-.6, 1., a)).normalized(), Vector3.RIGHT, Color(.02, .22, .26).lerp(Color(.10, .52, .50), hh / 1.2), Vector2(x * 9., a * 3.))
+				for j in 7:
+					var a := j / 6.
+					var th := a * TAU
+					var r := .20 + .07 * sin(i * 2.1 + 1.) + .04 * sin(i * 5.3)
+					g.vert(F, Vector3(x, w * 1.0 + sin(th) * r, .02 + cos(th) * r * 1.5 + .10 * sin(i * .9)), Vector3(0, sin(th), cos(th)), Vector3.RIGHT, Color(1, 1, 1), Vector2(x * 16., a))
+			for i in 60:
+				for j in 12:
+					var a := i * 13 + j
+					B.ix.append_array([a, a + 1, a + 13, a + 1, a + 14, a + 13])
+				for j in 6:
+					var a := i * 7 + j
+					F.ix.append_array([a, a + 7, a + 1, a + 1, a + 7, a + 8])
+		"lavabomb":
+			g.ball("basalt", Transform3D(Basis.from_scale(Vector3(.95, .85, .9)), Vector3(0, .1, 0)), 14, 9, Color(.55, .45, .42))
+			for i in 7:
+				var a := i * 2.4
+				g.ball("glow", Transform3D(Basis.from_scale(Vector3(.30, .16, .26)), Vector3(cos(a) * .70, .25 + sin(i * 1.7) * .42, sin(a) * .70)), 8, 5, Color(1., .24, .03))
+				g.ball("basalt", Transform3D(Basis.from_scale(Vector3(.36, .32, .34)), Vector3(cos(a + 1.2) * .66, .1 + cos(i * 1.7) * .4, sin(a + 1.2) * .66)), 7, 5, Color(.5, .42, .4))
+		"redboulder":
+			g.ball("redrock", Transform3D(Basis.from_scale(Vector3(1., .92, .96)), Vector3.ZERO), 14, 10, Color(1, 1, 1))
+			for i in 10:
+				var a := i * 2.4
+				g.ball("redrock", Transform3D(Basis.from_euler(Vector3(a, i, 0)) * Basis.from_scale(Vector3(.46, .36, .42)), Vector3(cos(a) * .72, sin(i * 1.3) * .62, sin(a) * .72)), 8, 6, Color(.95, .92, .9))
+		"drum":
+			g.lathe("rustp", Transform3D(Basis(Vector3.RIGHT, PI * .5), Vector3(0, 0, -.95)), [Vector2(0, 0), Vector2(.66, 0), Vector2(.70, .03), Vector2(.68, .08), Vector2(.68, .60), Vector2(.72, .64), Vector2(.68, .68), Vector2(.68, 1.22), Vector2(.72, 1.26), Vector2(.68, 1.30), Vector2(.68, 1.82), Vector2(.70, 1.87), Vector2(.66, 1.9), Vector2(0, 1.9)], 24, Color(.95, .45, .16))
 		"debris":
 			# an empty cable drum, bowling along on its rims
 			for z in [-.55, .45]:
@@ -97,6 +135,23 @@ func _mesh(key: String) -> Mesh:
 					B.ix.append_array([a, a + 1, a + 11, a + 1, a + 12, a + 11])
 	return g.commit()
 
+## share of the view the storm front takes away: rays from the camera to the rider and to the water ahead
+func covered() -> float:
+	if body == null or not body.visible:
+		return 0.
+	var o: Vector3 = G.C.position
+	var M := body.multimesh
+	var hit := 0
+	for k in 7:
+		var p := P.position if k == 0 else W.T.pos(P.s + k * 6., 0., W.T.y(P.s + k * 6.) + .6)
+		for i in M.instance_count:
+			var T := M.get_instance_transform(i)
+			var r := T.basis.x.length() * 1.05
+			if r > .1 and Geometry3D.get_closest_point_to_segment(T.origin, o, p).distance_to(T.origin) < r:
+				hit += 1
+				break
+	return hit / 7.
+
 func clear() -> void:
 	for L in [movers, bombs]:
 		for m in L:
@@ -113,6 +168,7 @@ func clear() -> void:
 		body.visible = false
 	if air:
 		air.emitting = false
+	wait = maxf(wait, 3.)
 	threat = ""
 	level = 0.
 	gust = 0.
@@ -123,8 +179,38 @@ func clear() -> void:
 ## called every frame, also after an event: haze and wind fade away
 func idle(dt: float) -> void:
 	murk = move_toward(murk, 0. if E.ev not in ["avalanche", "sandstorm"] else murk, dt * .5)
-	if E.ev not in ["avalanche", "sandstorm", "train"]:
-		level = 0.
+	if E.ev in ["avalanche", "sandstorm", "train"]:
+		return
+	level = 0.
+	if G.st == G.RUN:
+		_native(dt)
+	_advance(dt)
+
+## every other world has a danger of its own between the encounters: breakers at sea, lava bombs, canyon boulders, loose barrels
+func _native(dt: float) -> void:
+	wait -= dt
+	if wait > 0. or E.ev != "" or not P.alive or P.air or P.s < 60.:
+		return
+	wait = .5
+	var q := W.sec_at(P.s + 50.)
+	if q.dark > .3 or q.zone != W.sec_at(P.s).zone or q.g0 < INF or q.opt.get("bare", false):
+		return
+	for e in W.planner.events:
+		if e[0] > P.s and e[0] < P.s + 48.:
+			return
+	var ok := false
+	match q.zone:
+		6:
+			ok = ridge("breaker", .95) if q.kind == "sea" else false
+		8:
+			ok = bomb("lavabomb", 1.15, 1.7, false)
+		5:
+			ok = roll("redboulder", 1.15) or bomb("redboulder", 1.3, 1.7)
+		2:
+			ok = tumble("drum")
+	E.side = -E.side
+	if ok:
+		wait = lerpf(9., 5.5, E.diff()) * E.rng.randf_range(.8, 1.3)
 
 func start(name_: String) -> void:
 	clear()
@@ -132,13 +218,13 @@ func start(name_: String) -> void:
 	hits = 0
 	last = ""
 	next_t = 3.4
-	gap = 36.
+	gap = 30.
 	threat = name_
 	Sfx.play("collapse", 0., .7)
 
 # ---------------------------------------------------------------- the front
-func _front(col: Color, tall: float, churn: float) -> void:
-	var N: int = [54, 84, 116][Perf.level]
+func _front(col: Color, low: Color, tall: float, churn: float) -> void:
+	var N: int = [70, 110, 150][Perf.level]
 	if body == null:
 		body = MultiMeshInstance3D.new()
 		var m := ShaderMaterial.new()
@@ -166,6 +252,7 @@ func _front(col: Color, tall: float, churn: float) -> void:
 			seeds[i] = r.randf()
 	body.visible = true
 	body.material_override.set_shader_parameter("col", col)
+	body.material_override.set_shader_parameter("low", low)
 	body.material_override.set_shader_parameter("churn", churn)
 	var M := body.multimesh
 	var near := maxf(gap, 0.)
@@ -183,17 +270,18 @@ func _front(col: Color, tall: float, churn: float) -> void:
 		if i % 5 < 2:
 			# main wall: always behind the camera's reach
 			x = (a * 2. - 1.) * 26.
-			s = P.s - maxf(near, 15.) - R - b * 26. + ph * 5.
-			y = b * 7. * tall + rise * 3. * tall - 1.
-			R *= 1.35
+			s = P.s - maxf(near, 13.) - R - b * 24. + ph * 5.
+			y = b * 12. * tall + rise * 3. * tall - 1.
+			R *= 1.7
 		else:
 			var e := 1. if i % 2 else -1.
 			s = P.s + reach - b * 74. + ph * 9.
-			var hw := W.sec_at(clampf(s, W.secs[0].s0, W.T.end())).hw(s)
+			var q := W.sec_at(clampf(s, W.secs[0].s0, W.T.end()))
+			var hw := q.hw(s)
 			var lead := clampf((P.s + reach - s) / 30., 0., 1.) # thin at the tip, piled up behind it
 			R *= lerpf(.55, 1.35, lead)
-			x = e * (hw + 2.2 + R * 1.45 + a * a * 20.)
-			y = (absf(x) - hw) * .34 + rise * 3.2 * tall * (.4 + lead) + c * 8. * tall * lead * a
+			x = e * (hw + 2.0 + R * 1.35 + a * 13.)
+			y = ZoneWild.bank_h(s, e, absf(x) - hw - R * .5, q.opt.get("g", 0.)) + R * .35 + rise * 2.4 * tall * (.4 + lead)
 		if s < P.s - 66. or s > W.T.end() - 3.:
 			M.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * .001), Vector3.ZERO))
 			continue
@@ -258,7 +346,7 @@ func _chase(dt: float, prog: float, name_: String) -> void:
 func _intro(dt: float) -> void:
 	# look back once at what has been set loose, on water that is known to be empty
 	var t := E.t
-	G.C.want_behind = 1. if t > .25 and t < 1.75 and Guard.open(W, P.s, P.s + 42., -9., 9., 0.) and Save.d.shake else 0.
+	G.C.want_behind = 1. if t > .25 and t < 2. and Guard.open(W, P.s, P.s + 26., -5., 5., 0.) and Save.d.shake else 0.
 	if dt < 0.:
 		pass
 
@@ -284,12 +372,13 @@ func roll(key: String, r: float) -> bool:
 	var hw := W.sec_at(P.s + 12.).hw(P.s + 12.) - r - .4
 	for o: float in [0., 3.4, -3.4, 6.2, -6.2]:
 		var x := clampf(P.x + o * E.side, -hw, hw)
-		if Guard.open(W, P.s + 2., P.s + 50., x - r, x + r, .1) and _safe([P.s - 2., P.s + 46., x - r - .1, x + r + .1]):
+		if Guard.open(W, P.s + 2., P.s + 34., x - r, x + r, .1) and _safe([P.s - 2., P.s + 34., x - r - .1, x + r + .1]):
 			var m := {node = _node(key), kind = "roll", s = P.s - 25., x = x, v = 0., hw = r, hl = r, r = r, t = 0., mark = E.lane(Color(1., .42, .10))}
 			m.node.scale = Vector3.ONE * r
 			m.h = E.danger(m.s, x, r - .1, r, r * 1.7, true)
 			m.h.lane = true
 			movers.append(m)
+			used[key] = used.get(key, 0) + 1
 			Sfx.play("warn", -9., .8)
 			return true
 	return false
@@ -306,6 +395,7 @@ func bomb(key: String, r: float, T := 1.6, from_side := true) -> bool:
 			m.h = E.danger(s, x, r - .1, r * .9, 2.2 if from_side else 3.)
 			bombs.append(m)
 			E.put(m.mark, s, x)
+			used[key] = used.get(key, 0) + 1
 			Sfx.play("ice" if key == "icespear" else "warn", -6.)
 			return true
 	return false
@@ -314,14 +404,19 @@ func bomb(key: String, r: float, T := 1.6, from_side := true) -> bool:
 func ridge(key: String, h: float) -> bool:
 	var s := P.s + 62.
 	var meet := P.s + 62. * P.vs / (P.vs + 7.)
-	var hw := W.sec_at(meet).hw(meet)
-	if not Guard.open(W, meet - 9., meet + 13., -hw * .55, hw * .55, .2):
+	var hw := W.sec_at(meet).hw(meet) - 1.6
+	var room := false
+	for o: float in [0., 2.5, -2.5, 5., -5.]:
+		var x := clampf(P.x + o, -hw, hw)
+		room = room or Guard.open(W, meet - 7., meet + 12., x - 1.3, x + 1.3, .1)
+	if not room:
 		return false
 	var m := {node = _node(key), kind = "ridge", s = s, x = 0., v = -7., hw = 20., hl = .8, r = h, t = 0., mark = null}
 	m.h = E.danger(s, 0., 20., .55, h * .78, true)
 	m.h.hop = true
 	movers.append(m)
-	Sfx.play("whoosh", -3., .6)
+	used[key] = used.get(key, 0) + 1
+	Sfx.play("whoosh" if key == "sandroll" else "splash", -3., .6)
 	return true
 
 ## wreckage blown across the water
@@ -335,6 +430,7 @@ func tumble(key: String) -> bool:
 	m.node.scale = Vector3.ONE
 	m.h = E.danger(s, m.x, .6, .6, 1.05, true)
 	m.h.px = px
+	used[key] = used.get(key, 0) + 1
 	m.h.hop = true
 	movers.append(m)
 	return true
@@ -361,7 +457,12 @@ func _advance(dt: float) -> void:
 					m.snd = .28
 					E.spray(m.s, m.x, .5)
 					Sfx.play3d("bump", m.node.global_position, -2., .6)
-				gone = m.s > P.s + 60.
+				if m.s > P.s + 5. and not Guard.open(W, m.s, m.s + 1.5, m.x - m.r * .8, m.x + m.r * .8, 0.):
+					# it shatters on the first thing standing in its way
+					gone = true
+					E.spray(m.s, m.x, 1.6)
+					Sfx.play3d("collapse", m.node.global_position, 0., 1.2)
+				gone = gone or m.s > P.s + 60.
 			"ridge":
 				m.s += m.v * dt
 				var hw := W.sec_at(m.s).hw(m.s) + 1.5
@@ -405,8 +506,8 @@ func _advance(dt: float) -> void:
 			m.h.armed = true
 			E.at(m.node, m.s, m.x, -.05, 0.)
 			m.node.rotation.z = 0.
-			E.spray(m.s, m.x, 1.3, Color(.86, .68, .46, .9) if E.ev == "sandstorm" else Color(.94, .97, 1., .9))
-			Sfx.play3d("ice" if m.over else "collapse", m.node.global_position, 1., randf_range(.9, 1.2))
+			E.spray(m.s, m.x, 1.3, Color(.86, .68, .46, .9) if E.ev == "sandstorm" else (Color(1., .45, .12, .9) if G.zone == 8 else Color(.94, .97, 1., .9)))
+			Sfx.play3d("explosion" if G.zone == 8 else ("ice" if m.over else "collapse"), m.node.global_position, 1., randf_range(.9, 1.2))
 			E.shake(.4)
 			if marks_has(m.mark):
 				E.unmark(m.mark)
@@ -457,7 +558,7 @@ func avalanche(dt: float) -> void:
 		Sfx.play("ice", 2., .7)
 	_intro(dt)
 	_chase(dt, clampf(E.t / 28., 0., 1.), "avalanche")
-	_front(Color(.93, .96, 1.), 1., 1.)
+	_front(Color(.95, .97, 1.), Color(.42, .53, .70), 1., 1.)
 	_air("snow")
 	murk = move_toward(murk, .12 + .38 * level, dt * .3)
 	next_t -= dt
@@ -492,7 +593,7 @@ func sandstorm(dt: float) -> void:
 	_intro(dt)
 	var prog := clampf(E.t / 28., 0., 1.)
 	_chase(dt, prog, "sandstorm")
-	_front(Color(.86, .64, .42), 1.6, .8)
+	_front(Color(.88, .62, .38), Color(.40, .22, .11), 1.6, .8)
 	_air("dust")
 	murk = move_toward(murk, .30 + .70 * maxf(level, prog * .75), dt * .12)
 	_edges(murk > .45)
@@ -536,6 +637,7 @@ func _train(kind: String, x: float, dir: float, v: float, cars: int, s: float) -
 		L.append(q)
 	var t := {kind = kind, x = x, dir = dir, v = v, s = s, cars = L, len = cars * ZoneStorm.CAR, mark = null, h = null, horn = 0., was = false, t = 0., bell = 0.}
 	trains.append(t)
+	used[kind] = used.get(kind, 0) + 1
 	return t
 
 func _drop_train(t: Dictionary) -> void:
@@ -552,7 +654,7 @@ func _track_free(x: float, s0: float, s1: float) -> bool:
 
 func _car(q: Node3D, s: float, x: float, dir: float) -> void:
 	# carried by its two bogies, so it bends and tilts with the rails
-	if s < P.s - 74. or s > W.T.end() - 7.:
+	if s < P.s - 74. or s > W.T.end() - 7. or not rails(W.sec_at(s)):
 		q.visible = false
 		return
 	q.visible = true
@@ -578,36 +680,40 @@ func train(dt: float) -> void:
 			t.enter = q.sd % 3 == 0
 			t.h = E.danger(q.opt.mid, 99., 1., 1.7, 9., true)
 	next_t -= dt
-	var cross_near := false
-	for t in trains:
-		cross_near = cross_near or t.kind == "cross"
+	# nothing may run where the crossing train will stand
+	var free_to := W.T.end() - 20.
 	for q in W.secs:
-		if q.kind == "crossing" and q.opt.mid > P.s - 10. and q.opt.mid < P.s + 210.:
-			cross_near = true
-	if next_t <= 0. and trains.size() < 2 and P.alive and not cross_near:
+		if q.s0 > P.s and not rails(q):
+			free_to = minf(free_to, q.s0 - 6.)
+		if q.kind == "crossing" and q.opt.mid > P.s - 50.:
+			free_to = minf(free_to, q.opt.mid - 8.)
+	if next_t <= 0. and trains.size() < 2 and P.alive and free_to > P.s + 150.:
 		var k := n % 3
 		var ok := false
 		if k in [0, 2]:
-			var s := minf(P.s + 185., W.T.end() - 20.)
+			var cars := 5 if free_to > P.s + 235. else 3
+			var s := minf(P.s + 185., free_to - cars * ZoneStorm.CAR)
 			if _track_free(th, P.s - 12., s):
-				_lane_train(_train("ahead", th, -1., -lerpf(13., 18., E.diff()), 5, s))
+				_lane_train(_train("ahead", th, -1., -lerpf(13., 18., E.diff()), cars, s))
 				ok = true
 			if ok and k == 2:
 				# a second one draws alongside: hold the aisle between them
 				for x: float in ZoneStorm.TRK:
-					if absf(x - th) == 5.6 and _track_free(x, P.s - 8., P.s + 165.):
+					if absf(x - th) == 5.6 and _track_free(x, P.s - 8., P.s + 165.) and free_to > P.s + 200.:
 						_lane_train(_train("beside", x, 1., 0., 4, P.s - 46.))
 						for i in 6:
 							var ds := P.s + 46. + i * 5.
 							if Guard.open(W, ds - 1., ds + 1., (x + th) * .5 - .5, (x + th) * .5 + .5):
 								W.hang(ds, (x + th) * .5, .35, 2 if i == 5 else 0)
 						break
+		elif free_to < P.s + 200.:
+			n += 1
 		elif _track_free(th, P.s - 8., P.s + 165.):
 			_lane_train(_train("beside", th, 1., 0., 6, P.s - 46.))
 			ok = true
 		if ok:
 			n += 1
-			next_t = lerpf(7.6, 5.4, E.diff())
+			next_t = lerpf(6., 4.4, E.diff())
 		else:
 			next_t = .4
 	level = 0.
@@ -622,6 +728,9 @@ func train(dt: float) -> void:
 			_drop_train(t)
 			trains.remove_at(i)
 
+static func rails(q: WorldGen.Sec) -> bool:
+	return q.opt.has("thru")
+
 func _lane_train(t: Dictionary) -> void:
 	t.mark = E.lane(Color(1., .10, .05))
 	t.h = E.danger(t.s, t.x, 1.3, 6., 3.6, true)
@@ -629,7 +738,7 @@ func _lane_train(t: Dictionary) -> void:
 
 func _running(t: Dictionary, dt: float) -> void:
 	if t.kind == "beside":
-		t.v = P.vs + 9.5
+		t.v = P.vs + 14.
 	t.s += t.v * dt # head of the train
 	var a: float = t.s if t.dir < 0. else t.s - t.len
 	var b: float = a + t.len
@@ -660,7 +769,7 @@ func _running(t: Dictionary, dt: float) -> void:
 			t.was = true
 			G.add_score(200, "NARROW ESCAPE")
 	_contact(t, a, b)
-	t.gone = b < P.s - 40. if t.dir < 0. else a > P.s + 90. or t.s > W.T.end() - 9.
+	t.gone = b < P.s - 40. if t.dir < 0. else a > P.s + 78. or t.s > W.T.end() - 9.
 
 func _contact(t: Dictionary, a: float, b: float) -> void:
 	var off: float = P.x - t.x
