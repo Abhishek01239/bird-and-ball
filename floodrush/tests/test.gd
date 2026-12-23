@@ -346,6 +346,8 @@ func view(only: String, sd: int) -> void:
 		var rep := ""
 		for k in cov:
 			var a: Array = cov[k]
+			if a.size() < 5: # under half a second: the leap itself
+				continue
 			var sum := 0.
 			var bad_ := 0
 			for v in a:

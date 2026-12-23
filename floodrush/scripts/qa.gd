@@ -5,6 +5,7 @@ var shots: Array = []
 var out := ""
 var t := 0.0
 var i := 0
+var seen := 0
 var warm := 5
 
 func _ready() -> void:
@@ -14,7 +15,8 @@ func _ready() -> void:
 		_draw3d(false)
 		return
 	for s in String(G.qa.shots).split(","):
-		shots.append(float(s))
+		if s != "":
+			shots.append(float(s))
 	out = G.qa.get("out", "user://shot")
 	_draw3d(false)
 
@@ -27,6 +29,13 @@ func _process(dt: float) -> void:
 		return
 	if G.qa.has("trace"):
 		print(Time.get_ticks_msec(), " t=", t, " i=", i)
+	if G.qa.has("when"): # shots a set time after each launch of the named attack
+		var c: int = G.E.D.used.get(G.qa.when, 0)
+		if c > seen:
+			seen = c
+			shots.append(t + float(G.qa.get("after", "1.0")))
+		if i >= int(G.qa.get("count", "2")) or t > 90.:
+			get_tree().quit()
 	if i >= shots.size():
 		return
 	if t > shots[i] - warm / 60.0:
@@ -38,7 +47,7 @@ func _process(dt: float) -> void:
 		print("RENDER s=%d draws=%d prims=%d vram=%dMB" % [G.P.s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [out, n])
 		_draw3d(false)
-		if i >= shots.size():
+		if i >= shots.size() and not G.qa.has("when"):
 			get_tree().quit()
 
 func _draw3d(on: bool) -> void:

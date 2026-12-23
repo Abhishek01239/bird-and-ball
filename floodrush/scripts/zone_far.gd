@@ -9,7 +9,7 @@ const BK := {
 	6: {soft = "beach", low = "beach", rock = "limestone", st = .72, stones = ["r_sand1", "r_sand0", "r_sand2"], trees = ["r_palm0", "r_palm1", "r_palm0"], td = .7, small = ["shrub", "fern", "grass1", "shrub1"], sd = .7},
 	7: {soft = "xsoil", low = "xrockm", rock = "xrockm", st = .84, stones = ["r_x0", "r_x1", "r_x2", "r_x3"], trees = ["r_glow0", "r_glow1", "xtal", "xtal1"], td = .62, small = ["xfern", "xfern1", "xgrass", "xgrass1"], sd = 1.},
 	8: {soft = "ash", low = "basalt", rock = "basalt", st = .90, stones = ["r_e0", "r_e1", "r_e2"], trees = ["r_dead", "column", "column1", "r_dead"], td = .34, small = ["r_e0", "r_e1"], sd = .12},
-	9: {soft = "snow", low = "snow", rock = "rock", st = .74, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6"], trees = ["fir_a", "fir_b", "pine_a", "fir_a", "fir_b"], td = 1.25, small = ["firsap", "twigs", "shrub2"], sd = .10},
+	9: {soft = "snow", low = "snow", rock = "rock", st = .74, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6"], trees = ["fir_a", "fir_b", "pine_a", "fir_a", "fir_b"], td = 1.05, small = ["firsap", "twigs", "shrub2"], sd = .10},
 	10: {soft = "soil", low = "rock", rock = "rock", st = .80, stones = ["mossrock1", "mossrock3", "mossrock5"], trees = ["fir_b", "pine_a", "firsap"], td = .6, small = ["grass1", "grass2", "grass3", "shrub", "fern"], sd = 1.},
 	11: {soft = "sand", low = "sand", rock = "redrock", st = .60, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["r_snag", "r_quiver", "r_snag"], td = .14, small = ["twigs", "shrub2"], sd = .16}}
 ## styled copies of scanned models: key -> [source mesh keys, scan shader values, foliage shader values, scale]

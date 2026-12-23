@@ -1,6 +1,6 @@
 # Frostline Dash: Flood Rush
 
-Endless water-riding adventure for Android, portrait. A small animal in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks, a frozen valley, red canyons, tide islands, an alien reach and ember fields, with the dragons, giants, serpents and whale of Frostline: Wild Dimension living in them. Godot 4.4.1, GDScript, no plugins.
+Endless water-riding adventure for Android, portrait. A small animal in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks, a frozen valley, red canyons, tide islands, an alien reach, ember fields, an avalanche pass, a live railway and a desert under a sandstorm, with the dragons, giants, serpents and whale of Frostline: Wild Dimension living in them. Godot 4.4.1, GDScript, no plugins.
 
 ## Controls
 
@@ -26,6 +26,9 @@ The gauge shows the three air chambers and the boost charge. Losing all three ch
 | Tide Isles | open sea with islands, stacks, a marked channel |
 | Alien Reach | glowing water, crystals, veined rock, aurora |
 | Ember Fields | basalt columns, lava veins and lava falls |
+| White Pass | snow slopes, pine stands, narrows, icicle roofs, ice falls |
+| Iron Line | three tracks, stations, truss bridges, tunnels, a level crossing |
+| Dune Sea | dune crests, drifts, buried ruins, rock pillars |
 
 The menu's place picker sets where a run starts; the route then tours the others.
 
@@ -40,6 +43,16 @@ The menu's place picker sets where a run starts; the route then tours the others
 | Whale | It breaches; tap to surf its swell |
 | Gravity bloom | Tap to float in its field |
 | Falling fire | Read the rings |
+
+## Disasters (`scripts/disaster.gd`)
+
+| Disaster | What happens |
+|---|---|
+| Avalanche | The snow front chases and gains; mistakes let it closer. Dodge rolling snowballs, falling ice and snow bursts |
+| Trains | Oncoming trains on marked tracks, trains overtaking alongside, one across the level crossing |
+| Sandstorm | The storm closes in, sight drops, gusts push sideways; hop sand waves, dodge debris and collapsing rock |
+
+Four older places have a hazard of their own between encounters: breaking waves (Tide Isles), lava bombs (Ember Fields), boulders (Red Canyon) and drums (Spring Melt). `scripts/guard.gd` checks every spawn: nothing starts in or directly ahead of the player, and a way past must stay open.
 
 ## Code map (`scripts/`)
 
@@ -57,6 +70,8 @@ The menu's place picker sets where a run starts; the route then tours the others
 | `sky_light.gd` | Skies, sun, fog, exposure per zone |
 | `quality.gd` | Low / Medium / High and automatic resolution |
 | `audio_manager.gd`, `save_system.gd`, `game_ui.gd` | Sound, profile, screens |
+| `disaster.gd`, `guard.gd` | Disasters and native hazards; spawn checks |
+| `zone_storm.gd` | Sections of the pass, the railway and the dunes |
 | `wild.gd` | Creature encounters, rides, telegraphs, distant life |
 | `creature.gd`, `dragon.gd`, `beasts.gd`, `serpents.gd`, `drifters.gd` | Creature bodies and animation |
 | `zone_far.gd` | Scenery of the canyon, isles, alien and ember places |
@@ -76,7 +91,7 @@ Autopilot soak:
 godot --headless --fixed-fps 60 --path . -- --qa --bot --seed=21 --secs=170
 ```
 
-Useful arguments: `--zone=0..8`, `--ev=dragon:fire` (which creature appears), `--perf` (script time per frame; run with `--max-fps 60`), `--force=street` (repeat one rooftop piece), `--god`, `--q=0..2`, `--log`.
+Useful arguments: `--zone=0..11`, `--ev=dragon:fire` (which creature appears), `--perf` (script time per frame; run with `--max-fps 60`), `--force=street` (repeat one rooftop piece), `--god`, `--q=0..2`, `--log`.
 
 ## Build
 

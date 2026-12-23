@@ -418,7 +418,7 @@ static func bridge(c: WorldGen.Ctx) -> void:
 		c.o.box("planks", c.at(s + z, 0., 5.3), Vector3(W * 2., .12, .12), Color(.8, .72, .64), .8, "", 63)
 		for i in 9:
 			c.o.box("planks", c.at(s + z, -W + 1. + i * (W * 2. - 2.) / 8., 4.3), Vector3(.14, 1.05, .14), Color(.7, .62, .55))
-	for x in [-5.4, 0., 5.4]:
+	for x in [-5.4, 5.4]: # one clear span: a pier in the middle hides the rider who cuts across behind it
 		for z in [-1.9, 1.9]:
 			c.o.box("planks", c.at(s + z, x, -1.), Vector3(.45, 5., .45), Color(.6, .54, .48), .5)
 		c.o.box("planks", c.at(s, x, 1.9), Vector3(.2, .3, 4.), Color(.6, .54, .48), .7, "", 63)

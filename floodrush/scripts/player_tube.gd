@@ -380,6 +380,7 @@ func _arm(b: WorldGen.Box) -> void:
 		vx += signf(dx) * 5.
 
 func _crash(b: WorldGen.Box) -> void:
+	why = "box"
 	if god:
 		safe = 1.
 	else:

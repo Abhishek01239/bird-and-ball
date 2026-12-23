@@ -458,7 +458,7 @@ func _dragon(dt: float) -> void:
 			g.pitch = lerpf(g.pitch, 0., minf(1., dt * 3.))
 			g.tuck = 1.
 			g.carry = move_toward(g.carry, .6, dt)
-			d = d.lerp(Vector3(clampf(P.x, -5., 5.), 4.4 + g.info.s * .7, 11.), minf(1., dt * 2.4))
+			d = d.lerp(Vector3(clampf(P.x, -5., 5.), 4.4 + g.info.s * .7 + 4. * (1. - smoothstep(.4, 2., pt)), 11.), minf(1., dt * 2.4))
 			at(g, P.s + d.z, d.x, d.y, 0., dt * 6. if pt < 1. else 1.)
 			if P.bot and pt > 1.3:
 				interact()

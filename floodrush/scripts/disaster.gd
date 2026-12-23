@@ -97,10 +97,10 @@ func _mesh(key: String) -> Mesh:
 			for i in 60:
 				for j in 12:
 					var a := i * 13 + j
-					B.ix.append_array([a, a + 1, a + 13, a + 1, a + 14, a + 13])
+					B.ix.append_array([a, a + 13, a + 1, a + 1, a + 13, a + 14])
 				for j in 6:
 					var a := i * 7 + j
-					F.ix.append_array([a, a + 7, a + 1, a + 1, a + 7, a + 8])
+					F.ix.append_array([a, a + 1, a + 7, a + 1, a + 8, a + 7])
 		"lavabomb":
 			g.ball("basalt", Transform3D(Basis.from_scale(Vector3(.95, .85, .9)), Vector3(0, .1, 0)), 14, 9, Color(.55, .45, .42))
 			for i in 7:
@@ -132,7 +132,7 @@ func _mesh(key: String) -> Mesh:
 			for i in 40:
 				for j in 10:
 					var a := i * 11 + j
-					B.ix.append_array([a, a + 1, a + 11, a + 1, a + 12, a + 11])
+					B.ix.append_array([a, a + 11, a + 1, a + 1, a + 11, a + 12])
 	return g.commit()
 
 ## share of the view the storm front takes away: rays from the camera to the rider and to the water ahead

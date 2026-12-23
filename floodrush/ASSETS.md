@@ -8,7 +8,7 @@
 | `assets/sky/*` | Poly Haven captured HDR skies | CC0 |
 | `assets/fonts/chakra-petch-*` | Chakra Petch | SIL OFL 1.1 (`assets/fonts/LICENSE`) |
 | `assets/far/*`, `far_*_n.jpg`, `water_n.jpg`, `foam.jpg` | Computed height fields, waves and foam | Original to this project |
-| `assets/audio/*` | Synthesised by `tools/make_audio.py` | Original to this project |
+| `assets/audio/*` | Synthesised by the scripts `tools/make_audio*.py` | Original to this project |
 | `scales_n.jpg`, `fur_n.jpg`, `spray.png` | Computed by `tools/make_skins.py` | Original to this project |
 | Creatures, buildings, vehicles, tunnels, machinery, riders, tubes | Modelled in code (`scripts/`) | Original to this project |
 | `assets/icon*.png`, `assets/splash.png` | Rendered from the game | Original to this project |
