@@ -1,0 +1,297 @@
+extends Node3D
+## Flow, scoring and wiring between systems.
+enum { MENU, RUN, PAUSE, DEAD }
+var st := MENU
+var W := WorldGen.new()
+var P := PlayerTube.new()
+var M := RiderModel.new()
+var A := SkyLight.new()
+var C := FollowCam.new()
+var I := TouchInput.new()
+var X := WaterFX.new()
+var U: GameUI
+var qa := {}
+var score := 0.
+var ducks := 0
+var chain := 0
+var chain_t := 0.
+var dist := 0.
+var dead_t := 0.
+var slow := 0.
+var zone := 0
+var zone_k := 1.
+var zone_from := 0
+var secs := -1.
+var log_t := 0.
+var stat := {crash = 0, rub = 0, pop = ""}
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	for a in OS.get_cmdline_user_args():
+		var p := a.trim_prefix("--").split("=")
+		qa[p[0]] = p[1] if p.size() > 1 else "1"
+	RenderingServer.global_shader_parameter_set("wind", 1.)
+	Mats.warm(Perf.level)
+	W.lib = Kit.library(Perf.level == 0)
+	add_child(W)
+	add_child(A)
+	add_child(P)
+	P.add_child(M)
+	P.model = M
+	add_child(C)
+	add_child(X)
+	add_child(I)
+	P.W = W
+	C.P = P
+	C.W = W
+	I.P = P
+	X.setup(P, W)
+	Perf.apply(W, A)
+	A.warm()
+	U = GameUI.new()
+	U.G = self
+	add_child(U)
+	I.jump.connect(P.jump)
+	I.slide.connect(P.dive)
+	P.hit.connect(_hit)
+	P.landed.connect(_land)
+	P.launched.connect(func(v: float) -> void:
+		Sfx.play("whoosh", -14. + minf(v, 9.), randf_range(.9, 1.15)))
+	P.took.connect(_took)
+	P.smashed.connect(func(b: WorldGen.Box) -> void:
+		X.shatter(b)
+		Sfx.play("glass", 0.)
+		C.shake = .8
+		add_score(250, "SMASH!"))
+	P.knocked.connect(func(b: WorldGen.Box) -> void:
+		X.toss_prop(b)
+		Sfx.play("knock", -4., randf_range(.8, 1.2))
+		add_score(25))
+	P.popped.connect(_pop)
+	if qa.has("force"):
+		W.planner.force = qa.force
+	if qa.has("zone"):
+		W.planner.force_zone = int(qa.zone)
+	seed(int(qa.get("seed", str(randi()))))
+	new_world()
+	M.build(int(qa.get("char", str(Save.d.char))), int(qa.get("tube", str(Save.d.tube))))
+	U.menu_open()
+	if qa.has("god"):
+		P.god = true
+	if qa.has("bot"):
+		P.bot = true
+		start.call_deferred()
+	if qa.has("secs"):
+		secs = float(qa.secs)
+	if qa.has("shots") or qa.has("skip"):
+		var q := QA.new()
+		q.G = self
+		add_child(q)
+
+func new_world() -> void:
+	W.setup(int(qa.get("seed", str(randi() % 1000000))))
+	if qa.has("at"):
+		while W.T.end() < float(qa.at) + 300.:
+			W.planner.next()
+			while W.secs.size() > 3 and W.secs[0].s1 < float(qa.at) - 60.:
+				W.secs.pop_front()
+			W.T.trim(float(qa.at) - 90.)
+		P.start_s = float(qa.at)
+	W.update(P.start_s, true)
+	zone = zone_at(P.start_s)
+	zone_from = zone
+	zone_k = 1.
+	P.reset(W)
+	P.run = false
+	C.reset()
+	X.reset()
+
+func zone_at(s: float) -> int:
+	var z := 0
+	for m in W.planner.marks:
+		if s >= m[0]:
+			z = m[1]
+	return z
+
+func start() -> void:
+	if st == DEAD or P.s > P.start_s + 40.:
+		new_world()
+	st = RUN
+	P.run = true
+	P.vs = 11.
+	score = 0.
+	ducks = 0
+	dist = 0.
+	chain = 0
+	dead_t = 0.
+	stat = {crash = 0, rub = 0, pop = ""}
+	I.active(true)
+	U.hud_open()
+	U.banner(Planner.ZONES[zone], Planner.SUB[zone])
+	Sfx.play("start", -4.)
+
+func to_menu() -> void:
+	st = MENU
+	get_tree().paused = false
+	new_world()
+	I.active(false)
+	U.menu_open()
+
+func pause(on: bool) -> void:
+	if on and st == RUN:
+		st = PAUSE
+		I.active(false)
+		Sfx.quiet()
+		U.pause_open()
+	elif not on and st == PAUSE:
+		U.countdown(func() -> void:
+			st = RUN
+			I.active(true))
+
+func _notification(n: int) -> void:
+	if n == NOTIFICATION_WM_GO_BACK_REQUEST:
+		match st:
+			RUN:
+				pause(true)
+			PAUSE:
+				pause(false)
+			DEAD:
+				to_menu()
+			MENU:
+				if not U.back():
+					get_tree().quit()
+	elif n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if st == RUN and OS.has_feature("mobile"):
+			pause(true)
+			Save.save()
+
+func buzz(ms: int) -> void:
+	if Save.d.haptic and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+func add_score(n: int, why := "") -> void:
+	score += n
+	if why != "":
+		U.pop(why + "  +%d" % n)
+
+func _hit(k: String) -> void:
+	match k:
+		"rub":
+			stat.rub += 1
+			Sfx.play("bump", -10., randf_range(1.1, 1.4))
+			C.shake = maxf(C.shake, .3)
+		"grit":
+			Sfx.play("knock", -14., 1.6)
+			C.shake = maxf(C.shake, .35)
+		"crash":
+			stat.crash += 1
+			stat.last = "%s s=%d" % [W.sec_at(P.s).kind, P.s]
+			if qa.has("bot"):
+				print("CRASH ", stat.last, " x=%.1f sec+%d opt=%s" % [P.x, P.s - W.sec_at(P.s).s0, W.sec_at(P.s).opt])
+			Sfx.play("bump", 2., .8)
+			Sfx.play("splash", -3., .8)
+			C.shake = 1.
+			chain = 0
+			X.splash(7.)
+			U.hurt()
+			buzz(60)
+
+func _land(v: float) -> void:
+	if v > 2.5:
+		X.splash(v)
+		Sfx.play("splash", clampf(-16. + v * 1.4, -16., 1.), randf_range(.85, 1.1))
+	C.shake = maxf(C.shake, clampf((v - 6.) * .07, 0., .7))
+	if v > 9.:
+		buzz(25)
+	if P.air_t > .95 and st == RUN:
+		add_score(int(P.air_t * 100.), "BIG AIR")
+
+func _took(k: int, _at: Vector3) -> void:
+	chain += 1
+	chain_t = 1.6
+	match k:
+		0:
+			ducks += 1
+			P.boost = minf(1., P.boost + .022)
+			score += 10 + mini(chain, 20)
+			Sfx.play("duck", -7., .9 + mini(chain, 14) * .045)
+		1:
+			P.boost = 1.
+			Sfx.play("boost", -3.)
+			U.pop("BOOST FULL")
+		2:
+			ducks += 10
+			P.boost = minf(1., P.boost + .15)
+			Sfx.play("golden", -2.)
+			add_score(200, "GOLDEN DUCK")
+	U.bump_ducks()
+
+func _pop(why: String) -> void:
+	stat.pop = why
+	st = DEAD
+	dead_t = 0.
+	I.active(false)
+	X.splash(9.)
+	M.ring.visible = why != "pop"
+	Sfx.play("pop" if why == "pop" else "splash", 0.)
+	Sfx.quiet()
+	C.shake = 1.
+	buzz(120)
+	var best: bool = dist > float(Save.d.best)
+	Save.d.best = maxf(Save.d.best, dist)
+	Save.d.ducks += ducks
+	Save.d.earned += ducks
+	Save.d.runs += 1
+	Save.d.total += dist
+	Save.save()
+	if qa.has("bot"):
+		print("DEAD %s dist=%d score=%d ducks=%d sec=%s" % [why, dist, score, ducks, W.sec_at(P.s).kind])
+	get_tree().create_timer(1.1).timeout.connect(func() -> void:
+		if st == DEAD:
+			U.over_open(why, best))
+
+func _process(dt: float) -> void:
+	dt = minf(dt, .05)
+	if secs > 0.:
+		secs -= dt
+		if secs <= 0.:
+			print("END s=%d dist=%d score=%d ducks=%d crash=%d rub=%d pop=%s" % [P.s, dist, score, ducks, stat.crash, stat.rub, stat.pop])
+			get_tree().quit()
+	if st == PAUSE:
+		return
+	M.ring.visible = M.ring.visible or st != DEAD
+	W.tick(dt, P.s)
+	if P.bot and st == RUN:
+		Bot.drive(P, W)
+	var n := 2 if dt > .02 else 1
+	for i in n:
+		P.tick(dt / n)
+	W.update(P.s, qa.has("bot"))
+	if st == RUN:
+		dist = P.s - P.start_s
+		score += P.vs * dt * 1.5
+		chain_t -= dt
+		if chain_t < 0.:
+			chain = 0
+	elif st == DEAD:
+		dead_t += dt
+		P.h -= dt * .5
+	var z := zone_at(P.s + 4.)
+	if z != zone:
+		zone_from = zone
+		zone = z
+		zone_k = 0.
+		if st == RUN:
+			U.banner(Planner.ZONES[z], Planner.SUB[z])
+	zone_k = minf(1., zone_k + dt * .8)
+	C.update(dt, st == MENU)
+	var q := W.sec_at(P.s)
+	A.update(zone_from, zone, smoothstep(0., 1., zone_k), q.dark, C.position, dt)
+	X.update(dt)
+	U.tick(dt)
+	Sfx.flow(P, q, st, dt)
+	if qa.has("log"):
+		log_t -= dt
+		if log_t <= 0.:
+			log_t = 1.
+			print("t s=%d x=%.1f h=%.1f v=%.1f %s air=%s ch=%d" % [P.s, P.x, P.h - W.T.y(P.s), P.vs, q.kind, P.air, P.chambers])

@@ -1,0 +1,47 @@
+class_name QA extends Node
+## Test harness (only active with command-line user args): deterministic screenshots without rendering every frame.
+var G: Node
+var shots: Array = []
+var out := ""
+var t := 0.0
+var i := 0
+var warm := 5
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	process_priority = 100
+	if G.qa.has("skip"):
+		_draw3d(false)
+		return
+	for s in String(G.qa.shots).split(","):
+		shots.append(float(s))
+	out = G.qa.get("out", "user://shot")
+	_draw3d(false)
+
+func _process(dt: float) -> void:
+	t += dt
+	if G.qa.has("skip"):
+		if i == 0 and t >= float(G.qa.skip) - .2:
+			i = 1
+			_draw3d(true)
+		return
+	if G.qa.has("trace"):
+		print(Time.get_ticks_msec(), " t=", t, " i=", i)
+	if i >= shots.size():
+		return
+	if t > shots[i] - warm / 60.0:
+		_draw3d(true)
+	if t >= shots[i]:
+		var n := i
+		i += 1
+		await RenderingServer.frame_post_draw
+		print("RENDER s=%d draws=%d prims=%d vram=%dMB" % [G.P.s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
+		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [out, n])
+		_draw3d(false)
+		if i >= shots.size():
+			get_tree().quit()
+
+func _draw3d(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	RenderingServer.viewport_set_disable_3d(get_viewport().get_viewport_rid(), not on)
+	G.U.visible = on and not G.qa.has("noui")

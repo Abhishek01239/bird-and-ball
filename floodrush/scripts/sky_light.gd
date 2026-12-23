@@ -1,0 +1,205 @@
+class_name SkyLight extends Node3D
+## Captured sky, sun, fog and exposure, cross-faded between zones and eased into the dark underground.
+const Z := [
+	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 2.6, e = 1.0, hz = Color(.62, .74, .86), fd = .0016, amb = Vector3(.46, .55, .68), wet = 1., far = 0},
+	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 0., e = .05, hz = Color(.020, .026, .026), fd = .012, amb = Vector3(.050, .050, .048), wet = .8, far = 0},
+	{sky = "table1", ra = .3, dir = Vector3(.50, .60, .45), sun = Color(1., .95, .86), se = 2.7, e = 1.0, hz = Color(.64, .74, .84), fd = .0022, amb = Vector3(.44, .54, .66), wet = .35, far = 1},
+	{sky = "belfast", ra = .1, dir = Vector3(-.60, .38, -.30), sun = Color(1., .74, .50), se = 2.4, e = .95, hz = Color(.72, .62, .52), fd = .0042, amb = Vector3(.50, .48, .46), wet = .8, far = 2},
+	{sky = "morning", ra = .2, dir = Vector3(.55, .42, .35), sun = Color(1., .88, .74), se = 2.4, e = 1.0, hz = Color(.74, .80, .88), fd = .0030, amb = Vector3(.52, .60, .72), wet = .1, far = 1}]
+var env := Environment.new()
+var dome := MeshInstance3D.new()
+var dome_m := ShaderMaterial.new()
+var sky_m := ShaderMaterial.new()
+var sun := DirectionalLight3D.new()
+var key := ""
+var dark := 0.
+var far := {}
+var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+static var texs := {}
+
+func _ready() -> void:
+	dome_m.shader = load("res://shaders/dome.gdshader")
+	sky_m.shader = load("res://shaders/skylight.gdshader")
+	var dm := SphereMesh.new()
+	dm.radius = 1.
+	dm.height = 2.
+	dm.radial_segments = 32
+	dm.rings = 16
+	dm.material = dome_m
+	dome.mesh = dm
+	dome.scale = Vector3.ONE * 1650.
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dome.extra_cull_margin = 5000.
+	add_child(dome)
+	var sk := Sky.new()
+	sk.sky_material = sky_m
+	sk.radiance_size = Sky.RADIANCE_SIZE_128
+	sk.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	env.background_mode = Environment.BG_COLOR
+	env.sky = sk
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.fog_enabled = true
+	env.fog_sun_scatter = .08
+	env.fog_sky_affect = 0.
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 5.
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.03
+	env.glow_enabled = true
+	env.glow_intensity = .4
+	env.glow_bloom = .02
+	env.glow_hdr_threshold = 1.2
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	add_child(sun)
+	sun.light_cull_mask = 1
+	sun.shadow_enabled = true
+	sun.directional_shadow_split_1 = .24
+	sun.shadow_bias = .05
+	sun.shadow_normal_bias = 1.4
+
+static func tex(n: String) -> Texture2D:
+	if not texs.has(n):
+		texs[n] = load("res://assets/sky/%s.webp" % n)
+	return texs[n]
+
+func _g(n: String, v: Variant) -> void:
+	RenderingServer.global_shader_parameter_set(n, v)
+
+## a, b = zone looks mixed by k; d = how enclosed the camera is
+func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
+	var A: Dictionary = Z[a]
+	var B: Dictionary = Z[b]
+	dark = lerpf(dark, d, 1. - exp(-dt * 2.6)) if dt > 0. else d
+	if k > .999:
+		A = B
+		k = 0.
+	var L := func(n: String) -> Variant: return lerp(A[n], B[n], k)
+	var hz: Color = L.call("hz")
+	var suc: Color = L.call("sun")
+	var se: float = L.call("se")
+	var e: float = L.call("e")
+	var amb: Vector3 = L.call("amb")
+	var dir: Vector3 = (A.dir as Vector3).normalized().slerp((B.dir as Vector3).normalized(), k) if k > 0. else (A.dir as Vector3).normalized()
+	var qk := snappedf(k, .125)
+	var nk := "%d %d %.3f" % [Z.find(A), Z.find(B), qk]
+	if nk != key:
+		key = nk
+		for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", qk], ["e", lerpf(A.e, B.e, qk)], ["tint", Vector3.ONE], ["ground", Vector3(suc.r, suc.g, suc.b) * (se * .06 + e * .10)]]:
+			sky_m.set_shader_parameter(p[0], p[1])
+	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e], ["tint", Vector3.ONE], ["fogc", Vector3(hz.r, hz.g, hz.b)], ["veil", 0.], ["disc", clampf(se, 0., 1.)]]:
+		dome_m.set_shader_parameter(p[0], p[1])
+	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e]]:
+		Mats.flow_set(p[0], p[1])
+	_g("sky_hor", hz.linear_to_srgb())
+	_g("haze", hz.linear_to_srgb())
+	_g("fog_col", Vector3(hz.r, hz.g, hz.b))
+	_g("sun_col", suc)
+	_g("sun_dir", dir)
+	_g("sun_e", se)
+	_g("amb_col", amb)
+	_g("wet", L.call("wet"))
+	sun.light_color = suc
+	sun.light_energy = se * (.75 if compat else 1.)
+	sun.visible = se > .02
+	sun.look_at_from_position(Vector3.ZERO, -dir)
+	env.fog_light_color = hz.linear_to_srgb()
+	env.fog_density = L.call("fd") * (1. - dark * .5)
+	env.tonemap_exposure = lerpf(1.0, 1.75, dark)
+	dome.position = at
+	for i in 3:
+		var w: float = (1. - k if A.far == i else 0.) + (k if B.far == i else 0.)
+		if w > .02 and a + b != 2 or far.has(i):
+			if not far.has(i):
+				far[i] = _far(i)
+			far[i].visible = w > .02 and se > .3
+			far[i].position = Vector3(at.x, at.y - 40. - 70. * (1. - w), at.z)
+
+func warm() -> void:
+	for i in 3:
+		if not far.has(i):
+			far[i] = _far(i)
+			far[i].visible = false
+
+func _far(i: int) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	if i == 1:
+		_range(root, "alps", func(h: float, d: float) -> float: return h * .92 - 30. + d * 30., "lichen_rock", Color(.52, .55, .62), Color(.86, .90, .96), Color(.16, .20, .12), 95., .6)
+	else:
+		_range(root, "hills", func(h: float, d: float) -> float: return h * .5 - 34. + d * 10., "lichen_rock", Color(.30, .33, .33), Color.WHITE, Color(.10, .14, .09), 999., 1.)
+		_town(root, i)
+	return root
+
+func _range(root: Node3D, n: String, f: Callable, rock: String, rc: Color, tc: Color, lc: Color, sh: float, veg: float) -> void:
+	var h := FileAccess.get_file_as_bytes("res://assets/far/far_%s.bin" % n).to_float32_array()
+	var v := PackedVector3Array()
+	var u := PackedVector2Array()
+	var ix := PackedInt32Array()
+	const C := 256
+	var rows := []
+	for q in 33:
+		if q < 25 or q % 2 == 0:
+			rows.append(q)
+	for q: int in rows:
+		for i in C * 2 + 1:
+			var a := PI * i / C
+			var rad := 330. + 1000. * q / 32.
+			v.append(Vector3(sin(a) * rad, f.call(h[q * C + i % C], q / 32.), -cos(a) * rad))
+			u.append(Vector2(i / float(C), (q + .5) / 33.))
+	var w := C * 2 + 1
+	for q in rows.size() - 1:
+		for i in C * 2:
+			var a := q * w + i
+			ix.append_array([a, a + w, a + 1, a + 1, a + w, a + w + 1])
+	var A := []
+	A.resize(Mesh.ARRAY_MAX)
+	A[Mesh.ARRAY_VERTEX] = v
+	A[Mesh.ARRAY_TEX_UV] = u
+	A[Mesh.ARRAY_INDEX] = ix
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/far.gdshader")
+	m.set_shader_parameter("tn", load("res://assets/tex/far_%s_n.jpg" % n))
+	m.set_shader_parameter("rock", load("res://assets/tex/%s_c.jpg" % rock))
+	for q in [["rock_col", rc], ["top_col", tc], ["low_col", lc], ["snow_h", sh], ["veg", veg]]:
+		m.set_shader_parameter(q[0], q[1])
+	var mi := MeshInstance3D.new()
+	mi.mesh = am
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 3000.
+	root.add_child(mi)
+
+## terraces, towers and a clock tower on the horizon
+func _town(root: Node3D, i: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 8 + i
+	var lib: Dictionary = get_parent().W.lib
+	for v in 8:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = lib["block%d" % v][1]
+		mm.instance_count = 46
+		for q in 46:
+			var a := r.randf() * TAU
+			var R := lerpf(130., 520., sqrt(r.randf()))
+			mm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(1.6, 1. + r.randf() * .5, 1.5)), Vector3(cos(a) * R, 14. + r.randf_range(0, 8.) + R * .012, sin(a) * R)))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	if i == 0:
+		for q in [[0, -70., -330., 1.15], [1, -20., -360., 1.], [1, 210., -300., .8], [0, 260., 260., .8]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = lib["spire%d" % q[0]][0]
+			mi.position = Vector3(q[1], 4., q[2])
+			mi.scale = Vector3.ONE * q[3]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
