@@ -94,7 +94,7 @@ func support(ss: float, xx: float, hh: float) -> float:
 	var top := base + q.off(ss, xx)
 	for sec in [q, W.sec_at(ss + 3.)]:
 		for b: WorldGen.Box in sec.boxes:
-			if not b.live or b.kind in [WorldGen.SOFT, WorldGen.GLASS, WorldGen.GRIT, WorldGen.ROT, WorldGen.LOWBAR]:
+			if not b.live or b.fall > 0. or b.kind in [WorldGen.SOFT, WorldGen.GLASS, WorldGen.GRIT, WorldGen.ROT, WorldGen.LOWBAR]:
 				continue
 			if ss > b.s0 and ss < b.s1 and xx > b.x0 - .25 and xx < b.x1 + .25:
 				var t := base + lerpf(b.hf, b.hb, clampf((ss - b.s0) / (b.s1 - b.s0), 0., 1.))
@@ -227,6 +227,11 @@ func tick(dt: float) -> void:
 func _solids(ps: float, px: float, _dt: float) -> void:
 	for sec in [W.sec_at(s), W.sec_at(s + 3.)]:
 		for b: WorldGen.Box in sec.boxes:
+			if b.fall > 1.2:
+				continue
+			if b.kind == WorldGen.ROT:
+				_arm(b)
+				continue
 			if not b.live or s < b.s0 - RAD or ps > b.s1 + RAD * .6 or x < b.x0 - RAD or x > b.x1 + RAD:
 				continue
 			var base := W.T.y(clampf(s, b.s0, b.s1))
@@ -277,6 +282,18 @@ func _solids(ps: float, px: float, _dt: float) -> void:
 			_crash(b)
 			return
 
+## rotating barrier: distance to the turning arm
+func _arm(b: WorldGen.Box) -> void:
+	var ds := s - (b.s0 + b.s1) * .5
+	var dx := x - (b.x0 + b.x1) * .5
+	if absf(ds) > b.arm + 1. or safe > 0. or h > W.T.y(s) + b.hf:
+		return
+	var ca := cos(b.ang)
+	var sa := sin(b.ang)
+	if absf(dx * ca + ds * sa) < b.arm + .3 and absf(ds * ca - dx * sa) < .75:
+		_crash(b)
+		vx += signf(dx) * 5.
+
 func _crash(b: WorldGen.Box) -> void:
 	if god:
 		safe = 1.
@@ -289,9 +306,9 @@ func _crash(b: WorldGen.Box) -> void:
 		return
 	safe = 1.7
 	squash_v -= 5.
-	if b.kind == WorldGen.LOWBAR:
+	if b.kind in [WorldGen.LOWBAR, WorldGen.ROT]:
 		vs *= .35
-		duck = .8
+		duck = .8 if b.kind == WorldGen.LOWBAR else 0.
 		return
 	# bounce back, then the current carries the tube round the nearest open side
 	s = b.s0 - RAD

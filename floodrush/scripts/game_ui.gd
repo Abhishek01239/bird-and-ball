@@ -1,13 +1,602 @@
 class_name GameUI extends CanvasLayer
+## All screens, built in code on a 1080-wide canvas. Stretches to any tall aspect and respects display cut-outs.
+const YEL := Color(1., .77, .10)
+const NAVY := Color(.035, .10, .20)
+const BLUE := Color(.06, .30, .86)
+const PAPER := Color(.97, .98, .99)
 var G: Node
-func menu_open() -> void: pass
-func hud_open() -> void: pass
-func pause_open() -> void: pass
-func over_open(_w: String, _b: bool) -> void: pass
-func countdown(cb: Callable) -> void: cb.call()
-func banner(_a: String, _b: String) -> void: pass
-func pop(_t: String) -> void: pass
-func hurt() -> void: pass
-func bump_ducks() -> void: pass
-func back() -> bool: return false
-func tick(_d: float) -> void: pass
+var root := Control.new()
+var safe := MarginContainer.new()
+var hud: Control
+var menu: Control
+var sheet: Control
+var flash := ColorRect.new()
+var L := {}
+var fb: Font
+var fs: Font
+var ban_t := 0.
+var pop_t := 0.
+var duck_t := 0.
+var flash_t := 0.
+var cd := 0.
+var cd_cb: Callable
+var tut := -1
+var tut_t := 0.
+var pick_c := 0
+var pick_t := 0
+var steer_row: Control
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	fb = load("res://assets/fonts/chakra-petch-latin-700-normal.woff2")
+	fs = load("res://assets/fonts/chakra-petch-latin-600-normal.woff2")
+	var th := Theme.new()
+	th.default_font = fs
+	th.default_font_size = 38
+	root.theme = th
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.color = Color(.9, .05, .02, 0.)
+	root.add_child(flash)
+	safe.set_anchors_preset(Control.PRESET_FULL_RECT)
+	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(safe)
+	get_viewport().size_changed.connect(_safe)
+	_safe()
+	_hud()
+	hud.visible = false
+
+func _safe() -> void:
+	var win := Vector2(DisplayServer.window_get_size())
+	var k := get_viewport().get_visible_rect().size.x / maxf(1., win.x)
+	var r := DisplayServer.get_display_safe_area()
+	var m := [0., 0., 0., 0.]
+	if OS.has_feature("mobile"):
+		m = [r.position.y * k, maxf(0., (win.y - r.end.y) * k), r.position.x * k, maxf(0., (win.x - r.end.x) * k)]
+	for q in [["top", m[0] + 40], ["bottom", m[1] + 48], ["left", m[2] + 44], ["right", m[3] + 44]]:
+		safe.add_theme_constant_override("margin_" + q[0], int(q[1]))
+
+# ---- pieces
+func sb(c: Color, rad := 30, pad := 28, line := Color.TRANSPARENT) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(rad)
+	s.set_content_margin_all(pad)
+	s.anti_aliasing_size = 1.5
+	if line.a > 0.:
+		s.border_color = line
+		s.set_border_width_all(5)
+	return s
+
+func label(t: String, size := 38, c := NAVY, bold := false, al := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", c)
+	l.horizontal_alignment = al
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if bold:
+		l.add_theme_font_override("font", fb)
+	return l
+
+## text that sits directly on the picture
+func over(t: String, size: int, c := Color.WHITE, al := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := label(t, size, c, true, al)
+	l.add_theme_color_override("font_outline_color", Color(NAVY, .85))
+	l.add_theme_constant_override("outline_size", maxi(8, size / 8))
+	return l
+
+func btn(t: String, cb: Callable, kind := 0, h := 128) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.custom_minimum_size = Vector2(0, h)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", fb)
+	b.add_theme_font_size_override("font_size", [44, 72, 44][kind])
+	var c: Color = [PAPER, YEL, Color(.86, .90, .95)][kind]
+	for st in [["normal", c], ["hover", c], ["pressed", c.darkened(.14)], ["disabled", Color(.80, .84, .88)]]:
+		b.add_theme_stylebox_override(st[0], sb(st[1], h / 2 if kind == 1 else 34, 24))
+	for q in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(q, NAVY)
+	b.add_theme_color_override("font_disabled_color", Color(NAVY, .5))
+	b.pressed.connect(func() -> void:
+		Sfx.play("click", -4.)
+		cb.call())
+	return b
+
+func box(c: BoxContainer, sep := 20) -> BoxContainer:
+	c.add_theme_constant_override("separation", sep)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+func col(sep := 20) -> BoxContainer:
+	return box(VBoxContainer.new(), sep)
+
+func row(sep := 20) -> BoxContainer:
+	return box(HBoxContainer.new(), sep)
+
+func gap(h := 0) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if h > 0:
+		c.custom_minimum_size.y = h
+	else:
+		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return c
+
+func wide(c: Control) -> Control:
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return c
+
+func num(v: float) -> String:
+	var s := str(int(v))
+	var o := ""
+	for i in s.length():
+		o += s[i]
+		if (s.length() - i - 1) % 3 == 0 and i < s.length() - 1:
+			o += ","
+	return o
+
+func _clear() -> void:
+	if menu:
+		menu.queue_free()
+		menu = null
+	close_sheet()
+
+func close_sheet() -> void:
+	if sheet:
+		sheet.queue_free()
+		sheet = null
+
+## white card pinned to the bottom (or centre) of the screen
+func card(dim := .45, bottom := true) -> BoxContainer:
+	close_sheet()
+	var full := Control.new()
+	full.set_anchors_preset(Control.PRESET_FULL_RECT)
+	full.mouse_filter = Control.MOUSE_FILTER_STOP
+	var d := ColorRect.new()
+	d.set_anchors_preset(Control.PRESET_FULL_RECT)
+	d.color = Color(NAVY, dim)
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	full.add_child(d)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for q in ["top", "bottom", "left", "right"]:
+		m.add_theme_constant_override("margin_" + q, safe.get_theme_constant("margin_" + q))
+	full.add_child(m)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sb(PAPER, 56, 48))
+	p.size_flags_vertical = Control.SIZE_SHRINK_END if bottom else Control.SIZE_SHRINK_CENTER
+	m.add_child(p)
+	var v := col(24)
+	p.add_child(v)
+	root.add_child(full)
+	sheet = full
+	return v
+
+# ---- menu
+class Ring extends Control:
+	## life-ring emblem behind the title
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := size * .5
+		var r := minf(size.x, size.y) * .40
+		draw_arc(c, r, 0, TAU, 96, NAVY, r * .47, true)
+		draw_arc(c, r, 0, TAU, 96, PAPER, r * .40, true)
+		for i in 4:
+			var a := PI * .25 + i * PI * .5
+			draw_arc(c, r, a - .36, a + .36, 24, BLUE, r * .40, true)
+
+func menu_open() -> void:
+	_clear()
+	hud.visible = false
+	ban_t = 0.
+	G.M.build(int(Save.d.char), int(Save.d.tube))
+	var v := col(24)
+	menu = v
+	safe.add_child(v)
+	var top := row()
+	top.add_child(_stat("Best distance", num(Save.d.best) + " m"))
+	top.add_child(gap())
+	top.add_child(_stat("Ducks", num(Save.d.ducks)))
+	v.add_child(top)
+	var t := col(-34)
+	t.add_child(over("FROSTLINE DASH", 58, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
+	t.add_child(over("FLOOD RUSH", 172, YEL, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(gap(6))
+	v.add_child(t)
+	v.add_child(gap())
+	v.add_child(btn("PLAY", G.start, 1, 190))
+	var r := row()
+	r.add_child(wide(btn("Rider", func() -> void: locker(0))))
+	r.add_child(wide(btn("Tube", func() -> void: locker(1))))
+	r.add_child(wide(btn("Settings", settings)))
+	v.add_child(r)
+
+func _stat(a: String, b: String) -> Control:
+	var p := PanelContainer.new()
+	var s := sb(PAPER, 34, 20)
+	s.content_margin_left = 30
+	s.content_margin_right = 30
+	p.add_theme_stylebox_override("panel", s)
+	var v := col(-4)
+	v.add_child(label(a, 30, Color(NAVY, .72)))
+	v.add_child(label(b, 50, NAVY, true))
+	p.add_child(v)
+	return p
+
+## rider / tube selection: the live model behind the card is the preview
+func locker(k: int) -> void:
+	pick_c = int(Save.d.char)
+	pick_t = int(Save.d.tube)
+	_locker(k)
+
+func _locker(k: int) -> void:
+	if menu:
+		menu.visible = false
+	G.M.build(pick_c, pick_t)
+	var v := card(0.)
+	var T: Array = RiderModel.CHARS if k == 0 else RiderModel.TUBES
+	var i := pick_c if k == 0 else pick_t
+	var e: Array = T[i]
+	var cost: int = e[-1]
+	var own: Array = Save.d.chars if k == 0 else Save.d.tubes
+	var step := func(d: int) -> void:
+		if k == 0:
+			pick_c = posmod(pick_c + d, T.size())
+		else:
+			pick_t = posmod(pick_t + d, T.size())
+		_locker(k)
+	var h := row()
+	h.add_child(label("Rider" if k == 0 else "Tube", 40, Color(NAVY, .72)))
+	h.add_child(gap())
+	h.add_child(label(num(Save.d.ducks) + " ducks", 40, NAVY, true))
+	v.add_child(h)
+	var r := row()
+	var a := btn("<", step.bind(-1), 2, 150)
+	a.custom_minimum_size.x = 150
+	r.add_child(a)
+	var n := col(-6)
+	wide(n)
+	n.add_child(label(String(e[0]).capitalize(), 76, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	n.add_child(label("%s%d of %d" % [e[1] + ", " if k == 0 else "", i + 1, T.size()], 36, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	r.add_child(n)
+	var b := btn(">", step.bind(1), 2, 150)
+	b.custom_minimum_size.x = 150
+	r.add_child(b)
+	v.add_child(r)
+	var act: Button
+	if i in own:
+		act = btn("Use this %s" % ("rider" if k == 0 else "tube"), func() -> void:
+			Save.d["char" if k == 0 else "tube"] = i
+			Save.save()
+			menu_open(), 1, 150)
+	else:
+		act = btn("Unlock for %s ducks" % num(cost) if Save.d.ducks >= cost else "%s more ducks needed" % num(cost - Save.d.ducks), func() -> void:
+			if buy(k, i):
+				Sfx.play("unlock", -3.)
+			_locker(k), 1, 150)
+		act.disabled = Save.d.ducks < cost
+	act.add_theme_font_size_override("font_size", 52)
+	v.add_child(act)
+	v.add_child(btn("Back", menu_open, 2))
+
+func buy(k: int, i: int) -> bool:
+	var T: Array = RiderModel.CHARS if k == 0 else RiderModel.TUBES
+	var own: Array = Save.d.chars if k == 0 else Save.d.tubes
+	var cost: int = T[i][-1]
+	if i in own or Save.d.ducks < cost:
+		return false
+	Save.d.ducks -= cost
+	own.append(i)
+	Save.save()
+	return true
+
+func _slider(v: BoxContainer, t: String, key: String, lo: float, hi: float) -> void:
+	var r := row(28)
+	var l := label(t, 40)
+	l.custom_minimum_size.x = 300
+	r.add_child(l)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = .01
+	s.value = Save.d[key]
+	s.focus_mode = Control.FOCUS_NONE
+	s.custom_minimum_size.y = 96
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bar := sb(Color(.80, .85, .91), 12, 0)
+	bar.content_margin_top = 12
+	bar.content_margin_bottom = 12
+	var fill := bar.duplicate()
+	fill.bg_color = BLUE
+	s.add_theme_stylebox_override("slider", bar)
+	s.add_theme_stylebox_override("grabber_area", fill)
+	s.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			im.set_pixel(x, y, Color(BLUE, clampf(31. - Vector2(x - 31.5, y - 31.5).length(), 0., 1.)))
+	var tx := ImageTexture.create_from_image(im)
+	for q in ["grabber", "grabber_highlight"]:
+		s.add_theme_icon_override(q, tx)
+	s.value_changed.connect(func(x: float) -> void:
+		Save.d[key] = x
+		Sfx.volumes())
+	r.add_child(wide(s))
+	v.add_child(r)
+
+func _choice(v: BoxContainer, t: String, opts: Array, cur: int, cb: Callable) -> void:
+	var r := row(12)
+	var l := label(t, 40)
+	l.custom_minimum_size.x = 300
+	r.add_child(l)
+	for i in opts.size():
+		var b := btn(opts[i], func() -> void:
+			cb.call(i)
+			settings(), 0, 100)
+		b.add_theme_font_size_override("font_size", 36)
+		var on := i == cur
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, sb(BLUE if on else Color(.86, .90, .95), 26, 12))
+		for q in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(q, Color.WHITE if on else NAVY)
+		r.add_child(wide(b))
+	v.add_child(r)
+
+func settings() -> void:
+	if menu:
+		menu.visible = false
+	var v := card(.35, false)
+	v.add_child(label("Settings", 72, NAVY, true))
+	_slider(v, "Music", "music", 0., 1.)
+	_slider(v, "Sound", "sfx", 0., 1.)
+	_slider(v, "Steering", "sens", .5, 1.8)
+	_choice(v, "Graphics", ["Low", "Medium", "High"], Perf.level, func(i: int) -> void:
+		Save.d.quality = i
+		Perf.level = i
+		Perf.apply(G.W, G.A))
+	for q in [["Buttons", "buttons"], ["Camera shake", "shake"], ["Vibration", "haptic"]]:
+		_choice(v, q[0], ["Off", "On"], int(Save.d[q[1]]), func(i: int) -> void: Save.d[q[1]] = i == 1)
+	v.add_child(gap(4))
+	v.add_child(btn("Done", func() -> void:
+		Save.save()
+		if G.st == G.PAUSE:
+			pause_open()
+		else:
+			menu_open(), 1, 150))
+
+func back() -> bool:
+	if sheet and G.st == G.MENU:
+		Save.save()
+		menu_open()
+		return true
+	return false
+
+# ---- HUD
+class Gauge extends Control:
+	## the tube itself is the gauge: three air chambers around, boost filling the middle; hold it to boost
+	var n := 3
+	var v := 0.
+	var on := false
+	var tm := 0.
+	func _draw() -> void:
+		var c := size * .5
+		var r := minf(size.x, size.y) * .5
+		draw_circle(c, r, Color(NAVY, .55), true, -1., true)
+		for i in 3:
+			var a := -PI * .5 + i * TAU / 3. + .07
+			var live := i < n
+			draw_arc(c, r * .84, a, a + TAU / 3. - .14, 28, (BLUE.lightened(.18) if n > 1 or fmod(tm, .5) < .3 else Color(1, .2, .1)) if live else Color(1, 1, 1, .16), r * .26, true)
+			if live:
+				var m := a + (TAU / 3. - .14) * .5
+				draw_arc(c, r * .84, m - .20, m + .20, 10, PAPER, r * .26, true)
+		var q := r * .60
+		draw_circle(c, q, Color(NAVY, .7), true, -1., true)
+		if v > .01:
+			var y := q * (1. - 2. * v)
+			var a0 := asin(clampf(y / q, -1., 1.))
+			var P := PackedVector2Array()
+			for i in 33:
+				var a := lerpf(a0, PI - a0, i / 32.)
+				P.append(c + Vector2(cos(a), sin(a)) * q)
+			if v > .03:
+				draw_colored_polygon(P, YEL if not on else Color(1, .93, .55))
+		var ink := NAVY if v > .55 else PAPER
+		for i in 2:
+			var o := c + Vector2(0, (i - .5) * r * .30 + r * .02)
+			var w := r * .24
+			draw_polyline(PackedVector2Array([o + Vector2(-w, w * .5), o + Vector2(0, -w * .5), o + Vector2(w, w * .5)]), ink, r * .10, true)
+
+class Pause extends Control:
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		set_anchors_preset(PRESET_FULL_RECT)
+	func _draw() -> void:
+		for i in 2:
+			draw_rect(Rect2(size.x * (.33 if i == 0 else .54), size.y * .3, size.x * .13, size.y * .4), NAVY)
+
+func _hud() -> void:
+	var v := col(6)
+	hud = v
+	safe.add_child(v)
+	var top := row(24)
+	v.add_child(top)
+	var lc := col(-20)
+	L.dist = over("0 m", 108)
+	L.score = over("0", 50, Color(.86, .94, 1.))
+	lc.add_child(L.dist)
+	lc.add_child(L.score)
+	top.add_child(lc)
+	top.add_child(gap())
+	var rc := col(8)
+	var pb := btn("", func() -> void: G.pause(true), 0, 120)
+	pb.custom_minimum_size = Vector2(120, 120)
+	pb.size_flags_horizontal = Control.SIZE_SHRINK_END
+	pb.add_child(Pause.new())
+	rc.add_child(pb)
+	L.ducks = over("0", 58, YEL, HORIZONTAL_ALIGNMENT_RIGHT)
+	rc.add_child(L.ducks)
+	top.add_child(rc)
+	v.add_child(gap(10))
+	L.b1 = over("", 96, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	L.b2 = over("", 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(L.b1)
+	v.add_child(L.b2)
+	v.add_child(gap())
+	L.pop = over("", 54, YEL, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(L.pop)
+	L.tut = over("", 58, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(L.tut)
+	v.add_child(gap(30))
+	var b := row(24)
+	steer_row = b
+	for d in [-1., 1.]:
+		var s := btn("<" if d < 0. else ">", func() -> void: pass, 0, 210)
+		s.custom_minimum_size = Vector2(210, 210)
+		s.add_theme_font_size_override("font_size", 90)
+		for st in ["normal", "hover", "pressed"]:
+			s.add_theme_stylebox_override(st, sb(Color(PAPER, .55 if st != "pressed" else .85), 105, 10))
+		s.button_down.connect(func() -> void: G.I.btn_dir = d)
+		s.button_up.connect(func() -> void:
+			if G.I.btn_dir == d:
+				G.I.btn_dir = 0.)
+		b.add_child(s)
+		L["steer%d" % int(d)] = s
+	b.add_child(gap())
+	var g := Gauge.new()
+	g.custom_minimum_size = Vector2(230, 230)
+	g.mouse_filter = Control.MOUSE_FILTER_STOP
+	g.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventScreenTouch:
+			G.I.btn_boost = e.pressed)
+	L.gauge = g
+	b.add_child(g)
+	v.add_child(b)
+
+func hud_open() -> void:
+	_clear()
+	hud.visible = true
+	L.pop.text = ""
+	for d in [-1, 1]:
+		L["steer%d" % d].visible = Save.d.buttons
+	tut = 0 if not Save.d.seen else -1
+	tut_t = 0.
+	flash_t = 0.
+
+func banner(a: String, b: String) -> void:
+	L.b1.text = a.capitalize()
+	L.b2.text = b
+	ban_t = 2.8
+
+func pop(t: String) -> void:
+	L.pop.text = t
+	pop_t = 1.1
+
+func hurt() -> void:
+	flash_t = 1.
+
+func bump_ducks() -> void:
+	duck_t = 1.
+
+func countdown(cb: Callable) -> void:
+	close_sheet()
+	hud.visible = true
+	cd = 2.1
+	cd_cb = cb
+
+func pause_open() -> void:
+	cd = 0.
+	var v := card(.5, false)
+	v.add_child(label("Paused", 84, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(label("%s m, %s ducks" % [num(G.dist), num(G.ducks)], 42, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(btn("Resume", func() -> void: G.pause(false), 1, 170))
+	v.add_child(btn("Settings", settings, 2))
+	v.add_child(btn("Quit to menu", G.to_menu, 2))
+
+func over_open(why: String, best: bool) -> void:
+	hud.visible = false
+	var v := card(.30)
+	v.add_child(label("New best!" if best else ("The tube popped" if why == "pop" else "Swept off the edge"), 64, BLUE if best else NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(label(num(G.dist) + " m", 150, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	for q in [["Best distance", num(Save.d.best) + " m"], ["Score", num(G.score)], ["Ducks collected", "%s (%s total)" % [num(G.ducks), num(Save.d.ducks)]]]:
+		var r := row()
+		r.add_child(label(q[0], 42, Color(NAVY, .72)))
+		r.add_child(gap())
+		r.add_child(label(q[1], 42, NAVY, true))
+		v.add_child(r)
+	v.add_child(gap(4))
+	v.add_child(btn("RIDE AGAIN", G.start, 1, 170))
+	v.add_child(btn("Main menu", G.to_menu, 2))
+
+func tick(dt: float) -> void:
+	if not hud.visible:
+		flash.color.a = 0.
+		return
+	L.dist.text = num(G.dist) + " m"
+	L.score.text = num(G.score)
+	L.ducks.text = "%s ducks" % num(G.ducks)
+	duck_t = move_toward(duck_t, 0., dt * 5.)
+	L.ducks.add_theme_color_override("font_color", YEL.lerp(Color.WHITE, duck_t))
+	var g: Gauge = L.gauge
+	g.n = G.P.chambers
+	g.v = lerpf(g.v, G.P.boost, 1. - exp(-dt * 12.))
+	g.on = G.P.boosting
+	g.tm += dt
+	g.queue_redraw()
+	ban_t -= dt
+	var a := clampf(ban_t * 1.6, 0., 1.)
+	L.b1.modulate.a = a
+	L.b2.modulate.a = a
+	pop_t -= dt
+	L.pop.modulate.a = clampf(pop_t * 2.5, 0., 1.)
+	flash_t = move_toward(flash_t, 0., dt * 2.6)
+	flash.color.a = flash_t * .28
+	_tutor(dt)
+
+func _process(dt: float) -> void:
+	# runs while paused
+	if cd > 0. and G.st == G.PAUSE:
+		cd -= dt
+		L.b1.modulate.a = 1.
+		L.b2.modulate.a = 0.
+		L.b1.text = str(ceili(cd / .7)) if cd > 0. else ""
+		ban_t = 0.
+		if cd <= 0.:
+			L.b1.text = ""
+			cd_cb.call()
+
+## first run: one instruction at a time, each cleared by doing it
+func _tutor(dt: float) -> void:
+	if tut < 0 or G.st != G.RUN:
+		L.tut.text = ""
+		return
+	tut_t += dt
+	var P: PlayerTube = G.P
+	var ok := false
+	match tut:
+		0:
+			L.tut.text = "Drag left or right to steer"
+			ok = absf(P.tx) > 1.2 and tut_t > 1.6
+		1:
+			L.tut.text = "Flick up to hop"
+			ok = P.air and P.vy > 0.
+		2:
+			L.tut.text = "Flick down to duck"
+			ok = P.duck > .4
+		3:
+			L.tut.text = "Hold to boost"
+			ok = P.boosting and tut_t > .4
+	if ok or tut_t > 9.:
+		tut += 1
+		tut_t = 0.
+		if tut > 3:
+			tut = -1
+			Save.d.seen = true
+			Save.save()

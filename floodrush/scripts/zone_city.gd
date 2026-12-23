@@ -358,6 +358,36 @@ static func wall_with_hole(G: Geo, T: Transform3D, hw: float, H: float, R: float
 		B.ix.append_array([i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3])
 		G.quad("lead", T * Vector3(a.x, a.y, .12), T * Vector3(b.x, b.y, .12), T * Vector3(b.x + (b.x) * .08, b.y + (b.y - R - up) * .08, .12), T * Vector3(a.x + a.x * .08, a.y + (a.y - R - up) * .08, .12), Color(.35, .35, .35), Color(.35, .35, .35))
 
+## eroded rock face around a tunnel mouth
+static func cliff_hole(c: WorldGen.Ctx, R: float) -> void:
+	var T := c.at(c.sec.s0, 0., R - .02)
+	var rad := [R, R + .5, R + 1.4, R + 2.8, R + 5., R + 8., R + 12., R + 18., R + 27., R + 40., R + 60.]
+	const N := 40
+	var P := []
+	for k in rad.size():
+		var row := []
+		for i in N + 1:
+			var a := TAU * (i % N) / N
+			var x: float = cos(a) * rad[k]
+			var y: float = maxf(sin(a) * rad[k] * .72 if k > 3 else sin(a) * rad[k], -R - 2.)
+			var o: float = rad[k] - R
+			var z := (ZoneWild.ns(x * .16 + 7., y * .16) - .25) * minf(o * .8, 5.) + (ZoneWild.ns(x * .55, y * .55 + 5.) - .3) * minf(o, 1.6) - maxf(0., y - 9.) * .75
+			row.append(T * Vector3(x, y + ZoneWild.ns(x * .1, 3.) * minf(o * .3, 6.), z))
+		P.append(row)
+	var B := c.o.buf("rock")
+	var B2 := c.o.buf("snow" if c.sec.opt.portal == "snow" else "soil")
+	for k in rad.size() - 1:
+		for i in N:
+			var q := [P[k][i], P[k][i + 1], P[k + 1][i + 1], P[k + 1][i]]
+			var n: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized() * -1.
+			var W := B2 if k > 8 else B
+			var i0 := W.v.size()
+			var ao := .55 if k == 0 else .95
+			for p: Vector3 in q:
+				var l := T.affine_inverse() * p
+				c.o.vert(W, p, n, T.basis.x, Color(ao, ao, ao), Vector2(l.x, -l.y - l.z * .7))
+			W.ix.append_array([i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3])
+
 static func passage(c: WorldGen.Ctx) -> void:
 	var q := c.sec
 	var hw := q.hw0
@@ -432,13 +462,17 @@ static func pipe(c: WorldGen.Ctx) -> void:
 			Zones.jet(c, c.at(s + 4., e * q.R * .72, q.R * 1.72, -e * PI * .5), .7, q.R * 1.2, 1.2)
 			q.falls.append(s + 4.)
 		Zones.ducks(c, s, sin(i * 1.9) * q.R * .6, 3, 0., 2.4)
-	if out:
-		var mm := sides_low(c)
-
-static func sides_low(c: WorldGen.Ctx) -> int:
-	# roofs passing by outside, visible from the approach and the half-pipe
-	sides(c, 0., false, 9.)
-	return 0
+	if q.opt.has("portal"):
+		var pm: String = q.opt.portal
+		if pm == "conc":
+			wall_with_hole(c.o, c.at(q.s0, 0., -.02), 30., 12., q.R, pm)
+		else:
+			cliff_hole(c, q.R)
+		c.o.lathe("conc", c.at(q.s0, 0., q.R) * Transform3D(Basis(Vector3.RIGHT, PI * .5), Vector3(0, 0, -.2)), [Vector2(q.R + .9, 0), Vector2(q.R + .9, .8), Vector2(q.R + .02, .8), Vector2(q.R + .02, 0)], 28, Color(.8, .8, .8))
+		for e in [-1., 1.]:
+			c.solid(q.s0 - .2, q.s0 + .4, e * (q.R - .1), e * 40., 9., 9.).gate = 0.
+	elif out:
+		sides(c, 0., false, 9.)
 
 static func half(c: WorldGen.Ctx) -> void:
 	var q := c.sec
@@ -591,7 +625,7 @@ static func vault(c: WorldGen.Ctx, s0: float, s1: float, x0: float, x1: float, h
 				G.vert(B, F * Vector3(p.x, p.y, 0), F.basis * Vector3(N.x, N.y, 0), F.basis.z, Color(t * w, t * w, t * w, maxf(.03, c.sec.sky0)), Vector2(-s + s0, p.y if absf(nn.x) > .5 else p.x + q))
 		for i in n:
 			var k := base + i * 2
-			B.ix.append_array([k, k + 2, k + 1, k + 1, k + 2, k + 3])
+			B.ix.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
 	var i := 0
 	var s := s0 + 4.
 	while s < s1 - 2.:
@@ -610,7 +644,7 @@ static func vault(c: WorldGen.Ctx, s0: float, s1: float, x0: float, x1: float, h
 			var L := c.at(s + 1.5, xc + e * (hw + .45), h * .52)
 			G.lathe("dark", L, [Vector2(.02, .32), Vector2(.16, .22), Vector2(.17, .18)], 10, Kit.DARK)
 			G.ball("glow", Transform3D(Basis().scaled(Vector3(.11, .15, .11)), L.origin), 10, 6, Color(1., .66, .34))
-			c.sec.lamps.append([L.origin - F.basis.x * e * .5, Color(1., .62, .32), 3.4, 12.])
+			c.sec.lamps.append([L.origin - F.basis.x * e * .5, Color(1., .66, .38), 8., 15.])
 		i += 1
 		s += 6.
 	# service pipes
@@ -749,9 +783,10 @@ static func cistern(c: WorldGen.Ctx) -> void:
 			for e in 5:
 				G.box("dark", T * Kit.O(wx - 1.1 + e * .55, .1, 0), Vector3(.07, .1, 2.6), Kit.DARK, 1., "", 63)
 			shaft(c, T * Kit.O(wx, 0, 0), 1.25, H, Color(.62, .78, 1.))
-			q.lamps.append([T * Vector3(wx, -4.6, 0), Color(.66, .82, 1.), 5., 13.])
+			q.lamps.append([T * Vector3(wx, -4.6, 0), Color(.80, .90, 1.), 7., 16.])
 			Zones.ducks(c, s - 2., wx, 4)
-			c.sec.loot.append([s + 11., wx, .5, 2, null]) if i == 3 else null
+			if i == 3:
+				c.sec.loot.append([s + 11., wx, .5, 2, null])
 		else:
 			G.quad("sewer", T * Vector3(-13., 0, -l), T * Vector3(13., 0, -l), T * Vector3(13., 0, l), T * Vector3(-13., 0, l), Color(.6, .6, .6, .06), Color(.6, .6, .6, .06))
 	for i in 3:
@@ -812,8 +847,8 @@ static func drop(c: WorldGen.Ctx) -> void:
 	for i in 6:
 		G.box("dark", T * Kit.O(-7.5 + i * 3., top - .3, 0), Vector3(.25, .3, R * 2.), Kit.DARK, 1., "", 63)
 	shaft(c, T * Kit.O(0, top, 0), 3.4, top, Color(.62, .78, 1.))
-	q.lamps.append([T * Vector3(0, 5., 0), Color(.68, .82, 1.), 7., 18.])
-	q.lamps.append([T * Vector3(0, y0 - y1 + 3., 2.), Color(.68, .82, 1.), 4., 14.])
+	q.lamps.append([T * Vector3(0, 5., 0), Color(.80, .90, 1.), 8., 22.])
+	q.lamps.append([T * Vector3(0, y0 - y1 + 3., 2.), Color(.80, .90, 1.), 6., 16.])
 	vault(c, q.g1 + 5., q.s1, -q.hw0, q.hw0, 5.4)
 	Zones.arc(c, q.g0 - 1., 0., 7, 1., 9., true)
 	Zones.ducks(c, q.g1 + 8., 0., 4)

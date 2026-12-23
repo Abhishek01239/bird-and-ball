@@ -96,9 +96,11 @@ func _leave() -> void:
 	if from == 0:
 		_house_in()
 		put("pipe", 60, 11., turn(.5), {shape = "pipe", R = 3.6, ceil = 6.8, hw0 = 3.4, hw1 = 3.4, dark = 1., sky0 = .05, sky1 = .05, flow = "sewer", v = 21., depth = .06})
+	elif from != 1:
+		put("pipe", 56, 8., turn(.5), {zone = 1, opt = {portal = ["", "", "rock", "conc", "snow"][from]}, shape = "pipe", R = 3.6, ceil = 6.8, hw0 = 3.4, hw1 = 3.4, dark = 1., sky0 = .05, sky1 = .05, flow = "sewer", v = 21., depth = .06})
 	zone = to
 	zs = 0.
-	marks.append([W.T.end(), zone])
+	marks.append([W.T.end() - (0 if to == 1 else 22), zone])
 	_enter(to)
 
 func _enter(z: int) -> void:
@@ -107,10 +109,68 @@ func _enter(z: int) -> void:
 			_roof(50, {tpl = "open"})
 		1:
 			_tunnel()
-		2, 4:
-			put("outfall", 26, 3., 0., {hw0 = 7., hw1 = 9., depth = .5, flow = "river" if z == 2 else "frost", shape = "river"})
+		2:
+			pw = 6.
+			wild("outfall", 30, 2., 8.5, {depth = .6, flow = "river"})
 		3:
-			put("outfall", 26, 3., 0., {hw0 = 7., hw1 = 8., depth = .5, flow = "conc"})
+			pw = 6.
+			wild("outfall", 26, 2., 7.5, {depth = .6, flow = "conc"})
+		4:
+			pw = 6.
+			wild("outfall", 30, 2., 10., {depth = .5, flow = "frost"})
+
+var pw := 8. ## width the previous open section ended with
+func wild(kind: String, L: int, drop: float, hw: float, o := {}, tr := 0., prof := "") -> WorldGen.Sec:
+	o.hw0 = pw
+	o.hw1 = hw
+	pw = hw
+	if not o.has("opt"):
+		o.opt = {}
+	o.opt.g0 = pg
+	o.opt.merge({g = 0.})
+	pg = o.opt.g
+	return put(kind, L, drop, tr, o, prof)
+var pg := 0. ## how gorge-like the banks were at the last joint
+
+# ---- mountain
+func _river() -> void:
+	wild("river", r.randi_range(64, 84), 5., r.randf_range(8., 10.), {depth = .8, flow = "river", v = 18. + 5. * dif()}, turn(.7))
+
+func _gorge() -> void:
+	wild("gorge", r.randi_range(70, 90), 9., 6.6, {depth = .8, flow = "river" if zone == 2 else "frost", v = 20. + 5. * dif(), opt = {g = 1.}}, turn(.8))
+
+func _falls() -> void:
+	var d := r.randf_range(8., 12.)
+	_open(wild("falls", 66, d, 10., {depth = .8, flow = "river" if zone == 2 else "frost", v = 19., opt = {a = 16., b = 25., g = .45}}, 0., "gap"))
+
+func _bridge() -> void:
+	wild("bridge", 60, 3., 8.5, {depth = .8, flow = "river", v = 18. + 4. * dif()}, turn(.2))
+
+# ---- ironworks
+func _canal() -> void:
+	wild("canal", r.randi_range(70, 90), 2., 7.5, {depth = .9, flow = "conc", v = 17. + 5. * dif()}, turn(.6))
+
+func _hall() -> void:
+	put("hall", 78, 1.5, 0., {hw0 = 12., hw1 = 12., depth = .7, flow = "conc", dark = .75, sky0 = .3, sky1 = .3, ceil = 9., v = 16. + 5. * dif()})
+	pw = 7.5
+
+func _bigpipe() -> void:
+	put("pipe", 60, 9., turn(.6), {shape = "pipe", R = 4.2, ceil = 8., hw0 = 4., hw1 = 4., dark = 1., sky0 = .06, sky1 = .06, flow = "rust", v = 23., depth = .06, opt = {portal = "conc"}})
+	pw = 6.
+	wild("outfall", 24, 1.5, 7.5, {depth = .7, flow = "conc"})
+
+func _mill() -> void:
+	_open(wild("mill", 62, 5., 8., {depth = .7, flow = "conc", v = 18., opt = {a = 30., b = 37.}}, 0., "gap"))
+
+# ---- frost
+func _valley() -> void:
+	wild("valley", r.randi_range(66, 86), 4., r.randf_range(9.5, 11.), {depth = .5 if r.randf() < .5 else .05, flow = "frost", v = 18. + 5. * dif()}, turn(.6))
+	if W.secs[-1].depth < .1:
+		W.secs[-1].flow = "ice"
+
+func _barn() -> void:
+	wild("valley", 24, 1., 9.5, {depth = .05, flow = "ice", opt = {empty = true}})
+	put("barn", 30, .6, 0., {hw0 = 5.4, hw1 = 5.4, depth = .05, flow = "ice", dark = .6, sky0 = .45, sky1 = .45, ceil = 6.})
 
 # ---- city
 func _roof(L := 0, o := {}) -> void:

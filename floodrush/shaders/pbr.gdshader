@@ -13,5 +13,5 @@ void fragment(){
 	float side = 1.0-abs(wnrm.y); float s = n(vec2((wp.x+wp.z)*1.9,wp.y*0.16))*0.6+n(wp.xz*0.33+wp.y*0.21)*0.5; c *= mix(1.0,0.62+0.62*s,0.75*grime);
 	float up = smoothstep(0.6,0.95,wnrm.y)*wetup*max(wet,0.55)*smoothstep(0.2,0.6,COLOR.a+0.15); c *= 1.0-0.42*up; c *= 1.0-0.18*wet*side;
 	NORMAL_MAP = vec3(m.xy,1.0); NORMAL_MAP_DEPTH = nmul*(1.0-0.55*up);
-	ALBEDO = c; ROUGHNESS = clamp(mix(m.z*rmul,0.13,up*0.85),0.05,1.0); METALLIC = metal; SPECULAR = 0.42*smoothstep(-0.1,0.5,COLOR.a); AO = COLOR.a*COLOR.a; AO_LIGHT_AFFECT = 0.0;
+	ALBEDO = c; ROUGHNESS = clamp(mix(m.z*rmul,0.13,up*0.85),0.05,1.0); METALLIC = metal; SPECULAR = 0.42*smoothstep(-0.1,0.5,COLOR.a); AO = COLOR.a*COLOR.a; AO_LIGHT_AFFECT = 0.0; EMISSION = c*vec3(0.085,0.080,0.075)*(1.0-smoothstep(0.0,0.6,COLOR.a));
 }

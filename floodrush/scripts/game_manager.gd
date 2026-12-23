@@ -68,6 +68,11 @@ func _ready() -> void:
 		Sfx.play("knock", -4., randf_range(.8, 1.2))
 		add_score(25))
 	P.popped.connect(_pop)
+	W.crashed.connect(func(b: WorldGen.Box) -> void:
+		if b.node and absf(b.s0 - P.s) < 60.:
+			Sfx.play("crash", -4.)
+			C.shake = maxf(C.shake, .7)
+			FX.burst(X, b.node.global_position + Vector3(0, .4, 0), Color(.85, .9, .95, .7), 50, 7., .5, false, 1.1, -9.))
 	if qa.has("force"):
 		W.planner.force = qa.force
 	if qa.has("zone"):
@@ -142,6 +147,7 @@ func pause(on: bool) -> void:
 		st = PAUSE
 		I.active(false)
 		Sfx.quiet()
+		Save.save()
 		U.pause_open()
 	elif not on and st == PAUSE:
 		U.countdown(func() -> void:
@@ -234,7 +240,6 @@ func _pop(why: String) -> void:
 	X.splash(9.)
 	M.ring.visible = why != "pop"
 	Sfx.play("pop" if why == "pop" else "splash", 0.)
-	Sfx.quiet()
 	C.shake = 1.
 	buzz(120)
 	var best: bool = dist > float(Save.d.best)
@@ -259,7 +264,8 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	if st == PAUSE:
 		return
-	M.ring.visible = M.ring.visible or st != DEAD
+	if st != DEAD:
+		M.ring.visible = true
 	W.tick(dt, P.s)
 	if P.bot and st == RUN:
 		Bot.drive(P, W)

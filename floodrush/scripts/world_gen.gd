@@ -25,6 +25,8 @@ class Box:
 	var ang := 0.
 	var vy := 0.
 	var bob := 0.
+	var fall := 0. ## metres still to drop before it lands in the route
+	var arm := 0. ## half length of a rotating barrier
 
 class Sec:
 	var kind := ""
@@ -123,6 +125,7 @@ class Ctx:
 		return b
 
 const AHEAD := 300.
+signal crashed(b: Box)
 var T := Track.new()
 var secs: Array[Sec] = []
 var rng := RandomNumberGenerator.new()
@@ -305,7 +308,12 @@ func _attach(q: Sec) -> void:
 			if q.dark > .5:
 				m.layers = 2
 			if out.size() > 1:
-				var d: float = 70. if lod == 2 else (45. if lod == 1 else 24.)
+				var tree := key.begins_with("fir") or key.begins_with("pine")
+				var d: float = [22., 40., 62.][lod] if not tree else [0.1, 28., 46.][lod]
+				if key.begins_with("grass") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig"):
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					if l == 1:
+						m.visibility_range_end = d + 55.
 				if l == 0:
 					m.visibility_range_end = d
 				else:
@@ -366,6 +374,15 @@ func tick(dt: float, s: float) -> void:
 			continue
 		for b in q.boxes:
 			if b.node == null or not b.live:
+				continue
+			if b.fall > 0.:
+				if s > b.s0 - 40. and s < b.s1:
+					b.vy += 13. * dt
+					b.fall = maxf(0., b.fall - b.vy * dt)
+					var t1: Transform3D = b.node.get_meta("t")
+					b.node.transform = t1.translated(Vector3(0, b.fall, 0)) * Transform3D(Basis.from_euler(Vector3(b.fall * .05, 0, b.fall * .035)), Vector3.ZERO)
+					if b.fall == 0.:
+						crashed.emit(b)
 				continue
 			if b.amp > 0. or b.vs > 0. or b.kind == ROT:
 				var nx := b.amp * sin(time * b.frq + b.pha)

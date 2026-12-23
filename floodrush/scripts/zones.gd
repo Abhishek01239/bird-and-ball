@@ -9,8 +9,6 @@ static func build(c: WorldGen.Ctx) -> void:
 			ZoneCity.build(c)
 		_:
 			ZoneWild.build(c)
-	if c.sec.kind in ["pipe", "tunnel", "fork", "cistern", "drop", "room"]:
-		pass
 
 ## the running surface itself
 static func surface(c: WorldGen.Ctx) -> void:
@@ -137,3 +135,21 @@ static func pebbles(c: WorldGen.Ctx, s: float, x: float, R := 1.7, n := 70) -> v
 
 static func tube_lamp(c: WorldGen.Ctx, T: Transform3D, col: Color, e: float, rng := 10.) -> void:
 	c.sec.lamps.append([T.origin - T.basis.y * .35, col, e, rng])
+
+## something heavy that comes down as the player approaches
+static func faller(c: WorldGen.Ctx, g: Variant, s: float, x: float, hs: float, hx: float, h: float, from: float, turn := 0.) -> void:
+	var b := c.solid(s - hs, s + hs, x - hx, x + hx, h, h)
+	b.fall = from
+	c.dyn.append([b, g, c.at(s, x, 0., turn)])
+
+static func rotor(c: WorldGen.Ctx, s: float, x: float, arm: float, sp: float) -> void:
+	var b := c.solid(s - .4, s + .4, x - arm, x + arm, .95, .95, WorldGen.ROT)
+	b.arm = arm
+	b.frq = sp
+	b.ang = c.r.randf() * 3.
+	var g := Geo.new()
+	g.box("rustp", Kit.O(0, .30, 0), Vector3(arm * 2., .42, .34), Color(.9, .75, .3), .7, "", 63)
+	for i in int(arm * 2.):
+		g.box("paint", Kit.O(-arm + .5 + i, .295, 0), Vector3(.42, .43, .36), Color(.02, .02, .02), 1., "", 63)
+	g.lathe("rust", Kit.O(0, -1.), [Vector2(.45, 0), Vector2(.45, 2.), Vector2(.3, 2.15), Vector2(.3, 2.3), Vector2(0, 2.32)], 14, Color(1, 1, 1))
+	c.dyn.append([b, g, c.at(s, x)])

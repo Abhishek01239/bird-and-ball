@@ -408,4 +408,17 @@ static func library(low: bool) -> Dictionary:
 		L["_" + q[0]] = [a]
 	L["duck"] = L._duck
 	L["golden"] = L._golden
+	for k: String in ScanIndex.SCAN:
+		var n := 0
+		for e: Dictionary in ScanIndex.SCAN[k]:
+			var ms := []
+			for l in 2:
+				var a: ArrayMesh = load("res://assets/scan/%s_%d.res" % [e.n, l])
+				var names: Array = e.hi if l == 0 else e.lo
+				for q in a.get_surface_count():
+					a.surface_set_material(q, Mats.of("s:" + names[q]))
+				ms.append(a)
+			L[k if n == 0 else "%s%d" % [k, n]] = ms
+			n += 1
+	L.merge(ZoneWild.library(low))
 	return L

@@ -16,7 +16,7 @@ const FLOW := { # bed texture, repeats per metre, bed tint, deep, shallow, gloss
 	slab = ["slab", .125, Color(.72, .78, .86), Color(.020, .045, .046), Color(.10, .16, .14), 1., 0.], lead = ["plate", .25, Color(2.2, 1.7, 1.5), Color(.02, .04, .05), Color(.1, .14, .14), 1., 0.],
 	street = ["asphalt_02", .2, Color(.8, .8, .8), Color(.030, .046, .038), Color(.13, .15, .11), 1., 0.], sewer = ["sewer", .4, Color(2.6, 2.2, 2.), Color(.012, .022, .018), Color(.05, .07, .05), 1., 0.], conc = ["conc", .25, Color(.8, .85, .85), Color(.015, .05, .05), Color(.08, .17, .16), 1., 0.],
 	rust = ["rust", .35, Color(.6, .55, .5), Color(.03, .035, .025), Color(.12, .11, .07), 1., 0.], tile = ["tile", .5, Color(.8, .8, .78), Color(.03, .08, .09), Color(.2, .3, .3), .8, 0.], table = ["table", .7, Color(1.7, 1.5, 1.4), Color(.03, .03, .03), Color(.1, .1, .1), .9, 0.],
-	river = ["gray_rocks", .2, Color(.8, .8, .75), Color(.012, .070, .075), Color(.08, .25, .23), 1., 0.], frost = ["snow_02", .2, Color(.8, .9, 1.), Color(.015, .10, .15), Color(.16, .36, .42), 1., 0.], cave = ["rock_face_03", .16, Color(.7, .75, .85), Color(.005, .05, .075), Color(.03, .15, .19), 1., 0.]}
+	river = ["gray_rocks", .2, Color(.8, .8, .75), Color(.012, .070, .075), Color(.08, .25, .23), 1., 0.], frost = ["snow_02", .2, Color(.8, .9, 1.), Color(.015, .10, .15), Color(.16, .36, .42), 1., 0.], ice = ["snow_02", .2, Color(.8, .9, 1.), Color(.03, .13, .18), Color(.25, .45, .52), 1., 1.], cave = ["rock_face_03", .16, Color(.7, .75, .85), Color(.005, .05, .075), Color(.03, .15, .19), 1., 0.]}
 
 static func tex(n: String) -> Texture2D:
 	return load("res://assets/tex/%s.jpg" % n)
@@ -62,6 +62,21 @@ static func warm(lv: int) -> void:
 						s.set_shader_parameter("grime", .25)
 						s.set_shader_parameter("wetup", .5)
 						m[t] = s
+		for k: String in ScanIndex.SCAN:
+			for e: Dictionary in ScanIndex.SCAN[k]:
+				for n: String in e.hi:
+					if m.has("s:" + n):
+						continue
+					var lf := n.begins_with("L:")
+					var f := n.trim_prefix("L:")
+					var s := ShaderMaterial.new()
+					s.shader = load("res://shaders/%s.gdshader" % ("foliage" if lf else "scan"))
+					s.set_shader_parameter("tc", load("res://assets/scan/%s_c.%s" % [f, "webp" if lf else "jpg"]))
+					s.set_shader_parameter("tn", load("res://assets/scan/%s_n.jpg" % f))
+					if not lf:
+						s.set_shader_parameter("gray", .5)
+						s.set_shader_parameter("gain", .85)
+					m["s:" + n] = s
 		m["fall"] = ShaderMaterial.new()
 		m.fall.shader = load("res://shaders/fall.gdshader")
 		m.fall.set_shader_parameter("foam_t", tex("foam"))

@@ -2,9 +2,9 @@ class_name SkyLight extends Node3D
 ## Captured sky, sun, fog and exposure, cross-faded between zones and eased into the dark underground.
 const Z := [
 	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 2.6, e = 1.0, hz = Color(.62, .74, .86), fd = .0016, amb = Vector3(.46, .55, .68), wet = 1., far = 0},
-	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 0., e = .05, hz = Color(.020, .026, .026), fd = .012, amb = Vector3(.050, .050, .048), wet = .8, far = 0},
+	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 0., e = .05, ibl = .5, hz = Color(.020, .026, .026), fd = .012, amb = Vector3(.050, .050, .048), wet = .8, far = 0},
 	{sky = "table1", ra = .3, dir = Vector3(.50, .60, .45), sun = Color(1., .95, .86), se = 2.7, e = 1.0, hz = Color(.64, .74, .84), fd = .0022, amb = Vector3(.44, .54, .66), wet = .35, far = 1},
-	{sky = "belfast", ra = .1, dir = Vector3(-.60, .38, -.30), sun = Color(1., .74, .50), se = 2.4, e = .95, hz = Color(.72, .62, .52), fd = .0042, amb = Vector3(.50, .48, .46), wet = .8, far = 2},
+	{sky = "belfast", ra = .1, dir = Vector3(-.60, .38, -.30), sun = Color(1., .74, .50), se = 2.4, e = .95, hz = Color(.60, .54, .50), fd = .0026, amb = Vector3(.50, .48, .46), wet = .8, far = 2},
 	{sky = "morning", ra = .2, dir = Vector3(.55, .42, .35), sun = Color(1., .88, .74), se = 2.4, e = 1.0, hz = Color(.74, .80, .88), fd = .0030, amb = Vector3(.52, .60, .72), wet = .1, far = 1}]
 var env := Environment.new()
 var dome := MeshInstance3D.new()
@@ -90,7 +90,7 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 	var nk := "%d %d %.3f" % [Z.find(A), Z.find(B), qk]
 	if nk != key:
 		key = nk
-		for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", qk], ["e", lerpf(A.e, B.e, qk)], ["tint", Vector3.ONE], ["ground", Vector3(suc.r, suc.g, suc.b) * (se * .06 + e * .10)]]:
+		for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", qk], ["e", lerpf(A.get("ibl", A.e), B.get("ibl", B.e), qk)], ["tint", Vector3.ONE], ["ground", Vector3(suc.r, suc.g, suc.b) * (se * .06 + e * .10)]]:
 			sky_m.set_shader_parameter(p[0], p[1])
 	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e], ["tint", Vector3.ONE], ["fogc", Vector3(hz.r, hz.g, hz.b)], ["veil", 0.], ["disc", clampf(se, 0., 1.)]]:
 		dome_m.set_shader_parameter(p[0], p[1])
@@ -104,13 +104,14 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 	_g("sun_e", se)
 	_g("amb_col", amb)
 	_g("wet", L.call("wet"))
+	_g("snowfall", (1. - k if A == Z[4] else 0.) + (k if B == Z[4] else 0.))
 	sun.light_color = suc
 	sun.light_energy = se * (.75 if compat else 1.)
 	sun.visible = se > .02
 	sun.look_at_from_position(Vector3.ZERO, -dir)
 	env.fog_light_color = hz.linear_to_srgb()
 	env.fog_density = L.call("fd") * (1. - dark * .5)
-	env.tonemap_exposure = lerpf(1.0, 1.75, dark)
+	env.tonemap_exposure = lerpf(1.0, 1.7, dark)
 	dome.position = at
 	for i in 3:
 		var w: float = (1. - k if A.far == i else 0.) + (k if B.far == i else 0.)

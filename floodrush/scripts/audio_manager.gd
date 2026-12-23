@@ -1,7 +1,112 @@
 extends Node
-func play(_n: String, _db := 0., _p := 1.) -> void:
-	pass
+## Buses, pooled one-shots, water that follows speed and depth, tunnel echo, zone ambience and two-layer adaptive music.
+const AMB := ["amb_city", "amb_drain", "amb_hills", "amb_mill", "amb_snow"]
+var pool: Array[AudioStreamPlayer] = []
+var bank := {}
+var loops := {}
+var vol := {} ## loop -> smoothed linear gain
+var i := 0
+var last := {}
+var heat := 0.
+var rev := AudioEffectReverb.new()
+var lpf := AudioEffectLowPassFilter.new()
+
+func snd(n: String, loop := false) -> AudioStream:
+	var k := n + ("*" if loop else "")
+	if not bank.has(k):
+		var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
+		if loop:
+			s = s.duplicate()
+			s.loop = true
+		bank[k] = s
+	return bank[k]
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	for n in ["Music", "SFX"]:
+		AudioServer.add_bus()
+		var b := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(b, n)
+		AudioServer.set_bus_send(b, "Master")
+	rev.room_size = .82
+	rev.damping = .35
+	rev.predelay_msec = 45.
+	rev.wet = 0.
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("SFX"), rev)
+	lpf.cutoff_hz = 20000.
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), lpf)
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	for q in 14:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		pool.append(p)
+	for n in ["w_calm", "w_rush", "hiss", "wind", "fall"] + AMB + ["music_calm", "music_hot"]:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Music" if n.begins_with("music") else "SFX"
+		p.stream = snd(n, true)
+		p.volume_db = -80.
+		add_child(p)
+		loops[n] = p
+		vol[n] = 0.
+	for n in loops:
+		loops[n].play()
+	volumes()
+
+func volumes() -> void:
+	for q in [["Music", Save.d.music], ["SFX", Save.d.sfx]]:
+		var b := AudioServer.get_bus_index(q[0])
+		AudioServer.set_bus_volume_db(b, linear_to_db(maxf(.0001, q[1])))
+		AudioServer.set_bus_mute(b, q[1] < .01)
+
+func play(n: String, db := 0., pitch := 1.) -> void:
+	var now := Time.get_ticks_msec()
+	if now - last.get(n, -99) < 35:
+		return
+	last[n] = now
+	i = (i + 1) % pool.size()
+	var p := pool[i]
+	p.stream = snd(n)
+	p.volume_db = db
+	p.pitch_scale = maxf(.05, pitch)
+	p.play()
+
+func _to(n: String, g: float, dt: float, rate := 6.) -> void:
+	vol[n] = lerpf(vol[n], g, 1. - exp(-dt * rate))
+	loops[n].volume_db = linear_to_db(maxf(.0001, vol[n]))
+
+## pause and game over: water dies away, music goes under
 func quiet() -> void:
-	pass
-func flow(_p: PlayerTube, _q: WorldGen.Sec, _st: int, _dt: float) -> void:
-	pass
+	for n in ["w_rush", "hiss", "wind"]:
+		vol[n] = 0.
+		loops[n].volume_db = -80.
+	lpf.cutoff_hz = 900.
+
+func flow(P: PlayerTube, q: WorldGen.Sec, st: int, dt: float) -> void:
+	var run := st == 1
+	var sp := clampf((P.vs - 6.) / 22., 0., 1.)
+	var wet := 0. if P.air else 1.
+	var deep := clampf(q.depth / .5, 0., 1.)
+	_to("w_calm", (.30 - .14 * sp) * (.4 + .6 * wet), dt)
+	_to("w_rush", (.06 + .42 * sp * sp) * wet * (.45 + .55 * deep) if run else 0., dt)
+	loops.w_rush.pitch_scale = .82 + sp * .4
+	_to("hiss", (.05 + .30 * sp) * wet * (1. - deep) if run else 0., dt, 12.)
+	loops.hiss.pitch_scale = .8 + sp * .5
+	_to("wind", clampf(P.air_t * .8, 0., .6) if P.air and run else (.10 * sp if run else 0.), dt, 5.)
+	# nearest falling water: marked jets, and the lip of any drop ahead
+	var near := 99.
+	for sec in P.W.secs:
+		if sec.s0 > P.s + 60. or sec.s1 < P.s - 30.:
+			continue
+		for f in sec.falls:
+			near = minf(near, absf(f - P.s))
+		if sec.g1 > 0. and sec.g1 < INF:
+			near = minf(near, absf(sec.g1 - P.s))
+	_to("fall", .55 * pow(clampf(1. - near / 46., 0., 1.), 2.), dt, 7.)
+	for z in AMB.size():
+		_to(AMB[z], .30 if z == (1 if q.dark > .5 and q.kind != "hall" else q.zone) else 0., dt, 1.5)
+	rev.wet = lerpf(rev.wet, q.dark * .34, 1. - exp(-dt * 4.))
+	heat = lerpf(heat, clampf(sp * .9 + (.35 if P.boosting else 0.), 0., 1.) if run else 0., 1. - exp(-dt * .7))
+	_to("music_calm", .46 if st == 0 else (.40 if run else .30), dt, 2.)
+	_to("music_hot", heat * .46, dt, 3.)
+	lpf.cutoff_hz = lerpf(lpf.cutoff_hz, 18000. if st < 2 else 1100., 1. - exp(-dt * 3.))

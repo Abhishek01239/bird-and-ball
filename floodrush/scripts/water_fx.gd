@@ -171,6 +171,11 @@ func update(dt: float) -> void:
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
 			am.surface_set_material(0, mat)
 	mat.set_shader_parameter("open", 1. - q.dark * .9)
+	var ly := 2 if q.dark > .5 else 1
+	if wake.layers != ly:
+		wake.layers = ly
+		for m in P.model.find_children("*", "MeshInstance3D", true, false):
+			m.layers = ly
 	for i in range(bits.size() - 1, -1, -1):
 		var b: Array = bits[i]
 		b[3] -= dt
