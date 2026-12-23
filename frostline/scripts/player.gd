@@ -526,7 +526,7 @@ func _trail() -> void:
 		return
 	m.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var n := trail_pts.size()
-	var w := .30 if boosting else .20
+	var w := .26 if boosting else .12
 	for i in n:
 		var p: Array = trail_pts[i]
 		var c := W.pos(p[0] - .9, p[1], p[2] + .16)

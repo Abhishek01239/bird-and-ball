@@ -29,6 +29,7 @@ Hazards: dragon breath, avalanche, colossus footfalls, stalkers, sea serpent, sh
 | `main.gd` | Menu / run / pause / death flow, Android lifecycle, wiring |
 | `player.gd`, `touch_input.gd`, `follow_camera.gd` | Movement and collision, gestures, camera |
 | `world.gd`, `biomes.gd`, `props.gd` | Seeded planner, threaded 60 m chunks, pooling, scenery |
+| `city.gd`, `looks.gd`, `scan_index.gd` | Building construction, 18 lighting and weather looks, generated index of converted scans |
 | `event_director.gd` | Chooses, spaces, telegraphs and runs encounters |
 | `creature.gd` + `dragon`, `beasts`, `serpents`, `drifters`, `rider` | Skinned rigs and procedural animation |
 | `mesh_kit.gd` | Mesh builder with bone weights |
@@ -48,7 +49,11 @@ Autopilot soak (prints deaths, frame times and errors):
 godot --headless --fixed-fps 60 -- --qa --bot --secs=200 --seed=1
 ```
 
-Add `--event=dragon`, `--biome=0..6` or `--start=15000` to target something specific.
+Add `--look=storm` (names in `looks.gd`), `--quality=0..2`, `--event=dragon`, `--biome=0..6` or `--start=15000` to target something specific.
+
+## Rebuild the scanned assets
+
+Only needed to change them; the converted files are in the repository. Put Poly Haven sources (listed in ASSETS.md) under `$SCAN_WORK/src`, then run the scripts in `tools/scan_convert` (`stat.py`, `tree.py`, `ground.py`, `sky.py`, `far.py`, then `place.py`) and `tools/import_scans.gd`. They need numpy, scipy, Pillow and meshoptimizer.
 
 ## Build
 

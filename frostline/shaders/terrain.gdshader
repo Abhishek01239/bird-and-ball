@@ -51,7 +51,7 @@ void fragment(){
 	a *= 0.80+0.26*COLOR.g+0.20*(mac-0.5);
 	float ro = m.b; vec2 q = m.xy*2.0-1.0;
 	// damp shore, rain and puddles
-	float damp = clamp(max(COLOR.a,wet*0.75),0.0,1.0); float pud = wet*smoothstep(0.55,0.72,vn(p*vec2(0.45,0.16)+3.0)+(0.35-tl)*0.35)*smoothstep(0.985,0.998,ny)*mix(0.7,1.0,onT);
+	float damp = clamp(max(COLOR.a,wet*0.75),0.0,1.0); float pud = wet*smoothstep(0.50,0.62,vn(p*vec2(0.32,0.11)+3.0)+(0.30-tl)*0.4)*smoothstep(0.96,0.99,ny)*mix(0.7,1.0,onT);
 	a *= 1.0-damp*0.45; ro = mix(ro,ro*0.45,damp); ro = mix(ro,0.04,pud); a = mix(a,a*0.55,pud); q *= 1.0-pud*0.96;
 	float sn = snowfall*smoothstep(0.55,0.85,ny+(gl-0.3)*0.4+mac*0.3)*(1.0-onT*0.6); a = mix(a,vec3(0.80,0.84,0.90),sn);
 	NORMAL_MAP = vec3(q*0.5+0.5,1.0); NORMAL_MAP_DEPTH = mix(1.25,0.5,far);

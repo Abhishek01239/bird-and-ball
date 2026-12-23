@@ -154,6 +154,7 @@ func setup(sd: int, start_biome := 0) -> void:
 	update(0.0, true)
 
 func clear_world() -> void:
+	recent_looks.clear()
 	for k in chunks:
 		var c: Chunk = chunks[k]
 		if c.task >= 0:
@@ -588,7 +589,7 @@ func _ob(s: float, x: float, key: String, vi: int, hw: float, hl: float, bot: fl
 
 func _block(s: float, x: float, b: int) -> void:
 	var o: Ob
-	var opts: Array = {0: ["snowrock", "sapling", "icespire"], 1: ["bus", "bus", "barrier"], 2: ["mossrock", "roots", "mossrock"], 3: ["sandrock", "quiver", "sandrock"], 4: ["pcar", "bus", "barrier"], 5: ["xrock", "tentacle", "crystal"], 6: ["basalt", "burnt", "boulder"]}[b]
+	var opts: Array = {0: ["snowrock", "sapling", "icespire"], 1: ["bus", "bus", "barrier"], 2: ["fboulder", "roots", "fboulder"], 3: ["sandrock", "quiver", "sandrock"], 4: ["pcar", "bus", "barrier"], 5: ["xrock", "tentacle", "crystal"], 6: ["basalt", "burnt", "boulder"]}[b]
 	var k: String = opts[rng.randi() % opts.size()]
 	o = _ob(s, x, k, rng.randi(), 1.15, 1., 0., 3.4)
 	o.yaw = rng.randf() * TAU
@@ -608,7 +609,7 @@ func _block(s: float, x: float, b: int) -> void:
 			o.hw = 1.
 			o.hl = 2.1
 			o.top = 1.6
-		"boulder", "mossrock", "sandrock", "snowrock", "xrock":
+		"boulder", "fboulder", "mossrock", "sandrock", "snowrock", "xrock":
 			o.yaw = PI * .5 + rng.randf_range(-.4, .4)
 			o.fit = Vector2(2.7, 2.3)
 			o.top = 2.4
@@ -1193,10 +1194,12 @@ func _commit(c: Chunk) -> void:
 		var lo := Props.get_lo(q[0], int(q[1]))
 		mm.mesh = lo
 		mm.instance_count = L.size()
-		for i in L.size():
-			mm.set_instance_transform(i, L[i][0])
-			mm.set_instance_color(i, L[i][1])
-			mm.set_instance_custom_data(i, Color(randf(), 0, 0))
+		var bf := PackedFloat32Array()
+		for it: Array in L:
+			var tf: Transform3D = it[0]
+			var cl: Color = it[1]
+			bf.append_array(PackedFloat32Array([tf.basis.x.x, tf.basis.y.x, tf.basis.z.x, tf.origin.x, tf.basis.x.y, tf.basis.y.y, tf.basis.z.y, tf.origin.y, tf.basis.x.z, tf.basis.y.z, tf.basis.z.z, tf.origin.z, cl.r, cl.g, cl.b, cl.a, randf(), 0., 0., 0.]))
+		mm.buffer = bf
 		var mn := MultiMeshInstance3D.new()
 		mn.multimesh = mm
 		mn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1211,7 +1214,7 @@ func _commit(c: Chunk) -> void:
 			m2.use_custom_data = true
 			m2.mesh = lo
 			m2.instance_count = L.size()
-			m2.buffer = mm.buffer
+			m2.buffer = bf
 			sh = MultiMeshInstance3D.new()
 			sh.multimesh = m2
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY

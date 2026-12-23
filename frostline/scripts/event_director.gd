@@ -50,6 +50,7 @@ func busy() -> bool:
 	return ev != null
 
 func step(dt: float) -> void:
+	_integrate(dt)
 	intensity = move_toward(intensity, 1. if ev else 0., dt * (.8 if ev else .25))
 	_ambient(dt)
 	if ev == null:
@@ -620,6 +621,8 @@ func _rocks(dt: float) -> void:
 			d[5].deadly = false
 			m.position = W.pos(d[0], d[1], y - .1)
 			FX.burst(W, m.position + Vector3.UP, d[6], 45, 13., .9, ev.kind == "meteors")
+			if ev.kind == "meteors":
+				flash(m.position + Vector3.UP * 2., Color(1, .55, .2), 12.)
 			Sfx.play3d("explosion", m.position, 4, randf_range(.8, 1.1))
 			G.shake(.35)
 		if d[0] < P.s - 12.:
@@ -1149,6 +1152,7 @@ func _ambient(dt: float) -> void:
 		if b in [Biomes.FROZEN, Biomes.FOREST, Biomes.DESERT, Biomes.ALIEN] and rng.randf() < .55:
 			ambient = Beast.new().build({0: "frost_colossus", 2: "moss_colossus", 3: "dune_colossus", 5: "void_colossus"}[b])
 			(ambient as Beast).speed = 1.5
+			(ambient as Beast).step_cb = _amb_step
 			ambient.scale *= .85
 		elif b == Biomes.OCEAN:
 			ambient = Drifter.new().build("whale")
@@ -1185,6 +1189,60 @@ func _ambient(dt: float) -> void:
 			ambient.queue_free()
 			ambient = null
 			amb_t = rng.randf_range(5., 11.)
+
+## ---- creatures touch the world: plants bend away, feet and wings raise dust, bodies throw spray, fire lights its surroundings
+var flame: OmniLight3D
+var puff_t := 0.
+var push := Vector4(0, -999, 0, 1)
+
+func flash(p: Vector3, col: Color, energy: float, r := 30.) -> void:
+	if flame and Perf.level > 0:
+		flame.position = p
+		flame.light_color = col
+		flame.light_energy = maxf(flame.light_energy, energy)
+		flame.omni_range = r
+
+func _integrate(dt: float) -> void:
+	if flame == null:
+		flame = OmniLight3D.new()
+		flame.light_energy = 0.
+		flame.shadow_enabled = false
+		flame.omni_attenuation = 1.2
+		add_child(flame)
+	flame.light_energy = move_toward(flame.light_energy, 0., dt * 14.)
+	flame.visible = flame.light_energy > .02
+	var who: Node3D = null
+	for q in [c, ambient]:
+		if q and is_instance_valid(q) and (who == null or P.global_position.distance_to(q.position) < P.global_position.distance_to(who.position)):
+			who = q
+	var want := Vector4(P.global_position.x, P.global_position.y, P.global_position.z - 1., 2.4)
+	if who and P.global_position.distance_to(who.position) < 170.:
+		var s := W.origin.y - who.position.z
+		var x := who.position.x + W.origin.x - W.X(s)
+		var g := W.height(s, x)
+		var up := who.position.y - g
+		var low := clampf(1. - (up - 3.) / 16., 0., 1.)
+		if who is Dragon and (who as Dragon).breath > .4:
+			flash(who.position + who.global_basis.z.normalized() * -9. + Vector3(0, 1.5, 0), (who as Dragon).info.g, 9. * (who as Dragon).breath, 34.)
+		var wet_: bool = Biomes.D[W.biome_id(s)].water in [1, 2] and absf(x) > 9. and who.position.y < W.Y(s) + 6.
+		if not wet_ and low > 0. and (who is Beast or who is Dragon):
+			want = Vector4(who.position.x, g, who.position.z, (9. if who is Beast else 13.) * low)
+		puff_t -= dt
+		if puff_t <= 0. and Perf.level > 0:
+			if wet_ and (who is Drifter or who is Serpent):
+				puff_t = .22
+				var wl: float = W.Y(s) + World.WL[W.biome_id(s)]
+				for sd in [-1., 1.]:
+					FX.burst(W, Vector3(who.position.x + sd * 3., wl, who.position.z + randf_range(-5., 5.)), Color(.85, .92, .95, .5), 12, 7., 1.0, false, 1.1)
+			elif who is Dragon and low > .15:
+				puff_t = .16
+				FX.burst(W, Vector3(who.position.x + randf_range(-6., 6.), g + .3, who.position.z + randf_range(-3., 5.)), Color(Biomes.D[W.biome_id(s)].gc, .34 * low), 9, 7., 2.2, false, 1.3, -1.)
+	push = push.lerp(want, minf(1., dt * 9.)) if Vector3(push.x - want.x, push.y - want.y, push.z - want.z).length() < 30. else want
+	RenderingServer.global_shader_parameter_set("pusher", push)
+
+func _amb_step(k: String) -> void:
+	if ambient and is_instance_valid(ambient):
+		FX.burst(W, ambient.bone_pos(k[0] + "3" + k[1]), Color(Biomes.D[W.biome_id(P.s + 60.)].gc, .55), 16, 7., 1.6, false, 1.2)
 
 func animate_all(dt: float) -> void:
 	if c is Dragon:

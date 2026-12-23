@@ -15,7 +15,7 @@ var flash := 0.
 var flash_t := 4.
 var birds: MultiMeshInstance3D
 var bird_a := 0.
-const AMOUNT := {snow = 520, leaves = 60, sand = 260, spores = 90, embers = 150, rain = 700, dust = 40}
+const AMOUNT := {snow = 1100, leaves = 60, sand = 260, spores = 90, embers = 150, rain = 1100, dust = 40}
 const RIDGE := [0, 1, 2, 3, 4, 5, 6]
 
 func _ready() -> void:
@@ -71,24 +71,31 @@ func _ready() -> void:
 	_birds()
 
 func _weather(k: String) -> void:
-	var p := FX.make(AMOUNT[k], {rain = 1.1, dust = 5.}.get(k, 3.2), {snow = .10, leaves = .16, sand = .5, spores = .12, embers = .09, rain = 1., dust = 5.}[k], k in ["spores", "embers"])
+	var p := FX.make(AMOUNT[k], {rain = .55, snow = 1.5, dust = 3.}.get(k, 1.8), {snow = .24, leaves = .16, sand = .7, spores = .18, embers = .17, rain = 1., dust = 5.}[k], k in ["spores", "embers"])
 	var m: ParticleProcessMaterial = p.process_material
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	m.emission_box_extents = Vector3(17, 11, 34)
+	m.emission_box_extents = {snow = Vector3(12, 7, 24), rain = Vector3(9, 6, 16)}.get(k, Vector3(17, 11, 34))
 	m.spread = 12. if k == "rain" else 25.
-	var cols: Array = {snow = [Color(.95, .97, 1, .9), Vector3(-3, -5, 0)], leaves = [Color(.42, .34, .12, 1), Vector3(1.5, -2, 0)], sand = [Color(.80, .64, .44, .16), Vector3(9, -.3, 2)], spores = [Color(.55, .95, .85, .55), Vector3(0, .8, 0)], embers = [Color(1, .5, .12, .95), Vector3(1, 3, 0)], rain = [Color(.72, .80, .90, .30), Vector3(-3, -24, 0)], dust = [Color(.70, .58, .42, .07), Vector3(2.5, .2, 0)]}[k]
+	var cols: Array = {snow = [Color(.95, .97, 1, .9), Vector3(-3, -5, 0)], leaves = [Color(.42, .34, .12, 1), Vector3(1.5, -2, 0)], sand = [Color(.80, .64, .44, .16), Vector3(9, -.3, 2)], spores = [Color(.55, .95, .85, .55), Vector3(0, .8, 0)], embers = [Color(1, .5, .12, .95), Vector3(1, 3, 0)], rain = [Color(.78, .85, .93, .42), Vector3(-3, -27, 0)], dust = [Color(.70, .58, .42, .07), Vector3(2.5, .2, 0)]}[k]
 	m.direction = cols[1].normalized()
 	m.initial_velocity_min = cols[1].length() * .7
 	m.initial_velocity_max = cols[1].length() * 1.3
 	m.gravity = Vector3.ZERO
 	m.scale_min = .5
 	m.scale_max = 1.5
-	m.color_ramp = FX.ramp(Color(cols[0], 0), cols[0], Color(cols[0], 0))
+	var g := Gradient.new()
+	g.set_color(0, Color(cols[0], 0))
+	g.set_color(1, Color(cols[0], 0))
+	g.add_point(.06, cols[0]) # the rider crosses the whole volume in a second or two, so weather must appear at once
+	g.add_point(.8, cols[0])
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	m.color_ramp = gt
 	m.turbulence_enabled = false
 	if k == "rain":
 		m.spread = 2.
 		var q := QuadMesh.new()
-		q.size = Vector2(.018, 1.1)
+		q.size = Vector2(.034, 1.7)
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -338,7 +345,7 @@ func update(s: float, at: Vector3, fog_mul: float, storm: float) -> void:
 		var p: GPUParticles3D = fxs[n]
 		p.emitting = on > .05
 		p.amount_ratio = clampf(on, .05, 1.)
-		p.position = at + Vector3(0, 6, -22)
+		p.position = at + (Vector3(0, 9, -20) if n == "rain" else Vector3(0, 5, -34))
 	var yb := 0.
 	for i in 6:
 		yb += W.Y(s + i * 120. - 100.) / 6.

@@ -6,9 +6,10 @@ static func dot(add := true) -> StandardMaterial3D:
 	if quad_mats.has(add):
 		return quad_mats[add]
 	var g := Gradient.new()
-	g.set_color(0, Color.WHITE)
+	g.set_color(0, Color(1, 1, 1, .95))
 	g.set_color(1, Color(1, 1, 1, 0))
-	g.add_point(.35, Color(1, 1, 1, .6))
+	for q in [[.2, .62], [.4, .30], [.6, .11], [.8, .025]]:
+		g.add_point(q[0], Color(1, 1, 1, q[1]))
 	var tx := GradientTexture2D.new()
 	tx.gradient = g
 	tx.fill = GradientTexture2D.FILL_RADIAL

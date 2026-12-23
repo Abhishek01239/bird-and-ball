@@ -211,6 +211,7 @@ static var SCANS := {
 	tallgrass = [["tallgrass"], {gain = 1.2, sway = .18, flutter = .012}, 1.7, 2],
 	drygrass = [["grass"], {gain = 1.35, tint = Color(1, .86, .62), gray = .45, sway = .22, flutter = .015}, 1.4, 2],
 	mossrock = [["mossrock"], {top_amt = .5, top_col = Color(.19, .27, .08), gain = 1.7, gray = .45}, 1.1, 4],
+	fboulder = [["boulder"], {top_amt = .5, top_col = Color(.19, .27, .08), gain = 1.15}, 1., 2],
 	fcliff = [["cliff", "mount"], {top_amt = .45, top_col = Color(.17, .24, .08), gain = 1.15}, 1., 3],
 	log = [["log"], {top_amt = .3, top_col = Color(.20, .27, .09)}, 1., 2],
 	stump = [["stump"], {}, 1.2, 1],
