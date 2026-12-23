@@ -44,7 +44,7 @@ func _ready() -> void:
 	flash_r.color = Color(1, 0, 0, 0)
 	var vm := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; uniform vec4 tint : source_color = vec4(0.0,0.02,0.06,1.0); uniform float speed = 0.0; uniform float danger = 0.0; float h(float n){return fract(sin(n)*43758.5);} void fragment(){ vec2 p = UV-0.5; float v = smoothstep(0.35,0.95,length(p*vec2(1.0,0.9))); float a = atan(p.y+0.04,p.x); float k = floor(a*28.0); float st = step(0.80,h(k+floor(TIME*14.0)))*smoothstep(0.34,0.62,length(p))*speed; vec3 c = mix(tint.rgb, vec3(1.0,0.1,0.05), danger); COLOR = vec4(mix(c,vec3(1.0),st), v*(0.45+0.3*danger)+st*0.28); }"
+	sh.code = "shader_type canvas_item; uniform vec4 tint : source_color = vec4(0.0,0.02,0.06,1.0); uniform float speed = 0.0; uniform float danger = 0.0; float h(float n){return fract(sin(n)*43758.5);} void fragment(){ vec2 p = UV-0.5; float v = smoothstep(0.35,0.95,length(p*vec2(1.0,0.9))); float a = atan(p.y+0.04,p.x); float k = floor(a*28.0); float st = step(0.80,h(k+floor(TIME*14.0)))*smoothstep(0.34,0.62,length(p))*speed; vec3 c = mix(tint.rgb, vec3(1.0,0.1,0.05), danger); COLOR = vec4(mix(c,vec3(1.0),st*0.5), v*(0.45+0.3*danger)+st*0.09); }"
 	vm.shader = sh
 	vig.material = vm
 	safe.set_anchors_preset(Control.PRESET_FULL_RECT)

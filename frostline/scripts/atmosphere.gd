@@ -100,7 +100,7 @@ func _weather(k: String) -> void:
 		m.scale_min = .8
 	elif k == "leaves":
 		var q := QuadMesh.new()
-		q.size = Vector2(.13, .09)
+		q.size = Vector2(.06, .04)
 		var sm := StandardMaterial3D.new()
 		sm.vertex_color_use_as_albedo = true
 		sm.cull_mode = BaseMaterial3D.CULL_DISABLED

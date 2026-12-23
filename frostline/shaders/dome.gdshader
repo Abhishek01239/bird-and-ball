@@ -22,7 +22,7 @@ void fragment(){
 	vec3 c = get(sa,vec2(az+ra,v),(c1-0.5)*amp*2.0,(c2-0.5)*amp*2.0,w);
 	if(k>0.004) c = mix(c,get(sb,vec2(az+rb,v),(c1-0.5)*amp*2.0,(c2-0.5)*amp*2.0,w),k);
 	float lum = dot(c,vec3(0.3,0.59,0.11));
-	c *= tint*e;
+	c *= tint*e; float lm = dot(c,vec3(0.3,0.59,0.11)); c *= min(1.0,(0.62+0.38*(1.0-exp(-max(lm-0.62,0.0)*0.9))*1.9)/max(lm,0.62)); // keeps cloud detail around the sun
 	if(stars>0.01){ vec2 q = d.xz/(y+0.35)*110.0; float s = h(floor(q)); vec2 f=fract(q)-0.5; c += stars*step(0.982,s)*smoothstep(0.32,0.0,length(f))*(0.6+0.4*sin(TIME*3.0+s*900.0))*smoothstep(0.03,0.3,y)*(0.4+s*0.6); }
 	if(planet>0.01){
 		vec3 pd = normalize(vec3(-0.30,0.36,-0.88)); float a = dot(d,pd); float R=0.965;

@@ -23,6 +23,6 @@ void fragment(){
 	float cover = max(top_amt,snowfall);
 	if(cover>0.01){ float k = n(wp.xz*1.7+wp.y)*0.5+n(wp.xz*6.0)*0.2; float s = smoothstep(0.72,0.92,wn.y+k*0.55+l*0.25-(1.0-cover)*0.7);
 		c = mix(c, (snowfall>top_amt?vec3(0.82,0.86,0.92):top_col)*(0.86+0.2*k), s); ro = mix(ro,0.75,s); nn = normalize(mix(nn,NORMAL,s*0.5)); }
-	if(glow>0.0){ float v = 1.0-smoothstep(0.02,0.16,abs(n(wp.xz*0.9+wp.y*0.7)-0.5)); EMISSION = glow_col*glow*v*smoothstep(0.5,-0.2,wn.y); }
+	if(glow>0.0){ float v = 1.0-smoothstep(0.0,0.035,abs(n(wp.xz*0.42+wp.y*0.35)-0.5)); EMISSION = glow_col*glow*v*smoothstep(0.35,0.05,l)*smoothstep(0.6,0.0,wn.y)*smoothstep(70.0,20.0,-VERTEX.z); }
 	ALBEDO = c; NORMAL = nn; ROUGHNESS = clamp(ro,0.08,1.0); SPECULAR = 0.4;
 }

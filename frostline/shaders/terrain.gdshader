@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 // COLOR: r = biome mix A->B, g = macro tint, b = rockiness, a = water depth / dampness
-global uniform float wet; global uniform float snowfall;
+global uniform float wet; global uniform float night; global uniform float snowfall;
 uniform sampler2D ga : source_color, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D gan : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ra : source_color, repeat_enable, filter_linear_mipmap; uniform sampler2D ran : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ta : source_color, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D tan_ : repeat_enable, filter_linear_mipmap;
@@ -19,10 +19,10 @@ float vn(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.0-2.0*f); return mix(mix(
 // track wear and markings: colour multiplier in rgb, emission in a
 vec4 deco(int st, vec2 q, float l){
 	float ax = abs(q.x);
-	if(st==1){ float dash = step(0.5, fract(q.y/10.0)); float m = max(line(ax,2.3,0.09)*dash, line(ax,6.7,0.10))*smoothstep(0.10,0.24,l+0.10*h21(floor(q*7.0)));
-		vec3 c = mix(vec3(1.0-0.13*(line(ax,1.2,0.7)+line(ax,3.6,0.7)+line(ax,5.4,0.7))), vec3(5.2,5.1,4.8), m*0.8); return vec4(c,0.0); }
-	if(st==5){ float v = abs(sin(q.x*0.9+sin(q.y*0.418879)*1.3)*cos(q.y*0.3141593+q.x*0.35)); return vec4(vec3(1.0),(1.0-smoothstep(0.0,0.045,v))*smoothstep(0.25,0.05,l)*0.9+line(ax,7.2,0.06)*0.8); }
-	if(st==6){ float v = abs(sin(q.x*0.75+sin(q.y*0.4188790)*0.9)*sin(q.y*0.5235988+q.x*0.6)); float hot = (1.0-smoothstep(0.0,0.05,v+l*0.12)); return vec4(vec3(1.0-hot*0.6),hot); }
+	if(st==1){ float dash = step(0.5, fract(q.y/10.0)); float m = max(line(ax,2.3,0.09)*dash, line(ax,6.7,0.10))*smoothstep(0.015,0.07,l);
+		vec3 c = mix(vec3(1.0-0.13*(line(ax,1.2,0.7)+line(ax,3.6,0.7)+line(ax,5.4,0.7))), vec3(9.0,8.8,8.2), m*0.85); return vec4(c,0.0); }
+	if(st==5){ float v = abs(sin(q.x*0.9+sin(q.y*0.418879)*1.3)*cos(q.y*0.3141593+q.x*0.35)); return vec4(vec3(1.0),(1.0-smoothstep(0.0,0.022,v))*smoothstep(0.20,0.03,l)*0.8+line(ax,7.2,0.06)*0.8); }
+	if(st==6){ float v = abs(sin(q.x*0.75+sin(q.y*0.4188790)*0.9)*sin(q.y*0.5235988+q.x*0.6)); float hot = (1.0-smoothstep(0.0,0.026,v+l*0.16)); return vec4(vec3(1.0-hot*0.6),hot); }
 	float rut = line(ax,2.4,1.5)+line(ax,5.6,0.8)*0.5; return vec4(vec3(1.0-0.14*rut),0.0);
 }
 void fragment(){
@@ -47,6 +47,7 @@ void fragment(){
 		float k = smoothstep(0.3,0.7,COLOR.r+(mac-0.5)*0.5+(gl-0.3)*0.4);
 		a = mix(a,mix(mix(g2,r2,rock),t2r*tcb*2.0*d2.rgb,on2),k); em = mix(em,glow_b*d2.a*on2,k);
 	}
+	if(style_a==1 || (blend && style_b==1)){ vec2 lq = vec2(abs(p.x)-7.6,mod(p.y,30.0)-15.0)/vec2(6.0,8.0); float cityk = style_a==1 ? (blend&&style_b!=1?1.0-COLOR.r:1.0) : COLOR.r; em += a*vec3(1.0,0.70,0.40)*exp(-dot(lq,lq)*1.6)*night*2.2*cityk; } // street-lamp pools
 	a *= 0.80+0.26*COLOR.g+0.20*(mac-0.5);
 	float ro = m.b; vec2 q = m.xy*2.0-1.0;
 	// damp shore, rain and puddles

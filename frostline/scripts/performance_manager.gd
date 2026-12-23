@@ -34,7 +34,7 @@ func apply(W: World, A: Atmosphere) -> void:
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	W.density = [.45, .75, 1.][level]
 	W.ahead = [5, 6, 7][level]
-	W.near_chunks = 1 if level == 2 else 0
+	W.lod = level
 	W.prop_shadows = level > 0
 	A.sun.shadow_enabled = level > 0
 	A.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

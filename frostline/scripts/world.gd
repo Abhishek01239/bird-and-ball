@@ -87,7 +87,7 @@ class Ev:
 class Chunk:
 	var i := 0
 	var root: Node3D
-	var near := false
+	var near := -1
 	var sets := []
 	var task := -1
 	var data := {}
@@ -125,7 +125,7 @@ var origin := Vector2.ZERO
 var pool: Array[MeshInstance3D] = []
 var ahead := 7
 var density := 1.0
-var near_chunks := 1
+var lod := 2
 var prop_shadows := true
 var terrain_mats := {}
 var water_mats := {}
@@ -588,7 +588,7 @@ func _ob(s: float, x: float, key: String, vi: int, hw: float, hl: float, bot: fl
 
 func _block(s: float, x: float, b: int) -> void:
 	var o: Ob
-	var opts: Array = {0: ["snowrock", "sapling", "icespire"], 1: ["bus", "bus", "barrier"], 2: ["mossrock", "roots", "mossrock"], 3: ["sandrock", "quiver", "sandrock"], 4: ["mossrock", "boat", "mossrock"], 5: ["xrock", "tentacle", "crystal"], 6: ["basalt", "burnt", "boulder"]}[b]
+	var opts: Array = {0: ["snowrock", "sapling", "icespire"], 1: ["bus", "bus", "barrier"], 2: ["mossrock", "roots", "mossrock"], 3: ["sandrock", "quiver", "sandrock"], 4: ["pcar", "bus", "barrier"], 5: ["xrock", "tentacle", "crystal"], 6: ["basalt", "burnt", "boulder"]}[b]
 	var k: String = opts[rng.randi() % opts.size()]
 	o = _ob(s, x, k, rng.randi(), 1.15, 1., 0., 3.4)
 	o.yaw = rng.randf() * TAU
@@ -603,6 +603,11 @@ func _block(s: float, x: float, b: int) -> void:
 			o.yaw = rng.randf_range(-.7, .7)
 			o.hl = 1.8
 			o.top = 1.45
+		"pcar":
+			o.yaw = rng.randf_range(-.35, .35)
+			o.hw = 1.
+			o.hl = 2.1
+			o.top = 1.6
 		"boulder", "mossrock", "sandrock", "snowrock", "xrock":
 			o.yaw = PI * .5 + rng.randf_range(-.4, .4)
 			o.fit = Vector2(2.7, 2.3)
@@ -729,13 +734,16 @@ func update(ps: float, instant := false) -> void:
 			c.root.queue_free()
 			chunks.erase(i)
 		elif c.ready:
-			var near: bool = i - ci <= near_chunks
+			# full detail where the camera looks closely, light versions elsewhere; shadows always come from the light version
+			var d: float = i * CHUNK - ps
+			var near: int = (2 if (d > -CHUNK - 10. and d < [6., 6., 40.][lod]) else 0) + (1 if i - ci <= 1 else 0)
 			if near != c.near:
 				c.near = near
 				for st in c.sets:
-					st[0].multimesh.mesh = st[1] if near else st[2]
-					st[0].visible = near or not st[3]
-					st[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near and prop_shadows and not st[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					st[0].multimesh.mesh = st[1] if near >= 2 else st[2]
+					st[0].visible = near > 0 or not st[3]
+					if st[4]:
+						st[4].visible = near > 0 and prop_shadows
 	var vis := ps + 330.
 	for l in range(pending_obs.size() - 1, -1, -1):
 		var o := pending_obs[l]
@@ -1086,9 +1094,9 @@ func _props(c: Chunk, s0: float) -> void:
 		Biomes.FOREST:
 			scatter.call("conifer", 4, 26, 13., 130., .85, 1.45, .3, 80., -1.)
 			scatter.call("broad", 3, 9, 15.5, 80., .75, 1.2, .3, 60., -1.)
-			cluster.call("fern", 3, 9, 7, 9.8, 34., 2.2, .8, 1.5, -1.5)
+			cluster.call("fern", 3, 12, 7, 9.8, 34., 2.2, .8, 1.5, -1.5)
 			cluster.call("herb", 3, 6, 7, 9.6, 26., 1.4, .9, 1.6, -1.5)
-			cluster.call("grass", 3, 12, 9, 9.4, 30., 1.6, .8, 1.5, -2.)
+			cluster.call("grass", 3, 26, 11, 9.0, 26., 1.7, .8, 1.6, -2.)
 			cluster.call("bush", 3, 5, 3, 11., 40., 2., .9, 1.7, -1.)
 			scatter.call("mossrock", 4, 14, 10.4, 60., .6, 2.2, .3)
 			scatter.call("log", 2, 3, 12.5, 38., 1., 2.0, .1, 30., -1.)
@@ -1106,7 +1114,7 @@ func _props(c: Chunk, s0: float) -> void:
 			scatter.call("sandrock", 3, 12, 10.8, 80., .5, 2.4, .3)
 			scatter.call("searsia", 1, 5, 12., 60., .6, 1.1, .1)
 			cluster.call("rooibos", 3, 5, 4, 10.6, 50., 3., .7, 1.4)
-			cluster.call("drygrass", 2, 8, 7, 9.8, 40., 2., .7, 1.3)
+			cluster.call("drygrass", 2, 16, 9, 9.8, 40., 2., .7, 1.3)
 			scatter.call("snag", 1, 2, 12., 50., .6, 1.1, .1)
 			if r.randf() < .3:
 				put.call("obelisk", r.randi() % 3, s0 + r.randf_range(15., 45.), r.randf_range(24., 42.) * (1. if r.randf() < .5 else -1.), 1.2, 0., -.5)
@@ -1134,7 +1142,7 @@ func _props(c: Chunk, s0: float) -> void:
 		Biomes.ALIEN:
 			scatter.call("glowtree", 2, 15, 13., 90., .7, 1.35, .3)
 			cluster.call("xfern", 3, 8, 6, 10., 36., 2.4, .8, 1.8)
-			cluster.call("xgrass", 2, 10, 8, 9.6, 34., 1.8, .8, 1.6)
+			cluster.call("xgrass", 2, 16, 10, 9.6, 34., 1.8, .8, 1.6)
 			scatter.call("xrock", 4, 14, 10.8, 80., .6, 2.6, .3)
 			cliff.call("xcliff", 3, 3, 36., 110., 1.0, 2.4, 3.)
 			scatter.call("crystal", 3, 7, 11., 60., .5, 1.4, .2)
@@ -1195,7 +1203,21 @@ func _commit(c: Chunk) -> void:
 		root.add_child(mn)
 		var sm: bool = q[0] in SMALL
 		mn.visible = not sm
-		c.sets.append([mn, hi, lo, sm])
+		var sh: MultiMeshInstance3D = null
+		if not sm:
+			var m2 := MultiMesh.new()
+			m2.transform_format = MultiMesh.TRANSFORM_3D
+			m2.use_colors = true
+			m2.use_custom_data = true
+			m2.mesh = lo
+			m2.instance_count = L.size()
+			m2.buffer = mm.buffer
+			sh = MultiMeshInstance3D.new()
+			sh.multimesh = m2
+			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			sh.visible = false
+			root.add_child(sh)
+		c.sets.append([mn, hi, lo, sm, sh])
 	c.data = {}
 
 func _tmat(a: int, b: int, bl: bool) -> ShaderMaterial:

@@ -3,16 +3,16 @@ class_name Biomes
 enum { FROZEN, CITY, FOREST, DESERT, OCEAN, ALIEN, EMBER }
 const COUNT := 7
 static var D: Array[Dictionary] = [
-	{name="FROZEN MOUNTAINS", sub="The ice remembers", g="snow_02", r="lichen_rock", t="snow_03", gc=Color(.95,.98,1.05), rc=Color(.80,.84,.92), tc=Color(.92,.96,1.05), style=0, glow=Color.BLACK,
+	{name="FROZEN MOUNTAINS", sub="The ice remembers", g="snow_02", r="lichen_rock", t="snow_02", gc=Color(.95,.98,1.05), rc=Color(.80,.84,.92), tc=Color(.84,.89,.98), style=0, glow=Color.BLACK,
 		top=Color(.13,.32,.66), hor=Color(.68,.80,.93), sun=Color(1,.93,.80), sun_e=1.15, sun_a=Vector2(-28,38), amb=Color(.62,.70,.86), amb_e=.62, fog=Color(.70,.80,.92), fd=.0032, clouds=.45, stars=0., aurora=0., planet=0., night=0.,
 		yamp=1.0, water=0, wc=[Color(.35,.62,.8),Color(.75,.92,1)], amb_snd="amb_wind", weather="snow", accent=Color(.45,.85,1)},
-	{name="NEON METROPOLIS", sub="Ten million windows", g="concrete_pavement", r="concrete_pavement", t="asphalt_02", gc=Color(.50,.50,.50), rc=Color(.5,.5,.5), tc=Color(.40,.40,.42), style=1, glow=Color.BLACK,
+	{name="NEON METROPOLIS", sub="Ten million windows", g="concrete_pavement", r="concrete_pavement", t="asphalt_02", gc=Color(.66,.66,.66), rc=Color(.5,.5,.5), tc=Color(.66,.66,.67), style=1, glow=Color.BLACK,
 		top=Color(.10,.12,.34), hor=Color(.93,.50,.38), sun=Color(1,.62,.36), sun_e=1.1, sun_a=Vector2(-16,-52), amb=Color(.55,.50,.72), amb_e=.75, fog=Color(.66,.42,.46), fd=.0034, clouds=.5, stars=.15, aurora=0., planet=0., night=.75,
 		yamp=.45, water=0, wc=[Color.BLACK,Color.BLACK], amb_snd="amb_city", weather="none", accent=Color(1,.35,.65)},
-	{name="ANCIENT FOREST", sub="Something old is awake", g="forest_leaves_02", r="aerial_rocks_02", t="forest_ground_04", gc=Color(.46,.55,.38), rc=Color(.55,.56,.50), tc=Color(.55,.52,.46), style=2, glow=Color.BLACK,
+	{name="ANCIENT FOREST", sub="Something old is awake", g="forest_leaves_02", r="aerial_rocks_02", t="forest_ground_04", gc=Color(.62,.66,.48), rc=Color(.55,.56,.50), tc=Color(.74,.70,.62), style=2, glow=Color.BLACK,
 		top=Color(.20,.42,.52), hor=Color(.78,.84,.58), sun=Color(1,.90,.60), sun_e=1.35, sun_a=Vector2(-34,32), amb=Color(.48,.62,.46), amb_e=.62, fog=Color(.56,.68,.48), fd=.0052, clouds=.3, stars=0., aurora=0., planet=0., night=.1,
 		yamp=1.0, water=1, wc=[Color(.07,.13,.10),Color(.26,.34,.22)], amb_snd="amb_forest", weather="leaves", accent=Color(.65,1,.35)},
-	{name="SHIFTING DUNES", sub="Watch the sand", g="aerial_sand", r="cliff_side", t="sand_01", gc=Color(.98,.80,.60), rc=Color(.64,.56,.50), tc=Color(.62,.52,.42), style=3, glow=Color.BLACK,
+	{name="SHIFTING DUNES", sub="Watch the sand", g="aerial_sand", r="cliff_side", t="sand_01", gc=Color(.98,.86,.70), rc=Color(.64,.56,.50), tc=Color(.70,.62,.52), style=3, glow=Color.BLACK,
 		top=Color(.16,.40,.66), hor=Color(.96,.78,.54), sun=Color(1,.86,.60), sun_e=1.6, sun_a=Vector2(-32,-36), amb=Color(.78,.64,.54), amb_e=.55, fog=Color(.92,.74,.52), fd=.0030, clouds=.15, stars=0., aurora=0., planet=0., night=0.,
 		yamp=1.2, water=0, wc=[Color.BLACK,Color.BLACK], amb_snd="amb_wind", weather="sand", accent=Color(1,.75,.25)},
 	{name="LEVIATHAN SEA", sub="It is deeper than you think", g="coast_sand_01", r="mossy_rock", t="weathered_planks", gc=Color(.70,.68,.62), rc=Color(.55,.54,.52), tc=Color(.78,.74,.68), style=4, glow=Color.BLACK,

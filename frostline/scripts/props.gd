@@ -6,9 +6,6 @@ static var cache := {}
 static var lo := {}
 static var mats := {}
 
-static func tex(n: String) -> Texture2D:
-	return load("res://assets/tex/%s.jpg" % n)
-
 static func mat(n: String) -> ShaderMaterial:
 	if mats.has(n):
 		return mats[n]
@@ -21,30 +18,36 @@ static func mat(n: String) -> ShaderMaterial:
 		"leaf":
 			P.call({sway = 1.0, rough = .9})
 		"bark":
-			P.call({detail = tex("bark"), detail_amt = .85, detail_tile = 1.0})
+			P.call({detail = load("res://assets/scan/jaca_trunk_c.jpg"), detail_n = load("res://assets/scan/jaca_trunk_n.jpg"), pbr = 1.0, detail_amt = .85, detail_tile = 1.0})
 		"rock":
-			P.call({detail = tex("rock"), detail_amt = .85, detail_tile = .5})
+			P.call({detail = load("res://assets/ground/rock_face_03_c.jpg"), detail_n = load("res://assets/ground/rock_face_03_n.jpg"), pbr = 1.0, detail_amt = .85, detail_tile = .5})
 		"snowrock":
-			P.call({detail = tex("rock"), detail_amt = .8, detail_tile = .5, top_col = Color(.93, .96, 1), top_amt = 1.0})
+			P.call({detail = load("res://assets/ground/rock_face_03_c.jpg"), detail_n = load("res://assets/ground/rock_face_03_n.jpg"), pbr = 1.0, detail_amt = .8, detail_tile = .5, top_col = Color(.93, .96, 1), top_amt = 1.0})
 		"mossrock":
-			P.call({detail = tex("moss"), detail_amt = .8, detail_tile = .5, top_col = Color(.25, .38, .12), top_amt = .7})
+			P.call({detail = load("res://assets/ground/mossy_rock_c.jpg"), detail_n = load("res://assets/ground/mossy_rock_n.jpg"), pbr = 1.0, detail_amt = .8, detail_tile = .5, top_col = Color(.25, .38, .12), top_amt = .7})
 		"stone":
-			P.call({detail = tex("sandstone"), detail_amt = .85, detail_tile = .2})
+			P.call({detail = load("res://assets/ground/cliff_side_c.jpg"), detail_n = load("res://assets/ground/cliff_side_n.jpg"), pbr = 1.0, detail_amt = .85, detail_tile = .2})
 		"wood":
-			P.call({detail = tex("planks"), detail_amt = .85, detail_tile = .3})
+			P.call({detail = load("res://assets/ground/weathered_planks_c.jpg"), detail_n = load("res://assets/ground/weathered_planks_n.jpg"), pbr = 1.0, detail_amt = .85, detail_tile = .3})
 		"concrete":
-			P.call({detail = tex("concrete"), detail_amt = .8, detail_tile = .25})
+			P.call({detail = load("res://assets/ground/concrete_pavement_c.jpg"), detail_n = load("res://assets/ground/concrete_pavement_n.jpg"), pbr = 1.0, detail_amt = .8, detail_tile = .25})
 		"metal":
 			P.call({rough = .35, metal = .35, glow = 3.0})
 		"glow":
 			P.call({rough = .3, glow = 3.2})
 		"ice":
-			P.call({rough = .12, metal = .1, glow = .9})
+			m.shader = load("res://shaders/ice.gdshader")
+			P.call({tn = load("res://assets/scan/boulder_01_n.jpg"), tx = load("res://assets/ground/snow_03_c.jpg")})
+		"xcrystal":
+			m.shader = load("res://shaders/ice.gdshader")
+			P.call({tn = load("res://assets/scan/boulder_01_n.jpg"), tx = load("res://assets/ground/gray_rocks_c.jpg"), deep = Color(.20, .10, .42), edge = Color(.55, .80, .90), inner = .55, frost = 0.})
+		"obsid":
+			m.shader = load("res://shaders/ice.gdshader")
+			P.call({tn = load("res://assets/scan/boulder_01_n.jpg"), tx = load("res://assets/ground/dark_rock_c.jpg"), deep = Color(.05, .045, .05), edge = Color(.16, .13, .13), inner = 0., frost = 0.})
+		"paint":
+			P.call({rough = .20, metal = .12, glow = 2.2})
 		"cityconc":
-			P.call({detail = load("res://assets/ground/concrete_pavement_c.jpg"), detail_amt = .75, detail_tile = .3, rough = .82})
-		"facade":
-			m.shader = load("res://shaders/building.gdshader")
-			m.set_shader_parameter("wall", tex("concrete"))
+			P.call({detail = load("res://assets/ground/concrete_pavement_c.jpg"), detail_n = load("res://assets/ground/concrete_pavement_n.jpg"), pbr = 1.0, detail_amt = .75, detail_tile = .3, rough = .82})
 	mats[n] = m
 	return m
 
@@ -55,11 +58,12 @@ static func smat(k: String, st: Dictionary) -> ShaderMaterial:
 	if smats.has(id):
 		return smats[id]
 	var leaf := k.begins_with("L:")
-	var n := k.trim_prefix("L:")
+	var ground := k.begins_with("G:")
+	var n := k.trim_prefix("L:").trim_prefix("G:")
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % ("foliage" if leaf else "scan"))
-	m.set_shader_parameter("tc", load("res://assets/scan/%s_c.%s" % [n, "webp" if leaf else "jpg"]))
-	m.set_shader_parameter("tn", load("res://assets/scan/%s_n.jpg" % n))
+	m.set_shader_parameter("tc", load("res://assets/%s/%s_c.%s" % ["ground" if ground else "scan", n, "webp" if leaf else "jpg"]))
+	m.set_shader_parameter("tn", load("res://assets/%s/%s_n.jpg" % ["ground" if ground else "scan", n]))
 	for q in st:
 		if q.begins_with("leaf_"):
 			if leaf:
@@ -97,6 +101,67 @@ static func scans(key: String, from: Array, st := {}, sc := 1., most := 99) -> v
 		far = f2
 	cache[key] = out
 	lo[key] = far
+
+## A natural rock arch: one eroded solid with a scanned rock surface, standing in scanned boulders.
+static func rock_arch(st: Dictionary, sd: int, rock: String) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = sd
+	var res := []
+	var plan := []
+	var bs := []
+	for e: Dictionary in ScanIndex.SCAN["boulder"] + ScanIndex.SCAN["nboulder"]:
+		bs.append(e)
+	for s in [-1., 1.]:
+		for q in 3:
+			plan.append([q % 2, Vector3(s * (14. + q * 2.2), .3, r.randf_range(-3, 3)), Basis(Vector3.UP, r.randf() * TAU), r.randf_range(1.0, 2.2)])
+	for l in 2:
+		var m := ArrayMesh.new()
+		_eroded_arch(m, sd, [56, 26] if l == 0 else [24, 12], smat("G:" + rock, st))
+		for k in 2:
+			var t := SurfaceTool.new()
+			var src: ArrayMesh = load("res://assets/scan/%s_%d.res" % [bs[k * 2].n, l])
+			for q in plan:
+				if q[0] == k:
+					t.append_from(src, 0, Transform3D((q[2] as Basis).scaled(Vector3.ONE * q[3]), q[1]) * Transform3D(Basis(), Vector3(0, -1.0, 0)))
+			t.commit(m)
+			m.surface_set_material(m.get_surface_count() - 1, smat((bs[k * 2].hi as Array)[0], st))
+		res.append(m)
+	return res
+
+static func _eroded_arch(m: ArrayMesh, sd: int, res: Array, mt: Material) -> void:
+	var f := FastNoiseLite.new()
+	f.seed = sd
+	f.frequency = .16
+	f.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	f.fractal_octaves = 4
+	var g := FastNoiseLite.new()
+	g.seed = sd + 1
+	g.frequency = .07
+	var b := MB.new()
+	var nu: int = res[0]
+	var nv: int = res[1]
+	for i in nu + 1:
+		var t := float(i) / nu
+		var a := lerpf(-.12, PI + .12, t)
+		var o := Vector3(cos(a) * 14.6, sin(a) * 12.6 - .6, 0)
+		o.z = g.get_noise_1d(t * 60.) * 2.4
+		var out := Vector3(cos(a), sin(a), 0)
+		var rad := 2.1 + 1.7 * pow(absf(cos(a)), 2.) + g.get_noise_1d(t * 90. + 50.) * .9
+		for j in nv + 1:
+			var w := TAU * (j % nv) / nv
+			var d := (out * cos(w) + Vector3.BACK * sin(w) * 1.25).normalized()
+			var p := o + d * rad
+			# ridged erosion, horizontal strata ledges, and a flatter underside
+			var k := rad * (1. + .38 * f.get_noise_3dv(p) + .07 * sin(p.y * 2.6 + g.get_noise_3dv(p * 2.) * 5.))
+			if cos(w) < 0.:
+				k *= 1. + .28 * cos(w)
+			b.vert(o + d * k, Color.WHITE, Vector2(t * 7., float(j) / nv * 3.))
+	for i in nu:
+		for j in nv:
+			var q := i * (nv + 1) + j
+			b.tri(q, q + 1, q + nv + 1)
+			b.tri(q + 1, q + nv + 2, q + nv + 1)
+	b.commit(m, mt)
 
 static func _scaled(src: ArrayMesh, sc: float) -> ArrayMesh:
 	var m := ArrayMesh.new()
@@ -145,7 +210,7 @@ static var SCANS := {
 	grass = [["grass"], {gain = 1.15, sway = .22, flutter = .015}, 1.5, 3],
 	tallgrass = [["tallgrass"], {gain = 1.2, sway = .18, flutter = .012}, 1.7, 2],
 	drygrass = [["grass"], {gain = 1.35, tint = Color(1, .86, .62), gray = .45, sway = .22, flutter = .015}, 1.4, 2],
-	mossrock = [["mossrock"], {top_amt = .32, top_col = Color(.20, .27, .09), gain = 1.15}, 1.1, 4],
+	mossrock = [["mossrock"], {top_amt = .5, top_col = Color(.19, .27, .08), gain = 1.7, gray = .45}, 1.1, 4],
 	fcliff = [["cliff", "mount"], {top_amt = .45, top_col = Color(.17, .24, .08), gain = 1.15}, 1., 3],
 	log = [["log"], {top_amt = .3, top_col = Color(.20, .27, .09)}, 1., 2],
 	stump = [["stump"], {}, 1.2, 1],
@@ -178,6 +243,15 @@ static var SCANS := {
 }
 
 static func _make(key: String) -> void:
+	var AR := {icearch = ["snowrock", "rock_face_03"], rootarch = ["mossrock", "mossy_rock"], basaltarch = ["boulder", "dark_rock"], ringarch = ["xrock", "cliff_side"]}
+	if AR.has(key):
+		cache[key] = []
+		lo[key] = []
+		for i in 2:
+			var a := rock_arch(SCANS[AR[key][0]][1], 5 + i * 7, AR[key][1])
+			cache[key].append(a[0])
+			lo[key].append(a[1])
+		return
 	if SCANS.has(key):
 		scans(key, SCANS[key][0], SCANS[key][1], SCANS[key][2], SCANS[key][3])
 		return
@@ -352,42 +426,6 @@ static func _make(key: String) -> void:
 		"bldg", "tower":
 			City.make(key, r)
 			return
-		"bldg_old":
-			for k in (8 if key == "bldg" else 5):
-				var b := MB.new()
-				var g := MB.new()
-				var w := r.randf_range(13, 19)
-				var d := r.randf_range(13, 19)
-				var h := r.randf_range(16, 46) if key == "bldg" else r.randf_range(70, 130)
-				var col: Color = [Color(.55, .52, .55), Color(.42, .46, .56), Color(.62, .48, .42), Color(.35, .38, .46), Color(.58, .56, .50)][r.randi() % 5]
-				var S := Color(col, .1)
-				var y := 0.0
-				var steps := 1 + r.randi() % 3
-				b.box(Vector3(0, -3, 0), Vector3(w + .8, 7.2, d + .8), Color(col.darkened(.35), .1))
-				y = 4.2
-				g.box(Vector3(0, 3.0, 0), Vector3(w + 1.0, .5, d + 1.0), [Color(.2, .9, 1, .25), Color(1, .3, .65, .25), Color(1, .75, .3, .3)][r.randi() % 3])
-				for s in steps:
-					var hh := h / steps
-					var q := 1.0 - s * .2
-					b.box(Vector3(0, y, 0), Vector3(w * q, hh, d * q), Color(col, .95), Basis.IDENTITY, S)
-					y += hh
-					b.box(Vector3(0, y, 0), Vector3(w * q + .5, .7, d * q + .5), S)
-				b.box(Vector3(2, y, 1), Vector3(3, 2.4, 3), S)
-				b.box(Vector3(-3, y, -2), Vector3(2, 1.6, 4), S)
-				if key == "tower":
-					b.tube([Vector3(0, y, 0), Vector3(0, y + 18, 0)], [.35, .06], S, 5)
-					g.ball(Vector3(0, y + 18, 0), Vector3.ONE * .7, Color(1, .15, .1, 0), 6, 4)
-				# vertical neon sign
-				if key == "bldg" and k % 2 == 0:
-					var nc: Color = [Color(.15, 1, .95, .0), Color(1, .2, .6, .0), Color(1, .8, .2, .0), Color(.55, .35, 1, .0)][k / 2 % 4]
-					for sd in [-1, 1]:
-						b.box(Vector3(sd * (w * .5 + 1.2), 7, d * .3), Vector3(2.0, 10, .5), Color(.05, .05, .07, .1))
-						for i in 5:
-							g.box(Vector3(sd * (w * .5 + 1.2), 7.5 + i * 1.9, d * .3), Vector3(1.3 if i % 2 else .8, 1.2 if i % 3 else .5, .62), nc)
-				var m := ArrayMesh.new()
-				b.commit(m, mat("facade"))
-				g.commit(m, mat("glow"))
-				out.append(m)
 		"signal":
 			var b := MB.new()
 			var dk := Color(.07, .08, .08)
@@ -413,8 +451,12 @@ static func _make(key: String) -> void:
 			out.append(one(b, "wood"))
 		"lamp":
 			var b := MB.new()
-			b.tube([Vector3.ZERO, Vector3(0, 6, 0), Vector3(-.5, 7, 0), Vector3(-2.2, 7.3, 0)], [.13, .1, .08, .07], Color(.22, .23, .27), 6)
-			b.box(Vector3(-2.4, 7.15, 0), Vector3(1.1, .16, .4), Color(1, .85, .6, 0))
+			var dk := Color(.09, .095, .10)
+			b.tube([Vector3.ZERO, Vector3(0, .9, 0), Vector3(0, .95, 0)], [.17, .15, .10], dk, 12)
+			b.tube([Vector3(0, .9, 0), Vector3(0, 6.6, 0), Vector3(-.35, 7.3, 0), Vector3(-1.1, 7.6, 0), Vector3(-2.3, 7.7, 0)], [.095, .07, .06, .05, .045], dk, 8)
+			b.box(Vector3(-2.6, 7.62, 0), Vector3(.95, .10, .34), dk)
+			b.box(Vector3(-2.62, 7.59, 0), Vector3(.72, .04, .24), Color(1, .80, .52, 0))
+			b.box(Vector3(0, 1.1, .10), Vector3(.12, .3, .03), Color(.3, .3, .32))
 			out.append(one(b, "metal"))
 		"billboard":
 			for k in 3:
@@ -754,7 +796,7 @@ static func _make(key: String) -> void:
 					var d := Vector3(cos(a) * t, 1, sin(a) * t).normalized()
 					var L := r.randf_range(1.5, 5.5)
 					b.tube([-d * .5, d * L * .75, d * L], [L * .11, L * .13, .01], C, 6, C.lightened(.3) if key == "crystal" else Color(.3, .12, .1, .8))
-				out.append(one(b, "ice" if key == "crystal" else "metal"))
+				out.append(one(b, "xcrystal" if key == "crystal" else "obsid"))
 		"island":
 			for k in 3:
 				var b := MB.new()
@@ -799,14 +841,30 @@ static func _make(key: String) -> void:
 				g.commit(m, mat("glow"))
 				out.append(m)
 		"basalt":
+			# hexagonal columns: joint lines, weathered edges, broken tilted tops
 			for k in 3:
 				var b := MB.new()
-				for i in 16:
-					var a := r.randf() * TAU
-					var d := sqrt(r.randf()) * 4
-					var h := r.randf_range(2, 12) * (1.2 - d * .2)
-					b.loft([{p = Vector3(cos(a) * d, -1, sin(a) * d), r = Vector3.RIGHT, u = Vector3.BACK, x = .85, y = .85, c = Color(.25, .22, .23)}, {p = Vector3(cos(a) * d, h, sin(a) * d), r = Vector3.RIGHT, u = Vector3.BACK, x = .82, y = .82, c = Color(.33, .28, .28)}], 6)
-				out.append(one(b, "rock"))
+				for i in 30:
+					var qx := i % 6 - 2.5
+					var qz := i / 6 - 2.
+					var o := Vector3((qx + (.5 if (i / 6) % 2 else 0.)) * 1.45, 0, qz * 1.26)
+					var d := Vector2(o.x, o.z).length()
+					if d > 4.6 or r.randf() < .08:
+						continue
+					var h := maxf(.8, (r.randf_range(5., 11.) + k) * (1.15 - d * .2))
+					var rg := []
+					var y := -1.5
+					var tilt := Vector3(r.randf_range(-.05, .05), 0, r.randf_range(-.05, .05))
+					while y < h:
+						var g := r.randf_range(.76, .84)
+						var e := minf(h, y + r.randf_range(.9, 1.9))
+						for q in [[y, g], [e - .05, g + .01], [e, g - .06]]:
+							rg.append({p = o + Vector3(0, q[0], 0) + tilt * q[0], r = Vector3.RIGHT, u = Vector3.BACK, x = q[1], y = q[1], c = Color.WHITE})
+						y = e
+					b.loft(rg, 6, true, .22, 1.)
+				var bm := ArrayMesh.new()
+				b.commit(bm, smat("G:dark_rock", {gray = .85, gain = .62}))
+				out.append(bm)
 		_:
 			_make2(key, r, out)
 	cache[key] = out
@@ -818,36 +876,13 @@ static func _make2(key: String, r: RandomNumberGenerator, out: Array) -> void:
 		"car":
 			for k in 5:
 				var b := MB.new()
-				var C: Color = [Color(.85, .14, .12), Color(.12, .32, .75), Color(.92, .92, .94), Color(.14, .15, .18), Color(.96, .70, .10)][k]
-				var rg := []
-				var prof := [[2.25, .55, .28, .80], [2.15, .62, .34, .92], [1.2, .72, .42, .98], [.0, .72, .42, 1.0], [-1.2, .72, .42, .98], [-2.1, .62, .34, .92], [-2.25, .55, .25, .8]]
-				for p in prof:
-					rg.append({p = Vector3(0, p[1], p[0]), r = Vector3.RIGHT, u = Vector3.UP, x = p[3], y = p[2] * .8, yb = .32, c = C})
-				b.loft(rg, 14)
-				b.loft([{p = Vector3(0, .9, 1.35), r = Vector3.RIGHT, u = Vector3.UP, x = .80, y = .08, c = Color(.05, .07, .1)}, {p = Vector3(0, 1.05, .75), r = Vector3.RIGHT, u = Vector3.UP, x = .74, y = .42, c = Color(.05, .07, .1)}, {p = Vector3(0, 1.05, -.5), r = Vector3.RIGHT, u = Vector3.UP, x = .74, y = .42, c = Color(.05, .07, .1)}, {p = Vector3(0, .9, -1.3), r = Vector3.RIGHT, u = Vector3.UP, x = .8, y = .08, c = Color(.05, .07, .1)}], 12)
-				b.box(Vector3(0, 1.42, .1), Vector3(1.05, .08, 1.1), C)
-				for x in [-.92, .92]:
-					for z in [-1.4, 1.4]:
-						b.loft([{p = Vector3(x + .12, .34, z), r = Vector3.BACK, u = Vector3.UP, x = .34, y = .34, c = Color(.05, .05, .06)}, {p = Vector3(x - .12, .34, z), r = Vector3.BACK, u = Vector3.UP, x = .34, y = .34, c = Color(.05, .05, .06)}], 12)
-						b.loft([{p = Vector3(x * 1.14 + .01, .34, z), r = Vector3.BACK, u = Vector3.UP, x = .19, y = .19, c = Color(.7, .7, .74)}, {p = Vector3(x * 1.14 - .01, .34, z), r = Vector3.BACK, u = Vector3.UP, x = .19, y = .19, c = Color(.7, .7, .74)}], 8)
-				for x in [-.62, .62]:
-					b.box(Vector3(x, .62, 2.2), Vector3(.42, .14, .12), Color(1, .08, .05, 0))
-					b.box(Vector3(x, .60, -2.2), Vector3(.4, .15, .12), Color(1, .95, .8, 0))
-				out.append(one(b, "metal"))
+				_car(b, [Color(.62, .63, .65), Color(.05, .055, .065), Color(.80, .80, .78), Color(.07, .12, .22), Color(.86, .56, .05)][k], k)
+				out.append(one(b, "paint"))
 		"bus":
 			for k in 3:
 				var b := MB.new()
-				var C: Color = [Color(.88, .20, .16), Color(.95, .75, .15), Color(.15, .55, .5)][k]
-				b.box(Vector3(0, .45, 0), Vector3(2.7, 2.75, 10), C, Basis.IDENTITY, Color(.92, .92, .92))
-				b.box(Vector3(0, 1.7, 0), Vector3(2.76, 1.0, 9.4), Color(.06, .09, .13))
-				b.box(Vector3(0, 1.3, 5.0), Vector3(2.3, 1.4, .1), Color(.06, .09, .13))
-				b.box(Vector3(0, 2.8, 5.02), Vector3(2, .3, .1), Color(1, .7, .2, 0))
-				for x in [-1.25, 1.25]:
-					for z in [-3.3, 3.1]:
-						b.loft([{p = Vector3(x + .18, .5, z), r = Vector3.BACK, u = Vector3.UP, x = .5, y = .5, c = Color(.05, .05, .06)}, {p = Vector3(x - .18, .5, z), r = Vector3.BACK, u = Vector3.UP, x = .5, y = .5, c = Color(.05, .05, .06)}], 12)
-				for x in [-1.05, 1.05]:
-					b.box(Vector3(x, .8, 5.03), Vector3(.35, .35, .08), Color(1, .08, .05, 0))
-				out.append(one(b, "metal"))
+				_bus(b, [Color(.52, .07, .05), Color(.72, .70, .66), Color(.06, .22, .24)][k])
+				out.append(one(b, "paint"))
 		"train":
 			var b := MB.new()
 			for i in 4:
@@ -1038,3 +1073,121 @@ static func _make2(key: String, r: RandomNumberGenerator, out: Array) -> void:
 				b.quad(Vector3(sd * .1, .05, -.35), Vector3(sd * 1.0, .3, .15), Vector3(sd * .85, .22, .4), Vector3(sd * .1, .05, .1), Color(.55, .85, 1, .7))
 			b.quad(Vector3(0, 0, .6), Vector3(0, .4, 1.05), Vector3(0, 0, .85), Vector3(0, -.35, 1.05), Color(.3, .6, .9))
 			out.append(one(b, "metal"))
+
+## Sedan / hatch built from body stations: bumper, bonnet, shoulder line, glasshouse, arches, wheels, lights and trim.
+static func _car(b: MB, C: Color, k: int) -> void:
+	var hatch := k % 2 == 1
+	# z, half width, underside, shoulder height, bonnet/boot height
+	var P := [[-2.28, .70, .34, .56, .60], [-2.20, .82, .22, .66, .72], [-1.9, .90, .18, .74, .82], [-1.0, .93, .18, .84, .95], [-.6, .93, .18, .88, .98], [.5, .93, .18, .90, 1.0], [1.35, .92, .18, .92, 1.02], [1.95, .90, .20, .92, 1.03 if hatch else .99], [2.22, .84, .26, .84, .95], [2.30, .74, .38, .70, .78]]
+	var rows := []
+	for p in P:
+		var w: float = p[1]
+		var row := []
+		for q: Vector2 in [Vector2(-w * .86, p[2]), Vector2(-w, p[2] + .16), Vector2(-w * 1.01, lerpf(p[2], p[3], .72)), Vector2(-w * .975, p[3]), Vector2(-w * .86, p[4] - .015), Vector2(-w * .42, p[4] + .025), Vector2(0, p[4] + .035), Vector2(w * .42, p[4] + .025), Vector2(w * .86, p[4] - .015), Vector2(w * .975, p[3]), Vector2(w * 1.01, lerpf(p[2], p[3], .72)), Vector2(w, p[2] + .16), Vector2(w * .86, p[2])]:
+			row.append(Vector3(q.x, q.y, p[0]))
+		rows.append(row)
+	_skin(b, rows, C)
+	var G := [[-.92, .80, .98, .02], [-.28, .74, .99, .40], [.10, .72, 1.0, .455], [.75, .72, 1.0, .45], [1.15 if not hatch else 1.55, .73, 1.0, .38], [1.78 if not hatch else 2.12, .78, .99, .02]]
+	var gl := Color(.018, .022, .028)
+	rows = []
+	for g in G:
+		var row := []
+		for q: Vector2 in [Vector2(-g[1] - .06, 0), Vector2(-g[1] + .06, g[3] * .86), Vector2(-g[1] + .16, g[3]), Vector2(0, g[3] + .03), Vector2(g[1] - .16, g[3]), Vector2(g[1] - .06, g[3] * .86), Vector2(g[1] + .06, 0)]:
+			row.append(Vector3(q.x, g[2] + q.y, g[0]))
+		rows.append(row)
+	_skin(b, rows, gl)
+	var roof := []
+	for g in G.slice(1, 5):
+		var row := []
+		for q: Vector2 in [Vector2(-g[1] + .045, g[3] * .88), Vector2(-g[1] + .15, g[3] + .012), Vector2(0, g[3] + .045), Vector2(g[1] - .15, g[3] + .012), Vector2(g[1] - .045, g[3] * .88)]:
+			row.append(Vector3(q.x, g[2] + q.y, g[0]))
+		roof.append(row)
+	_skin(b, roof, C)
+	var tr := Color(.03, .03, .035)
+	for sd in [-1., 1.]:
+		# pillars, sills, handles, mirrors, door seams
+		for z in [.38]:
+			b.box(Vector3(sd * .765, 1.0, z), Vector3(.06, .42, .09), tr, Basis(Vector3(0, 0, 1), sd * .22))
+		b.box(Vector3(sd * .92, .20, 0), Vector3(.05, .10, 2.3), tr)
+		b.box(Vector3(sd * .99, .98, -.62), Vector3(.20, .13, .10), C)
+		for z in [-.55, .38, 1.22]:
+			b.box(Vector3(sd * .938, .32, z), Vector3(.008, .60, .014), tr)
+		for z in [.20, 1.05]:
+			b.box(Vector3(sd * .95, .76, z), Vector3(.03, .03, .16), Color(.5, .5, .52))
+		for z in [-1.42, 1.42]:
+			var x: float = sd * .925
+			b.tube([Vector3(x - sd * .16, .36, z), Vector3(x + sd * .025, .36, z)], [.415, .415], tr, 18)
+			b.tube([Vector3(x - sd * .1, .325, z), Vector3(x + sd * .035, .325, z)], [.325, .315], Color(.022, .022, .024), 18)
+			b.tube([Vector3(x, .325, z), Vector3(x + sd * .042, .325, z)], [.215, .205], Color(.34, .35, .37), 14)
+			for q in 5:
+				b.box(Vector3(x + sd * .046, .325, z) + Vector3(0, .11, 0).rotated(Vector3.RIGHT, q * TAU / 5.) - Vector3(0, .09, 0).rotated(Vector3.RIGHT, q * TAU / 5.), Vector3(.02, .18, .045), Color(.58, .59, .61), Basis(Vector3.RIGHT, q * TAU / 5.))
+		b.box(Vector3(sd * .60, .62, -2.245), Vector3(.36, .10, .09), Color(1, .96, .86, .25), Basis(Vector3.UP, sd * -.25))
+		b.box(Vector3(sd * .62, .72, 2.265), Vector3(.38, .12, .08), Color(.75, .03, .02, .55), Basis(Vector3.UP, sd * .25))
+	b.box(Vector3(0, .42, -2.27), Vector3(.95, .17, .05), tr)
+	b.box(Vector3(0, .60, -2.275), Vector3(.70, .07, .04), Color(.25, .25, .27))
+	b.box(Vector3(0, .52, 2.30), Vector3(.52, .13, .03), Color(.75, .75, .70))
+	b.box(Vector3(0, .25, 2.25), Vector3(1.4, .13, .08), tr)
+	if k == 4:
+		b.box(Vector3(0, 1.47, .4), Vector3(.62, .16, .2), Color(1, .92, .7, .4))
+
+static func _skin(b: MB, rows: Array, c: Color) -> void:
+	var n: int = rows[0].size()
+	var s := b.v.size()
+	for r in rows:
+		for p: Vector3 in r:
+			b.vert(p, c, Vector2(p.z, p.x))
+	for i in rows.size() - 1:
+		for j in n - 1:
+			var a := s + i * n + j
+			b.tri(a, a + n, a + 1)
+			b.tri(a + 1, a + n, a + n + 1)
+	for e in 2:
+		var o := s + (0 if e == 0 else (rows.size() - 1) * n)
+		for j in range(1, n - 1):
+			if e == 0:
+				b.tri(o, o + j, o + j + 1)
+			else:
+				b.tri(o, o + j + 1, o + j)
+
+## City bus: rounded body, framed windows, doors, bumpers, mirrors, roof units, wheels in arches and small lights.
+static func _bus(b: MB, C: Color) -> void:
+	var tr := Color(.03, .03, .035)
+	var gl := Color(.02, .026, .032)
+	var rows := []
+	for p in [[-5.05, 1.12, .55, 2.55], [-4.96, 1.27, .42, 2.95], [-4.7, 1.34, .36, 3.10], [4.7, 1.34, .36, 3.10], [4.96, 1.28, .42, 2.98], [5.05, 1.14, .55, 2.70]]:
+		var w: float = p[1]
+		var row := []
+		for q: Vector2 in [Vector2(-w * .92, p[2]), Vector2(-w, p[2] + .14), Vector2(-w, 1.35), Vector2(-w * .985, p[3] - .34), Vector2(-w * .86, p[3] - .07), Vector2(-w * .5, p[3]), Vector2(0, p[3] + .02), Vector2(w * .5, p[3]), Vector2(w * .86, p[3] - .07), Vector2(w * .985, p[3] - .34), Vector2(w, 1.35), Vector2(w, p[2] + .14), Vector2(w * .92, p[2])]:
+			row.append(Vector3(q.x, q.y, p[0]))
+		rows.append(row)
+	_skin(b, rows, C)
+	for sd in [-1., 1.]:
+		for i in 7:
+			b.box(Vector3(sd * 1.335, 1.45, -3.95 + i * 1.32), Vector3(.03, 1.0, 1.22), gl)
+			b.box(Vector3(sd * 1.35, 2.12, -3.95 + i * 1.32), Vector3(.025, .03, 1.2), Color(.25, .26, .27))
+		b.box(Vector3(sd * 1.345, 1.28, 0), Vector3(.03, .06, 9.3), Color(.30, .31, .32))
+		b.box(Vector3(sd * 1.345, .62, 0), Vector3(.03, .05, 9.3), tr)
+		for z in [-3.2, 3.0]:
+			var x: float = sd * 1.30
+			b.tube([Vector3(x - sd * .2, .52, z), Vector3(x + sd * .05, .52, z)], [.62, .62], tr, 20)
+			b.tube([Vector3(x - sd * .1, .48, z), Vector3(x + sd * .07, .48, z)], [.48, .47], Color(.022, .022, .024), 20)
+			b.tube([Vector3(x, .48, z), Vector3(x + sd * .085, .48, z)], [.27, .24], Color(.40, .41, .42), 14)
+		b.box(Vector3(sd * 1.52, 1.9, -4.95), Vector3(.16, .42, .10), tr)
+		b.box(Vector3(sd * 1.40, 2.35, -4.95), Vector3(.24, .04, .04), tr)
+		b.box(Vector3(sd * 1.0, .92, 5.02), Vector3(.17, .34, .07), Color(.55, .03, .02, .75))
+		b.box(Vector3(sd * 1.0, 1.30, 5.02), Vector3(.17, .13, .07), Color(.75, .36, .04, .9))
+		b.box(Vector3(sd * .88, .72, -5.03), Vector3(.36, .17, .07), Color(1, .96, .86, .4))
+	for z in [-4.35, .35]:
+		for q in 2:
+			b.box(Vector3(1.35, .48, z + q * .56 - .28), Vector3(.03, 1.98, .52), gl)
+	b.box(Vector3(0, 1.32, -5.04), Vector3(2.15, 1.2, .06), gl)
+	b.box(Vector3(0, 2.52, -5.0), Vector3(1.7, .26, .06), Color(.95, .55, .12, .65))
+	b.box(Vector3(0, 1.62, 5.03), Vector3(1.95, .85, .05), gl)
+	b.box(Vector3(0, 2.55, 5.02), Vector3(.7, .2, .05), Color(.95, .55, .12, .7))
+	for i in 6:
+		b.box(Vector3(0, .72 + i * .09, 5.04), Vector3(1.4, .035, .05), tr)
+	b.box(Vector3(0, .42, 5.06), Vector3(2.4, .18, .12), tr)
+	b.box(Vector3(0, .42, -5.06), Vector3(2.4, .20, .12), tr)
+	b.box(Vector3(0, .62, 5.12), Vector3(.52, .12, .02), Color(.75, .75, .70))
+	b.box(Vector3(0, 3.08, 1.6), Vector3(1.7, .24, 2.2), Color(.55, .56, .57))
+	b.box(Vector3(0, 3.08, -2.6), Vector3(1.4, .17, 1.4), Color(.50, .51, .52))

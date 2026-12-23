@@ -71,7 +71,7 @@ func setup(w: World, c: int, b: int) -> void:
 		m.color_ramp = FX.ramp(Color(1, 1, 1, .55), Color(1, 1, 1, .35), Color(1, 1, 1, 0))
 	if trail:
 		trail.queue_free()
-	trail = FX.glow(3, Color(g, .30), ImmediateMesh.new())
+	trail = FX.glow(3, Color(g, .13), ImmediateMesh.new())
 	trail.top_level = true
 	add_child(trail)
 	trail_pts.clear()
