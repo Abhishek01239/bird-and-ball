@@ -140,3 +140,13 @@ func animate(dt: float) -> void:
 				for j in 6:
 					pose("k%d_%d" % [i, j], Vector3(sin(t * 1.6 + i - j * .7) * .13, 0, cos(t * 1.3 + i * 1.7 - j * .7) * .13))
 	apply(dt)
+
+func shape() -> Array:
+	var out := []
+	var k := scale.x
+	if ids.has("s1"):
+		for i in 5:
+			out.append([bone_pos("s%d" % i), bone_pos("s%d" % (i + 1)), lerpf(1.4, .5, i / 4.) * k])
+	elif ids.has("s0"):
+		out.append([bone_pos("s0", Vector3(0, 0, -1)), bone_pos("s0", Vector3(0, 0, 1)), .7 * k])
+	return out

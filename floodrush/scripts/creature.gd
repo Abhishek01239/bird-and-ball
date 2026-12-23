@@ -121,3 +121,32 @@ func snap(n: String, e: Vector3) -> void:
 
 func bone_pos(n: String, off := Vector3.ZERO) -> Vector3:
 	return sk.global_transform * (sk.get_bone_global_pose(ids[n]) * off)
+
+## rough solid shape for sight checks: capsules [from, to, radius]
+func shape() -> Array:
+	var out := []
+	var k := scale.x
+	var prev := Vector3.INF
+	for n in ["head", "n2", "n1", "chest", "hip", "t0", "t2"]:
+		if ids.has(n):
+			var p := bone_pos(n)
+			if prev != Vector3.INF:
+				out.append([prev, p, (.75 if n == "hip" else .35) * k * (get("info").get("body", 1.) if get("info") else 1.)])
+			prev = p
+	for s in ["L", "R"]:
+		for l in ["f", "h"]:
+			if ids.has(l + "1" + s):
+				for i in 2:
+					out.append([bone_pos("%s%d%s" % [l, i + 1, s]), bone_pos("%s%d%s" % [l, i + 2, s]), .22 * k])
+	return out
+
+## does the line a-b pass through it?
+func hides(a: Vector3, b: Vector3, S: Array) -> bool:
+	for q in S:
+		if q.size() == 3 and q[2] is float:
+			var r := Geometry3D.get_closest_points_between_segments(a, b, q[0], q[1])
+			if r[0].distance_to(r[1]) < q[2]:
+				return true
+		elif Geometry3D.segment_intersects_triangle(a, b, q[0], q[1], q[2]) != null:
+			return true
+	return false

@@ -58,6 +58,7 @@ class Sec:
 	var loot: Array = [] ## [s, x, height above surface, kind, node]
 	var lanes: Array = [] ## fast current strips [s0, s1, x0, x1, extra speed]
 	var falls: Array = [] ## positions of roaring water
+	var over: Array = [] ## structures crossing above the route [s0, s1, underside above the base line]: the camera passes below
 	var root: Node3D
 	var task := -1
 	var ctx: Ctx

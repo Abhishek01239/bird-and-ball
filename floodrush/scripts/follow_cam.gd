@@ -13,6 +13,9 @@ var orbit := 0.
 var intro := 0.
 var ay := 0.
 var far_k := 0. ## pulled back to show a mount
+var dodge := 0. ## sideways offset that keeps the rider in sight past something tall
+var behind := 0. ## 1 = swung round to show what is chasing
+var want_behind := 0.
 
 func _ready() -> void:
 	keep_aspect = Camera3D.KEEP_WIDTH
@@ -30,6 +33,42 @@ func reset() -> void:
 	shake = 0.
 	ay = 0.
 	far_k = 0.
+	dodge = 0.
+	behind = 0.
+	want_behind = 0.
+
+## does the line from a camera at (cs, cx, cy) to the rider run into something standing?
+func _hidden(L: Array, cs: float, cx: float, cy: float) -> bool:
+	var ph := P.h + .5
+	var m := P.s - .7 - cs
+	for b: WorldGen.Box in L:
+		var a := clampf((b.s0 - .5 - cs) / m, 0., 1.)
+		var e := clampf((b.s1 + .3 - cs) / m, 0., 1.)
+		if e <= a:
+			continue
+		var top := W.T.y(b.s0) + maxf(b.hf, b.hb)
+		var x0 := minf(lerpf(cx, P.x, a), lerpf(cx, P.x, e))
+		var x1 := maxf(lerpf(cx, P.x, a), lerpf(cx, P.x, e))
+		if minf(lerpf(cy, ph, a), lerpf(cy, ph, e)) < top + .25 and x1 > b.x0 - .35 and x0 < b.x1 + .35:
+			return true
+	return false
+
+func _side(cs: float, cx: float, cy: float) -> float:
+	var L := []
+	for q in W.secs:
+		if q.s1 < cs - 2. or q.s0 > P.s:
+			continue
+		for b in q.boxes:
+			if b.live and b.kind == WorldGen.SOLID and b.fall <= 0. and maxf(b.hf, b.hb) > 1.2 and b.s1 > cs - 1. and b.s0 < P.s:
+				L.append(b)
+	if L.is_empty():
+		return 0.
+	for i in 13:
+		for e: float in ([1.] if i == 0 else ([1., -1.] if dodge >= 0. else [-1., 1.])):
+			var o := i * .5 * e
+			if not _hidden(L, cs, cx + o, cy):
+				return o
+	return 0.
 
 func update(dt: float, menu: bool) -> void:
 	if menu:
@@ -49,23 +88,56 @@ func update(dt: float, menu: bool) -> void:
 	var c := 99.
 	for d in [-9., -5., -1., 3., 6.]:
 		c = minf(c, W.sec_at(P.s + d).ceil)
-	far_k = move_toward(far_k, 1. if P.ride and not P.ride_wet else (.35 if P.ride else 0.), dt * .55)
+	far_k = move_toward(far_k, 1. if P.ride and not P.ride_wet else (.35 if P.ride else 0.), dt * (1.1 if P.ride else .55))
 	var fk := smoothstep(0., 1., far_k)
-	var wh := minf(3.9 + pull * 1.6 + fk * 3.6, c - 1.05)
+	var big := clampf(P.ride_k - 1.4, 0., 1.2) * fk
+	var wh := minf(3.9 + pull * 1.6 + fk * 4.4 + big * 3.4, c - 1.05)
+	# structures overhead: under them in good time, up again behind them
+	var cs := P.s - back
+	for d in [0., 2.5, 5.]:
+		var q := W.sec_at(cs + d)
+		if q.ceil < 90.:
+			wh = minf(wh, W.T.y(cs + d) + q.ceil - .5 - y)
+	for q in W.secs:
+		if q.s0 > P.s + 4. or q.s1 < cs - 4.:
+			continue
+		for o in q.over:
+			if not P.ride and P.h < W.T.y(o[0]) + o[2] - .6 and cs > o[0] - 9. and cs < o[1] + .8:
+				wh = minf(wh, W.T.y(o[0]) + o[2] - .75 - y)
 	hh = lerpf(hh, wh, 1. - exp(-dt * (9. if wh < hh else 2.5)))
-	back = lerpf(back, (7.6 if c > 90. else 6.6) + pull * 1.8 + fk * 6. + (.9 if P.boosting else 0.), 1. - exp(-dt * 3.))
+	back = lerpf(back, (7.6 if c > 90. else 6.6) + pull * 1.8 + fk * 6. + big * 4. + (.9 if P.boosting else 0.), 1. - exp(-dt * 3.))
 	y = lerpf(y, P.h, 1. - exp(-dt * (6. if P.air and P.vy > -4. else 13.)))
 	y = clampf(y, P.h - 2.2, P.h + 3.4)
 	fx = lerpf(fx, P.x, 1. - exp(-dt * 7.5))
 	var q := W.sec_at(P.s - back)
-	var cx := clampf(fx * .92, -q.hw(P.s - back) + .5, q.hw(P.s - back) - .5)
+	var lim := q.hw(P.s - back) - .5
+	var cx := clampf(fx * .92, -lim, lim)
 	var cy := y + hh
+	if P.run and not P.ride:
+		# look a moment ahead, so the move is finished before the obstacle arrives
+		var a := _side(P.s - back + P.vs * .12, cx, cy)
+		var b := _side(P.s - back, cx, cy)
+		var w := a if absf(a) > absf(b) else b
+		dodge = lerpf(dodge, w, 1. - exp(-dt * (11. if absf(w) > absf(dodge) else 3.)))
+	else:
+		dodge = lerpf(dodge, 0., 1. - exp(-dt * 4.))
+	cx = clampf(cx + dodge, -lim - 1., lim + 1.)
 	var gy := W.T.y(P.s - back) + maxf(0., q.off(P.s - back, cx) if q.g0 == INF else 0.)
 	cy = clampf(cy, gy + 1.3, gy + q.ceil - .45) if q.ceil < 90. else maxf(cy, gy + 1.5)
 	var p := W.T.pos(P.s - back, cx, cy)
 	var look := W.T.pos(P.s + 1.3, fx * .97, y + .45)
 	var ahead := W.T.pos(P.s + 14., fx * .7, lerpf(y, W.T.y(P.s + 14.), .5 if not P.ride else .12))
 	look = look.lerp(ahead, .10)
+	behind = move_toward(behind, want_behind, dt * 1.7)
+	if behind > 0.:
+		# swing past the rider's shoulder and look back at what is coming
+		var k := smoothstep(0., 1., behind)
+		var a := k * 2.75
+		var F := W.T.frame(P.s, P.x, P.h).basis
+		var R := lerpf(back, 7.2, sin(minf(k, 1.) * PI * .5))
+		var o := P.position + F.x * sin(a) * R + F.z * cos(a) * R + Vector3(0, lerpf(hh, 2.1, k), 0)
+		p = p.lerp(o, smoothstep(0., .15, behind))
+		look = look.lerp(P.position + Vector3(0, lerpf(.45, 2.6, k), 0) + F.z * k * 9., smoothstep(0., .4, behind))
 	if intro > 0.:
 		var k := smoothstep(0., 1., intro)
 		p = p.lerp(P.position + W.T.frame(P.s, 0, 0).basis * Vector3(2.6, 1.5, -2.4), k)

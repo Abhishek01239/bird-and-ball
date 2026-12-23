@@ -402,6 +402,7 @@ static func bridge(c: WorldGen.Ctx) -> void:
 	var q := c.sec
 	var s := q.s0 + 24.
 	var W := q.hw(s) + 6.
+	q.over.append([s - 2.4, s + 2.4, 3.9])
 	# trestle road bridge: ride between the piers, some deck planks hang low
 	for i in int(W * 2. / .34):
 		var x := -W + i * .34
@@ -515,6 +516,7 @@ static func canal(c: WorldGen.Ctx) -> void:
 	# pipe racks crossing overhead
 	for i in int(L / 26.):
 		var s := q.s0 + 16. + i * 26.
+		q.over.append([s - .6, s + 2., 6.])
 		for z in 3:
 			c.o.tube("rust" if z != 1 else "rustp", [c.at(s + z * .7, -hw - 3., 6.4 + z * .12).origin, c.at(s + z * .7, hw + 3., 6.4 + z * .12).origin], .22 + .08 * z, 10, K * (.8 + .1 * z))
 		for e in [-1., 1.]:

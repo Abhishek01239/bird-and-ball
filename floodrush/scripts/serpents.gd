@@ -113,3 +113,9 @@ func follow(f: Callable) -> void:
 			sk.set_bone_pose_rotation(ids["p%d" % q], Quaternion(Vector3(-sin(a), cos(a), 0), mouth * 1.25))
 	else:
 		sk.set_bone_pose_rotation(ids.jaw, Quaternion(Vector3.RIGHT, -mouth * .7))
+
+func shape() -> Array:
+	var out := []
+	for i in range(0, N - 2, 2):
+		out.append([bone_pos("s%d" % i), bone_pos("s%d" % (i + 2)), info.r * lerpf(.9, .3, float(i) / N)])
+	return out

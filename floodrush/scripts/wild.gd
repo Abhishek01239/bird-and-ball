@@ -122,6 +122,7 @@ func _take(k: String) -> Creature:
 func _retire(q: Creature) -> void:
 	var k: String = q.get_meta("k")
 	if q is Dragon:
+		q.carry = 0.
 		q.breath = 0.
 		q.breath_fx.emitting = false
 	remove_child(q)
@@ -307,6 +308,27 @@ func interact() -> void:
 		"whale", "jelly":
 			next(2)
 
+## share of the view the creature takes away: rays to the rider and to the water (or the ducks) ahead
+func covered(all := false) -> float:
+	if c == null or not c.visible:
+		return 0.
+	var S := c.shape()
+	if S.is_empty():
+		return 0.
+	var o: Vector3 = G.C.position
+	var hit := 0
+	var cnt := 0
+	if c.hides(o, P.position + Vector3(0, .5, 0), S):
+		hit += 3 if not P.ride else 0
+	cnt += 3
+	var up := P.ride_h if P.ride else .4
+	for a: float in ([5., 9., 14., 20., 28., 38.] if all else [7., 14., 24.]):
+		for x: float in [-4.5, 0., 4.5]:
+			cnt += 1
+			if c.hides(o, W.T.pos(P.s + a, x, base(P.s + a) + up), S):
+				hit += 1
+	return float(hit) / cnt
+
 func light(p: Vector3, col: Color, e: float) -> void:
 	if Perf.level == 0:
 		return
@@ -415,6 +437,7 @@ func _dragon(dt: float) -> void:
 			g.look = g.look.lerp(Vector2.ZERO, minf(1., dt * 3.))
 			g.pitch = lerpf(g.pitch, 0., minf(1., dt * 3.))
 			g.tuck = 1.
+			g.carry = move_toward(g.carry, .6, dt)
 			d = d.lerp(Vector3(clampf(P.x, -5., 5.), 4.4 + g.info.s * .7, 11.), minf(1., dt * 2.4))
 			at(g, P.s + d.z, d.x, d.y, 0., dt * 6. if pt < 1. else 1.)
 			if P.bot and pt > 1.3:
@@ -429,6 +452,7 @@ func _dragon(dt: float) -> void:
 				G.U.banner("Dragon rider", "Steer through the ducks")
 				g.do_roar(5.)
 				P.mount()
+				P.ride_k = g.info.s * g.info.wing
 				target = P.s + 34.
 				Sfx.play("boost", 0., .7)
 				Sfx.play("wing", 2.)
@@ -438,7 +462,8 @@ func _dragon(dt: float) -> void:
 			d = d.lerp(Vector3(P.x, lerpf(4., 21., up), .35 * g.info.s * (1. - up * .4)), minf(1., dt * (3. + 9. * minf(pt, 1.))))
 			g.turn = lerpf(g.turn, clampf(P.vx * .09, -1.2, 1.2), minf(1., dt * 6.))
 			g.pitch = lerpf(g.pitch, .30 * (1. - up), minf(1., dt * 3.))
-			g.glide = .30 + .35 * sin(t * .9)
+			g.carry = move_toward(g.carry, 1., dt * 2.)
+			g.glide = .40 + .30 * sin(t * .9)
 			g.flap_speed = 1.2
 			at(g, P.s + d.z, d.x, d.y, -g.turn * .35)
 			P.ride_h = d.y + seat + sin(g.flap) * -.35 * g.info.s * (1. - g.glide) * .6
@@ -699,7 +724,9 @@ func _strike(dt: float) -> void:
 			elif q < .86:
 				d = d.lerp(Vector3(aim, .8, target - P.s), minf(1., dt * 16.))
 			else:
-				d = d.lerp(Vector3(side * 11., 15., 34.), minf(1., dt * 6.))
+				# the head whips back past the bank, never across the way ahead
+				var o := smoothstep(.86, 1.12, q)
+				d = Vector3(lerpf(aim, side * (hw + 7.), sqrt(o)), lerpf(.8, 13., o), lerpf(target - P.s, 30., o))
 			if q > .72 and not h.armed:
 				h.armed = true
 				shake(.6)
@@ -724,7 +751,7 @@ func _strike(dt: float) -> void:
 		pass
 	am["bx"] = lerpf(am.get("bx", bx), bx, minf(1., dt * 5.))
 	var bs := W.T.pos(P.s + 44., am.bx, base(P.s + 44.) - 9.)
-	var look := (P.position - hd).normalized() if d.y > 4. else (Vector3(0, -1, 0) + W.T.frame(P.s, 0, 0).basis.z * .2).normalized()
+	var look := (P.position - hd).normalized() if d.y > 4. else (Vector3(0, -1, 0) - W.T.frame(P.s, 0, 0).basis.x * signf(am.get("bx", side)) * 1.6 + W.T.frame(P.s, 0, 0).basis.z * .2).normalized()
 	var F := W.T.frame(P.s + 44., 0., 0.).basis
 	w.position = Vector3.ZERO
 	w.rotation = Vector3.ZERO

@@ -40,6 +40,8 @@ var hop_t := 0. ## buffered hop
 var coy := 0.
 var peak := 0.
 var up := Vector3.UP
+var lag := Vector2.ZERO ## what is still to be shown of a sudden correction (across, up): the tube glides there instead of jumping
+var seen := Vector3.ZERO ## along, across, height as last drawn
 var model: RiderModel
 var run := false
 var start_s := 14.
@@ -49,6 +51,9 @@ var ride := false ## carried by a creature or its wave: no obstacles, height com
 var ride_h := 0. ## metres above the base line
 var ride_roll := 0.
 var ride_wet := false
+var ride_t := 0. ## since mounting: the leap onto its back
+var ride_from := 0.
+var ride_k := 1.5 ## size of the mount, for the camera
 var soft := 0. ## after a ride: gentle fall and a guaranteed landing
 
 func reset(w: WorldGen) -> void:
@@ -77,6 +82,8 @@ func reset(w: WorldGen) -> void:
 	dodge = null
 	hop_t = 0.
 	up = Vector3.UP
+	lag = Vector2.ZERO
+	seen = Vector3(s, x, h)
 	visible = true
 	_place(0.)
 
@@ -95,6 +102,9 @@ func mount() -> void:
 	ride = true
 	ride_wet = false
 	ride_h = h - W.T.y(s)
+	ride_from = ride_h
+	ride_t = 0.
+	ride_k = 1.5
 	ride_roll = 0.
 	air = false
 	dodge = null
@@ -136,7 +146,9 @@ func _carried(dt: float) -> void:
 	vx += (clampf((tx - x) * 26., -70., 70.) - vx * 8.) * dt
 	x += vx * dt
 	s += vs * dt
-	h = W.T.y(s) + ride_h
+	ride_t += dt
+	var k := smoothstep(0., .6, ride_t)
+	h = W.T.y(s) + lerpf(ride_from, ride_h, k) + sin(k * PI) * .9
 	vy = 0.
 	_grab(dt)
 	_place(dt)
@@ -411,7 +423,19 @@ func _place(dt: float) -> void:
 	var e := .5
 	var nx := (support(s, x + e, h + .2) - support(s, x - e, h + .2)) / (2. * e)
 	var ns := (support(s + e, x, h + .2) - support(s - e, x, h + .2)) / (2. * e)
-	var F := W.T.frame(s, x, y)
+	if dt > 0. and not ride:
+		var jx := x - seen.y - vx * dt
+		var jy := h - seen.z - vy * dt
+		var room := .06 + maxf(vs, 6.) * dt * .8
+		if absf(jx) > .10:
+			lag.x -= jx
+		if absf(jy) > room:
+			lag.y -= jy
+		lag = lag.clampf(-2.5, 2.5) * exp(-dt * 15.)
+	elif ride:
+		lag *= exp(-dt * 15.)
+	seen = Vector3(s, x, h)
+	var F := W.T.frame(s, x + lag.x, y + lag.y)
 	var u := Vector3.UP
 	if ride:
 		u = (Vector3.UP - F.basis.x * ride_roll).normalized()

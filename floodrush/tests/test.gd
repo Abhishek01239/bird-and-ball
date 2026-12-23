@@ -17,6 +17,8 @@ func _ready() -> void:
 		route(int(a.get("seed", "1")), float(a.get("len", "5000")))
 	elif a.part == "place":
 		place(int(a.get("seed", "1")), float(a.get("len", "9000")), a.has("raw"), int(a.get("zone", "-1")))
+	elif a.part == "view":
+		await view(String(a.get("only", "")), int(a.get("seed", "3")))
 	elif a.part == "wild":
 		await wild()
 	else:
@@ -252,6 +254,95 @@ func flow() -> void:
 	G.to_menu()
 	await wait(.2)
 	ok(G.st == G.MENU, "back to menu")
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
+
+## The camera, frame by frame: never in the ground or a wall, never jumping, rider in sight, creatures off the route.
+func view(only: String, sd: int) -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	for e in only.split(","):
+		var q := e.split(":") # zone:kind:species
+		G.W.planner.force_ev = "%s:%s" % [q[1], q[2]] if q.size() > 2 else ""
+		G.W.planner.force_zone = int(q[0])
+		seed(sd)
+		G.new_world()
+		G.start()
+		G.P.god = true
+		G.P.bot = true
+		var f := 0
+		var hid := 0
+		var clip := 0
+		var low := 0
+		var jump := 0.
+		var jat := 0.
+		var cov := {}
+		var worst := {}
+		var o0 := Vector3.INF
+		var s0 := 0.
+		var hids := {}
+		while f < 60 * 34:
+			await get_tree().process_frame
+			f += 1
+			if f < 130 or not G.P.alive:
+				continue
+			var C: FollowCam = G.C
+			var P: PlayerTube = G.P
+			var o: Vector3 = C.position - P.position
+			var step := (o - o0).length() if o0 != Vector3.INF and absf(P.s - s0) < 1.5 else 0.
+			var ol := o0
+			o0 = o
+			s0 = P.s
+			if step > jump and P.safe <= 0.:
+				jump = step
+				jat = P.s
+				if jump > .45:
+					print("   step %.2f at %.0f d %s air %s ride %s h %.1f vy %.1f" % [step, P.s, o - ol, P.air, P.ride, P.h - G.W.T.y(P.s), P.vy])
+			var ct: Vector2 = G.E.track(C.position)
+			var cy: float = C.position.y + G.W.T.oy
+			var L := []
+			for sec in G.W.secs:
+				for b in sec.boxes:
+					if b.live and b.kind == WorldGen.SOLID and b.fall <= 0. and maxf(b.hf, b.hb) > 1.2 and b.s1 > ct.x - 1. and b.s0 < P.s:
+						L.append(b)
+						if ct.x > b.s0 and ct.x < b.s1 and ct.y > b.x0 and ct.y < b.x1 and cy < G.W.T.y(b.s0) + b.hf and cy > G.W.T.y(b.s0) + b.bot:
+							clip += 1
+			if not P.ride and C._hidden(L, ct.x, ct.y, cy):
+				hid += 1
+				var k: String = G.W.sec_at(P.s).kind
+				hids[k] = hids.get(k, 0) + 1
+			if cy < G.W.T.y(ct.x) + .6 and G.W.sec_at(ct.x).g0 == INF:
+				low += 1
+			if G.E.c and f % 6 == 0:
+				var k: String = "%s/%d%s" % [G.E.ev, G.E.ph, " ride" if P.ride else ""]
+				var v: float = G.E.covered(true)
+				cov[k] = cov.get(k, []) + [v]
+				if v > .35:
+					var kk := k + " %.1f" % snappedf(G.E.pt, .5)
+					worst[kk] = worst.get(kk, 0) + 1
+		var z := "%s: " % e
+		ok(hid < f * .01, z + "rider hidden by a wall %d of %d frames %s" % [hid, f, hids])
+		ok(clip == 0, z + "camera inside a wall %d frames" % clip)
+		ok(low == 0, z + "camera at ground level %d frames" % low)
+		ok(jump < .45, z + "camera moves smoothly (%.2f m in one frame at %d)" % [jump, int(jat)])
+		var rep := ""
+		for k in cov:
+			var a: Array = cov[k]
+			var sum := 0.
+			var bad_ := 0
+			for v in a:
+				sum += v
+				bad_ += 1 if v > .35 else 0
+			rep += " %s avg %.2f >35%%: %.0f%%" % [k, sum / a.size(), 100. * bad_ / a.size()]
+			ok(sum / a.size() < .22 and bad_ < a.size() * (.25 if k == "strike/1" else .15), # the strike itself lands on the marked spot; everything else has to stay clear
+				 z + "%s keeps the route visible (avg %.2f, blocked %.0f%% of the time)" % [k, sum / a.size(), 100. * bad_ / a.size()])
+		print("view %s hidden %d clip %d low %d jump %.2f |%s %s" % [e, hid, clip, low, jump, rep, worst])
+		G.to_menu()
+		await wait(.1)
 	Save.d = before
 	G.queue_free()
 	await wait(.1)

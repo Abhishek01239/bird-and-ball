@@ -16,6 +16,7 @@ var roar := 0.0
 var look := Vector2.ZERO
 var turn := 0.0
 var tuck := 1.0
+var carry := 0. ## 1 with a rider: neck low, wings beating below the shoulder, so the way ahead stays in view
 var pitch := 0.0
 var wing_snd := 0.0
 var breath_fx: GPUParticles3D
@@ -188,8 +189,8 @@ func animate(dt: float) -> void:
 	pose("chest", Vector3(f * .07 * g, 0, 0))
 	for s in ["L", "R"]:
 		var q := -1. if s == "L" else 1.
-		snap("w1" + s, Vector3(f2 * .12 * g, q * -.05, q * (f * .72 * g + .16 + glide * .10 * sin(t * 1.3))))
-		snap("w2" + s, Vector3(0, q * .1 * g * maxf(0, -f), q * (f2 * .42 * g - .12)))
+		snap("w1" + s, Vector3(f2 * .12 * g, q * -.05, q * (f * lerpf(.72, .40, carry) * g + lerpf(.16, -.20, carry) + glide * .10 * sin(t * 1.3))))
+		snap("w2" + s, Vector3(0, q * .1 * g * maxf(0, -f), q * (f2 * lerpf(.42, .24, carry) * g - .12)))
 		snap("w3" + s, Vector3(0, q * .22 * g * maxf(0, f2), q * (sin(flap - 1.5) * .38 * g - .1)))
 		for i in 4:
 			snap("f%d%s" % [i, s], Vector3(0, q * (i - 1.5) * .05 * maxf(0, -f) * g, q * (sin(flap - 1.9 - i * .12) * .16 * g - .03)))
@@ -200,7 +201,7 @@ func animate(dt: float) -> void:
 		pose("l2" + s, Vector3(.75 * tuck, 0, 0))
 		pose("l3" + s, Vector3(.55 * tuck, 0, 0))
 	for i in 5:
-		pose("n%d" % i, Vector3(look.y * .2 + sin(t * 1.4 - i * .5) * .04 - .05 - roar * .10 + breath * .04, look.x * .2 + sin(t * .9 - i * .6) * .05 + turn * .06, 0))
+		pose("n%d" % i, Vector3(look.y * .2 + sin(t * 1.4 - i * .5) *  .04 - .05 - carry * .13 - roar * .10 * (1. - carry) + breath * .04, look.x * .2 + sin(t * .9 - i * .6) * .05 + turn * .06, 0))
 	pose("head", Vector3(.12 + look.y * .2 + roar * .18, look.x * .25, 0))
 	pose("jaw", Vector3(-maxf(breath * .55, roar * .75) - .03, 0, 0))
 	for i in 9:
@@ -215,3 +216,23 @@ func animate(dt: float) -> void:
 func do_roar(vol := 6.) -> void:
 	roar = 1.6
 	Sfx.play3d("roar_dragon", global_position, vol, randf_range(.85, 1.1) * (1.5 / info.s))
+
+func shape() -> Array:
+	var k := scale.x
+	var out := [[bone_pos("head", Vector3(0, 0, -1.)), bone_pos("n2"), .5 * k], [bone_pos("n2"), bone_pos("chest"), .6 * k], [bone_pos("chest"), bone_pos("hip"), 1.0 * k], [bone_pos("hip"), bone_pos("t3"), .5 * k], [bone_pos("t3"), bone_pos("t8"), .22 * k]]
+	var W: float = info.wing
+	for s in ["L", "R"]:
+		var q := -1. if s == "L" else 1.
+		var p3 := bone_pos("w3" + s)
+		var T := []
+		for f in 4:
+			T.append(bone_pos("f%d%s" % [f, s], [Vector3(q * 9.6 * W, 1.1, -.6), Vector3(q * 8.7 * W, 1.0, 2.2), Vector3(q * 6.9 * W, .95, 3.9), Vector3(q * 4.9 * W, .9, 4.3)][f] - rest["w3" + s]))
+		for f in 3:
+			out.append([p3, T[f], T[f + 1]])
+		var p2 := bone_pos("w2" + s)
+		var p1 := bone_pos("w1" + s)
+		var hp := bone_pos("hip", Vector3(q * .6, .5, .7))
+		out.append([p2, p3, T[3]])
+		out.append([p1, p2, T[3]])
+		out.append([p1, T[3], hp])
+	return out
