@@ -46,8 +46,8 @@ func update(dt: float, menu: bool, ev: EventDirector) -> void:
 	fast = lerpf(fast, 1. if P.boosting else 0., 1. - exp(-dt * 4.))
 	y = lerpf(y, P.h, 1. - exp(-dt * (13. if P.mode == Player.GROUND or P.vy < -9. else 6.)))
 	fx = lerpf(fx, P.x, 1. - exp(-dt * 7.))
-	var back := 6.9 + tall * 2.2 + ride * 9. + fast * .5
-	var hh := 4.1 + tall * .3 + ride * 3.6
+	var back := 6.9 + tall * 2.2 + ride * 5.5 + fast * .5
+	var hh := 4.1 + tall * .3 + ride * 2.9
 	var cs := P.s - back
 	var cx := fx * .80
 	if P.mode == Player.TUNNEL:

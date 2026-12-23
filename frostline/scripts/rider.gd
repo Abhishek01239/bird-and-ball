@@ -60,8 +60,8 @@ func build(char_i: int, board_i: int) -> Rider:
 	B.bind(ids.head)
 	var h := Vector3(0, 1.72, 0)
 	B.ball(h, Vector3(.135, .150, .155), T, 16, 11)
-	B.ball(h + Vector3(0, .005, -.045), Vector3(.118, .088, .122), Color(.03, .05, .08), 14, 9)
-	B.ball(h + Vector3(0, .012, -.052), Vector3(.105, .022, .118), Color(ch.glow, .25), 14, 5)
+	B.ball(h + Vector3(0, .005, -.062), Vector3(.122, .090, .128), Color(.03, .05, .08), 14, 9)
+	B.ball(h + Vector3(0, .012, -.072), Vector3(.112, .020, .126), Color(ch.glow, .25), 14, 5)
 	B.box(h + Vector3(0, .125, .0), Vector3(.035, .045, .24), S)
 	for q in [-1, 1]:
 		B.loft([{p = h + Vector3(q * .118, -.01, .01), r = Vector3.BACK, u = Vector3.UP, x = .05, y = .05, c = S}, {p = h + Vector3(q * .15, -.01, .01), r = Vector3.BACK, u = Vector3.UP, x = .04, y = .04, c = G}], 10)
@@ -95,7 +95,7 @@ func build(char_i: int, board_i: int) -> Rider:
 	board.add_child(board_mesh(board_i))
 	var bg: Color = BOARDS[board_i].g
 	for x in [-.18, .18]:
-		var p := FX.make(36, .28, .34)
+		var p := FX.make(22, .20, .17)
 		var m: ParticleProcessMaterial = p.process_material
 		m.direction = Vector3(0, 0, 1)
 		m.spread = 5
@@ -103,7 +103,7 @@ func build(char_i: int, board_i: int) -> Rider:
 		m.initial_velocity_max = 8
 		m.gravity = Vector3.ZERO
 		m.scale_curve = FX.curve(1.2, .7, .05)
-		m.color_ramp = FX.ramp(Color(1, 1, 1, .8), Color(bg, .6), Color(bg, 0))
+		m.color_ramp = FX.ramp(Color(bg.lightened(.6), .55), Color(bg, .28), Color(bg, 0))
 		p.local_coords = true
 		p.position = Vector3(x, .05, .98)
 		board.add_child(p)

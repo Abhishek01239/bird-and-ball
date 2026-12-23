@@ -111,7 +111,7 @@ func build(k: String) -> Drifter:
 			for j in n + 1:
 				r2.append({p = o - Vector3(0, j * .95, 0), r = -Vector3.RIGHT, u = Vector3.BACK, x = (.26 if inner else .09) * (1 - j / float(n + 1)) + .02, y = (.12 if inner else .09) * (1 - j / float(n + 1)) + .02, c = Color(info.b.lerp(info.g, j / 6.), .4), b0 = ids["k%d_%d" % [i, mini(j, n - 1)]], b1 = ids["k%d_%d" % [i, maxi(j - 1, 0)]], w = .5})
 			B.loft(r2, 6)
-	finish(B, {glow_col = info.g, glow = 1.6, scale_amt = .15 if k != "jelly" else 0., scale_tile = 1., rough = .22, rim = 1.0 if k == "jelly" else .5, skin = 2})
+	finish(B, {glow_col = info.g, glow = 1.6 if k != "jelly" else .35, scale_amt = .15 if k != "jelly" else 0., scale_tile = 1., rough = .22, rim = 1.0 if k == "jelly" else .5, skin = 2})
 	scale = Vector3.ONE * info.s
 	return self
 

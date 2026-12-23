@@ -9,6 +9,8 @@ var bo := PackedInt32Array()
 var we := PackedFloat32Array()
 var skinned := false
 var sway := 0.0
+## dry builders skip all geometry work: used when the finished mesh is already cached
+var dry := false
 ## current bone binding for skinned meshes
 var b0 := 0
 var b1 := 0
@@ -17,6 +19,8 @@ var w1 := 0.0
 var forced_n := {}
 
 func vert(p: Vector3, col: Color, t := Vector2.ZERO) -> int:
+	if dry:
+		return 0
 	v.append(p)
 	c.append(col)
 	uv.append(t)
@@ -32,11 +36,15 @@ func bind(a: int, b := 0, w := 0.0) -> void:
 	w1 = w
 
 func tri(a: int, b: int, d: int) -> void:
+	if dry:
+		return
 	ix.append(a)
 	ix.append(b)
 	ix.append(d)
 
 func quad(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color, us := 1.0, vs := 1.0) -> void:
+	if dry:
+		return
 	var a := vert(p0, col, Vector2(0, 0))
 	vert(p1, col, Vector2(us, 0))
 	vert(p2, col, Vector2(us, vs))
@@ -46,6 +54,8 @@ func quad(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color, us := 
 
 ## axis box with per-face UVs in metres; o = bottom centre
 func box(o: Vector3, sz: Vector3, col: Color, basis := Basis.IDENTITY, top_col = null, taper := 1.0) -> void:
+	if dry:
+		return
 	var hx := sz.x * .5
 	var hz := sz.z * .5
 	var y := sz.y
@@ -69,6 +79,8 @@ func box(o: Vector3, sz: Vector3, col: Color, basis := Basis.IDENTITY, top_col =
 
 ## generic loft: every ring = {p:centre, r:right, u:up, x:half width, y:half height, c:Color, [b0,b1,w], [yb: half height below]}
 func loft(rings: Array, seg := 10, cap := true, vscale := 1.0, uscale := 1.0, belly = null) -> void:
+	if dry:
+		return
 	var base := v.size()
 	var acc := 0.0
 	for i in rings.size():
@@ -109,6 +121,8 @@ func loft(rings: Array, seg := 10, cap := true, vscale := 1.0, uscale := 1.0, be
 
 ## tapered tube through points
 func tube(pts: Array, radii: Array, col: Color, seg := 6, col2 = null, cap := true) -> void:
+	if dry:
+		return
 	var rings := []
 	for i in pts.size():
 		var d: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
@@ -118,6 +132,8 @@ func tube(pts: Array, radii: Array, col: Color, seg := 6, col2 = null, cap := tr
 	loft(rings, seg, cap)
 
 func ball(o: Vector3, r: Vector3, col: Color, seg := 8, lat := 5, jitter := 0.0, sd := 1, basis := Basis.IDENTITY, col2 = null) -> void:
+	if dry:
+		return
 	var base := v.size()
 	var n := FastNoiseLite.new()
 	n.seed = sd
@@ -140,6 +156,8 @@ func ball(o: Vector3, r: Vector3, col: Color, seg := 8, lat := 5, jitter := 0.0,
 
 ## cloud of leaf quads with soft outward normals
 func leaves(o: Vector3, r: Vector3, count: int, size: float, col: Color, col2: Color, rng: RandomNumberGenerator) -> void:
+	if dry:
+		return
 	for i in count:
 		var d := Vector3(rng.randfn(), rng.randfn() * .8 + .15, rng.randfn()).normalized()
 		var p := o + d * r * rng.randf_range(.65, 1.05)

@@ -1,11 +1,11 @@
 class_name Beast extends Creature
 ## Quadrupeds: walking colossi and running predators from one parametric rig.
 const KINDS := {
-	frost_colossus = {name = "Glacier Titan", s = 5.2, c = Color(.72, .80, .90), b = Color(.46, .55, .70), g = Color(.4, .85, 1), leg = 2.5, body = 1.0, neck = .9, fur = 1.4, horn = "tusk", skin = 1},
+	frost_colossus = {name = "Glacier Titan", s = 5.2, c = Color(.56, .64, .74), b = Color(.30, .37, .50), g = Color(.4, .85, 1), leg = 2.5, body = 1.0, neck = .9, fur = 1.4, horn = "tusk", skin = 1},
 	moss_colossus = {name = "Mossback Ancient", s = 5.4, c = Color(.30, .36, .18), b = Color(.45, .36, .24), g = Color(.75, 1, .35), leg = 2.5, body = 1.05, neck = 1.3, fur = 1.2, horn = "antler", skin = 1},
 	dune_colossus = {name = "Dune Strider", s = 5.2, c = Color(.78, .56, .36), b = Color(.92, .76, .54), g = Color(1, .7, .2), leg = 3.0, body = .82, neck = 1.7, fur = 0., horn = "crest", skin = 0},
 	void_colossus = {name = "Starhide Walker", s = 5.4, c = Color(.22, .16, .42), b = Color(.45, .28, .62), g = Color(.3, 1, .9), leg = 3.1, body = .85, neck = 1.2, fur = 0., horn = "crest", skin = 0},
-	frost_stalker = {name = "Whiteout Stalker", s = 1.25, c = Color(.86, .90, .97), b = Color(.62, .70, .82), g = Color(.35, .85, 1), leg = 1.25, body = .62, neck = .55, fur = .8, horn = "none", skin = 1},
+	frost_stalker = {name = "Whiteout Stalker", s = 1.25, c = Color(.68, .73, .80), b = Color(.36, .42, .52), g = Color(.35, .85, 1), leg = 1.25, body = .62, neck = .55, fur = .8, horn = "none", skin = 1},
 	forest_stalker = {name = "Thornback Prowler", s = 1.35, c = Color(.20, .17, .13), b = Color(.42, .32, .20), g = Color(1, .65, .15), leg = 1.3, body = .64, neck = .55, fur = .8, horn = "spine", skin = 1}}
 var kind := ""
 var info: Dictionary
@@ -58,14 +58,18 @@ func build(k: String) -> Beast:
 	B.bind(ids.head)
 	var hs := .95 if big else .8
 	var hr := []
-	for p in [[.18, .30, .30, .0], [-.12, .38, .34, .03], [-.42, .33, .28, .0], [-.72, .22, .20, -.05], [-1.0, .18, .16, -.08], [-1.12, .08, .08, -.1]]:
-		hr.append({p = H + Vector3(0, p[3], p[0]) * hs, r = Vector3.RIGHT, u = Vector3.UP, x = p[1] * hs, y = p[2] * hs, yb = p[2] * hs * .55, c = C.lightened(.05)})
-	B.loft(hr, 13, true, 2., 4.)
+	for p in [[.30, .24, .26, .02], [.10, .37, .36, .05], [-.14, .41, .36, .06], [-.34, .37, .30, .03], [-.50, .27, .23, -.03], [-.70, .21, .19, -.07], [-.90, .20, .18, -.09], [-1.02, .15, .13, -.10], [-1.08, .06, .06, -.10]]:
+		hr.append({p = H + Vector3(0, p[3], p[0]) * hs, r = Vector3.RIGHT, u = Vector3.UP, x = p[1] * hs, y = p[2] * hs, yb = p[2] * hs * .55, c = C.lightened(.05) if p[0] > -.6 else C.darkened(.18)})
+	B.loft(hr, 14, true, 2., 4.)
+	B.ball(H + Vector3(0, .0, -1.06) * hs, Vector3(.10, .07, .07) * hs, Color(.06, .05, .06), 9, 6)
 	for q in [-1., 1.]:
-		B.ball(H + Vector3(q * .30, .10, -.42) * hs, Vector3(.05, .055, .08) * hs, Color(info.g, 0), 7, 5)
+		B.ball(H + Vector3(q * .24, .24, -.36) * hs, Vector3(.15, .065, .16) * hs, C.darkened(.28), 9, 6)
+		B.ball(H + Vector3(q * .27, -.10, -.22) * hs, Vector3(.13, .16, .22) * hs, C.darkened(.08), 9, 6)
+	for q in [-1., 1.]:
+		B.ball(H + Vector3(q * .275, .115, -.45) * hs, Vector3(.045, .042, .07) * hs, Color(info.g, 0), 7, 5)
 		cone(B, H + Vector3(q * .26, .24, .0) * hs, H + Vector3(q * .42, .5, .1) * hs, H + Vector3(q * .46, .66, .22) * hs, .1 * hs, C.darkened(.2), "head")
 		for i in 4:
-			B.tube([H + Vector3(q * (.2 - i * .015), -.13, -.6 - i * .13) * hs, H + Vector3(q * (.2 - i * .015), -.27, -.62 - i * .13) * hs], [.03 * hs, .003], Color(.96, .93, .85), 4)
+			B.tube([H + Vector3(q * (.17 - i * .015), -.14, -.6 - i * .13) * hs, H + Vector3(q * (.17 - i * .015), -.235, -.62 - i * .13) * hs], [.03 * hs, .003], Color(.96, .93, .85), 4)
 		match info.horn:
 			"tusk":
 				cone(B, H + Vector3(q * .24, -.1, -.6) * hs, H + Vector3(q * .62, -.55, -1.25) * hs, H + Vector3(q * .5, .1, -1.9) * hs, .12, Color(.92, .90, .84), "head", Color(1, 1, 1), 8)
@@ -97,25 +101,33 @@ func build(k: String) -> Beast:
 	# coat: overlapping fur/moss tufts, spines or plates
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(k)
-	if info.fur > 0.:
-		for i in 260:
-			var z := r.randf_range(-1.75, 1.9)
-			var a := r.randf_range(-.6, PI + .6)
-			var pr := R * (1.0 if z > -1.1 else .72) * (1. if z < 1.2 else .62)
+	if info.fur > 0. and not B.dry:
+		for i in 1100:
+			var z := lerpf(1.95, H.z + .25, i / 1100.) + r.randf_range(-.08, .08)
+			var a := r.randf_range(-.75, PI + .75)
+			var near_ring := 0
+			for j in rg.size() - 1:
+				if z <= rg[j].p.z and z >= rg[j + 1].p.z:
+					near_ring = j
+			var g0: Dictionary = rg[near_ring]
+			var g1: Dictionary = rg[near_ring + 1]
+			var fq := clampf((g0.p.z - z) / maxf(.001, g0.p.z - g1.p.z), 0., 1.)
+			var pr := lerpf(g0.x, g1.x, fq)
 			var bn := chain(z, iv)
 			B.bind(bn[0], bn[1], bn[2])
-			var d := Vector3(cos(a), sin(a) * 1.04, 0)
-			var p := Vector3(0, L + .06, z) + d * pr * .96
-			var len_: float = info.fur * r.randf_range(.16, .36) * R
-			var tip := p + d * len_ * .5 + Vector3(0, -len_ * .75, len_ * .6)
-			var sd := Vector3(-d.y, d.x, 0) * len_ * .42
-			var cc := C.lerp(info.b, r.randf() * .7).lightened(r.randf() * .12)
-			var v0 := B.vert(p + sd, cc.darkened(.15), Vector2(0, 0))
-			B.vert(p - sd, cc.darkened(.15), Vector2(.3, 0))
-			B.vert(tip, cc.lightened(.1), Vector2(.15, 1))
+			var d := Vector3(cos(a), sin(a), 0)
+			var p := Vector3(0, lerpf(g0.p.y, g1.p.y, fq), z) + d * pr * .97
+			var mane := 1. + (.45 if big else 1.1) * smoothstep(-.6, -1.5, z) + .8 * smoothstep(.0, -.6, sin(a))
+			var len_: float = info.fur * r.randf_range(.10, .20) * R * mane
+			var tip := p + d * len_ * .34 + Vector3(0, -len_ * .45, len_ * .85)
+			var sd := Vector3(-d.y, d.x, 0) * len_ * .30
+			var cc := C.lerp(info.b, r.randf() * .75).lightened(r.randf() * .10)
+			var v0 := B.vert(p + sd, cc.darkened(.22), Vector2(r.randf(), 0))
+			B.vert(p - sd, cc.darkened(.22), Vector2(r.randf(), .1))
+			B.vert(tip, cc.lightened(.12), Vector2(r.randf(), .3))
 			B.tri(v0, v0 + 1, v0 + 2)
 			for j in 3:
-				B.forced_n[v0 + j] = d
+				B.forced_n[v0 + j] = (d + Vector3(r.randf() - .5, r.randf() * .4, r.randf() - .5) * .5).normalized()
 	if info.horn in ["crest", "spine", "antler"]:
 		for i in 12:
 			var z := -1.5 + i * .3
@@ -124,7 +136,7 @@ func build(k: String) -> Beast:
 			var y := L + .08 + R * (.98 if z > -1.1 else .85) * (1. if z < 1.3 else .7)
 			B.bind(bn[0], bn[1], bn[2])
 			B.tube([Vector3(0, y - .15, z), Vector3(0, y + h * .6, z + .12), Vector3(0, y + h, z + .3)], [.16 * h + .06, .1 * h + .03, .005], C.darkened(.4), 6, Color(info.g, .45))
-	finish(B, {glow_col = info.g, glow = 2.2, scale_tile = 2., scale_amt = .7 if info.skin == 0 else .55, rough = .8, rim = .4, skin = info.skin})
+	finish(B, {glow_col = info.g, glow = 2.2, scale_tile = 2., scale_amt = .7 if info.skin == 0 else .55, rough = .9, rim = .12, skin = info.skin})
 	scale = Vector3.ONE * info.s
 	return self
 

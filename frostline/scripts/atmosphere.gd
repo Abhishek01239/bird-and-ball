@@ -77,7 +77,7 @@ func _ridge(k: int) -> MeshInstance3D:
 			var a := TAU * i / 90. + r.randf() * .05
 			var R := r.randf_range(400., 560.)
 			var w := r.randf_range(22., 44.)
-			b.box(Vector3(cos(a) * R, -30, sin(a) * R), Vector3(w, 60. + pow(r.randf(), 2.) * 190., w), Color(.5, .5, .55), Basis(Vector3.UP, -a))
+			b.box(Vector3(cos(a) * R, -30, sin(a) * R), Vector3(w, 60. + pow(r.randf(), 2.) * 190., w), Color(1, 1, 1), Basis(Vector3.UP, -a))
 	else:
 		var N := 140
 		var rows := 6
@@ -99,6 +99,7 @@ func _ridge(k: int) -> MeshInstance3D:
 	m.vertex_color_use_as_albedo = true
 	m.roughness = 1.
 	m.disable_fog = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.metallic_specular = 0.
 	var mi := MeshInstance3D.new()
@@ -150,5 +151,5 @@ func update(s: float, at: Vector3, fog_mul: float, storm: float) -> void:
 		(ridge[i] as Node3D).visible = v > .02
 		(ridge[i] as Node3D).position = Vector3(at.x, W.Y(s) * .3 - 170. * (1. - v), at.z)
 		if v > .02:
-			((ridge[i] as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = (L.call("rc") as Color).lerp(fog, .62)
+			((ridge[i] as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = (L.call("rc") as Color).lerp(fog, .74)
 	Sfx.ambience(A.amb_snd, B.amb_snd, k, storm)

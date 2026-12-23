@@ -6,7 +6,7 @@ float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h
 void fragment(){
 	float a = 0.0;
 	if(mode==0){ // danger strip
-		float e = max(smoothstep(0.42,0.5,abs(UV.x-0.5)),0.0); float ch = step(0.5,fract(UV.y*12.0-TIME*2.5+abs(UV.x-0.5)*2.0)); a = (0.25+0.35*ch+e)*(0.6+0.4*sin(TIME*16.0)); a*=smoothstep(0.0,0.06,UV.y)*smoothstep(1.0,0.94,UV.y);
+		float e = max(smoothstep(0.42,0.5,abs(UV.x-0.5)),0.0); float ch = step(0.5,fract(UV.y*12.0-TIME*2.5+abs(UV.x-0.5)*2.0)); a = (0.10+0.20*ch+0.8*e)*(0.75+0.25*sin(TIME*14.0)); a*=smoothstep(0.0,0.06,UV.y)*smoothstep(1.0,0.94,UV.y);
 	} else if(mode==1){ // danger ring
 		float r = length(UV-0.5)*2.0; a = smoothstep(0.82,0.9,r)*smoothstep(1.0,0.96,r)+0.35*step(r,t)+0.12*step(r,0.9); a*=0.7+0.3*sin(TIME*18.0);
 	} else if(mode==2){ // fire / breath column

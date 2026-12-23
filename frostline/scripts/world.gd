@@ -95,6 +95,9 @@ var seed_v := 0
 var ph := [0., 0., 0., 0.]
 var segs: Array[Seg] = []
 var spans: Array[Span] = []
+## Chunk builders on worker threads read segs/spans while the main thread replaces them.
+## The arrays are copy-on-write; the lock only guards swapping and picking up the reference.
+var path_lock := Mutex.new()
 var surfs: Array[Surf] = []
 var rails: Array[Rail] = []
 var walls: Array[Wall] = []
@@ -159,8 +162,10 @@ func clear_world() -> void:
 			if is_instance_valid(n):
 				n.queue_free()
 	chunks.clear()
-	segs.clear()
-	spans.clear()
+	path_lock.lock()
+	segs = []
+	spans = []
+	path_lock.unlock()
 	surfs.clear()
 	rails.clear()
 	walls.clear()
@@ -183,13 +188,26 @@ func Y(s: float) -> float:
 	var amp: float = lerpf(Biomes.D[t[0]].yamp, Biomes.D[t[1]].yamp, t[2])
 	return amp * smoothstep(20., 300., s) * (9. * sin(s / 175. + ph[2]) + 3.6 * sin(s / 67. + ph[3]))
 
+func _segs() -> Array[Seg]:
+	path_lock.lock()
+	var r := segs
+	path_lock.unlock()
+	return r
+
+func _spans() -> Array[Span]:
+	path_lock.lock()
+	var r := spans
+	path_lock.unlock()
+	return r
+
 func biome_at(s: float) -> Array:
-	var n := segs.size()
+	var sg := _segs()
+	var n := sg.size()
 	for i in range(n - 1, -1, -1):
-		var g := segs[i]
+		var g := sg[i]
 		if s >= g.s0 or i == 0:
 			if i + 1 < n and s > g.s1 - BLEND:
-				return [g.b, segs[i + 1].b, smoothstep(0., 1., (s - g.s1 + BLEND) / BLEND)]
+				return [g.b, sg[i + 1].b, smoothstep(0., 1., (s - g.s1 + BLEND) / BLEND)]
 			return [g.b, g.b, 0.0]
 	return [0, 0, 0.0]
 
@@ -198,13 +216,13 @@ func biome_id(s: float) -> int:
 	return t[1] if t[2] > .5 else t[0]
 
 func chasm(s: float) -> float:
-	for sp in spans:
+	for sp in _spans():
 		if s > sp.s0 - 14. and s < sp.s1 + 14.:
 			return smoothstep(-14., 0., s - sp.s0) * smoothstep(14., 0., s - sp.s1)
 	return 0.0
 
 func span_at(s: float) -> Span:
-	for sp in spans:
+	for sp in _spans():
 		if s >= sp.s0 and s < sp.s1:
 			return sp
 	return null
@@ -212,7 +230,7 @@ func span_at(s: float) -> Span:
 func side_h(b: int, s: float, x: float) -> float:
 	var ax := absf(x)
 	var a := maxf(0., ax - 9.)
-	var bank := .0 if b == Biomes.CITY or b == Biomes.OCEAN else pow(maxf(0., ax - 6.2), 2.) * .1
+	var bank := .0 if b == Biomes.CITY or b == Biomes.OCEAN else pow(clampf(ax - 6.2, 0., 3.5), 2.) * .1
 	if a <= 0.:
 		return bank
 	var n := noise.get_noise_2d(s, x * 1.3)
@@ -221,7 +239,7 @@ func side_h(b: int, s: float, x: float) -> float:
 	match b:
 		Biomes.FROZEN:
 			var lake := smoothstep(.05, .25, noise.get_noise_2d(s * .35, 900. if x > 0. else -900.))
-			var m := pow(a, 1.32) * .115 * (1. + n * 1.1) + f * 3. * e + maxf(0., n) * a * .42
+			var m := pow(a, 1.22) * .15 * (1. + n * 1.2) + f * 3. * e + maxf(0., n) * a * .42
 			return bank + lerpf(m, -2.2 * e + maxf(0., a - 75.) * .8 * (1. + n), lake)
 		Biomes.CITY:
 			return .22 * smoothstep(0., .6, a)
@@ -298,7 +316,9 @@ func _add_seg(b: int, s0: float) -> void:
 	g.s1 = s0 + rng.randf_range(850., 1250.)
 	var ns: Array[Seg] = segs.duplicate()
 	ns.append(g)
+	path_lock.lock()
 	segs = ns
+	path_lock.unlock()
 	recent_biomes.append(b)
 	if recent_biomes.size() > 4:
 		recent_biomes.pop_front()
@@ -437,7 +457,9 @@ func _bridge(s0: float, n: int, b: int) -> void:
 			sp.fall.append(i)
 	var ns: Array[Span] = spans.duplicate()
 	ns.append(sp)
+	path_lock.lock()
 	spans = ns
+	path_lock.unlock()
 	for i in n:
 		if not sp.fall.has(i) and i % 2 == 0:
 			for j in 3:
@@ -723,9 +745,13 @@ func _cull(z: float) -> void:
 	if not spans.is_empty() and spans[0].s1 < z - 120.:
 		for n in spans[0].nodes:
 			n.queue_free()
+		path_lock.lock()
 		spans = spans.slice(1)
+		path_lock.unlock()
 	if segs.size() > 1 and segs[0].s1 < z - 120.:
+		path_lock.lock()
 		segs = segs.slice(1)
+		path_lock.unlock()
 
 ## movers, spinning shards and collapsing bridge tiles
 func tick(dt: float) -> void:

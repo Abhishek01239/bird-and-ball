@@ -71,7 +71,7 @@ func setup(w: World, c: int, b: int) -> void:
 		m.color_ramp = FX.ramp(Color(1, 1, 1, .55), Color(1, 1, 1, .35), Color(1, 1, 1, 0))
 	if trail:
 		trail.queue_free()
-	trail = FX.glow(3, Color(g, .55), ImmediateMesh.new())
+	trail = FX.glow(3, Color(g, .30), ImmediateMesh.new())
 	trail.top_level = true
 	add_child(trail)
 	trail_pts.clear()
@@ -560,7 +560,7 @@ func _bot(dt: float) -> void:
 	var v := maxf(speed, 12.)
 	var next: Array = []
 	next.resize(NT)
-	var near := W.obs.filter(func(o): return o.solid and o.live and o.s + o.hl > s - 1. and o.s - o.hl < s + v * NT * DT + 6.)
+	var near := W.obs.filter(func(o): return o.solid and o.live and (o.s + o.hl > s - 1. or o.vs > v) and o.s - o.hl < s + v * NT * DT + 6.)
 	var shp := W.picks.filter(func(p): return p.s > s and p.s < s + v * NT * DT)
 	for n in range(NT - 1, -1, -1):
 		var ts := s + v * DT * (n + .5)
@@ -573,7 +573,7 @@ func _bot(dt: float) -> void:
 			for o in near:
 				var os: float = o.s + o.vs * tm
 				var ox: float = o.x + o.vx * tm
-				if absf(os - ts) < o.hl + .7 + v * DT * .5:
+				if absf(os - ts) < o.hl + .7 + maxf(v, absf(v - o.vs)) * DT * .55:
 					var pen: float = o.hw + .75 - absf(ox - px)
 					if pen > 0.:
 						c += (2.5 if (o.top <= 1.5 and not o.deadly) or o.bot > .9 else 400.) * (1. if pen > .35 else .3)

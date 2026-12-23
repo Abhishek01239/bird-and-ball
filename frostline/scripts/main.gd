@@ -21,6 +21,7 @@ var qa_deaths := []
 var hitstop := 0.
 var nears := 0
 var menu_dragon: Dragon
+var warm_task := 0
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -48,6 +49,10 @@ func _ready() -> void:
 	D.setup(W, P, self)
 	Perf.apply(W, A)
 	Props.warm()
+	FX.dot(true)
+	FX.dot(false)
+	warm_task = WorkerThreadPool.add_task(Creature.prebuild)
+	D.warm()
 	P.died.connect(_on_died)
 	T.jump.connect(P.jump)
 	T.slide.connect(P.duck)
@@ -157,7 +162,15 @@ func _on_died(c: String) -> void:
 func _physics_process(_dt: float) -> void:
 	pass
 
+var qa_ms: PackedFloat32Array = []
+
 func _process(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_frame(dt)
+	if qa.has("bot"):
+		qa_ms.append((Time.get_ticks_usec() - t0) * .001)
+
+func _frame(dt: float) -> void:
 	dt = minf(dt, .05)
 	var paused := get_tree().paused
 	if not paused:
@@ -285,6 +298,7 @@ func _notification(w: int) -> void:
 			get_tree().quit()
 
 func _exit_tree() -> void:
+	WorkerThreadPool.wait_for_task_completion(warm_task)
 	W.clear_world()
 
 func back() -> void:
@@ -303,5 +317,7 @@ func back() -> void:
 func _qa(dt: float) -> void:
 	qa_t += dt
 	if qa.has("secs") and qa_t > float(qa.secs):
+		qa_ms.sort()
+		print("FRAME ms p50=%.2f p99=%.2f p99.9=%.2f max=%.2f" % [qa_ms[qa_ms.size() / 2], qa_ms[int(qa_ms.size() * .99)], qa_ms[int(qa_ms.size() * .999)], qa_ms[-1]])
 		print("QA end s=%d deaths=%d events=%s seen=%s fps=%d nodes=%d orphan=%d mem=%dMB biomes=%s" % [P.s, qa_deaths.size(), D.log, D.seen.keys(), Engine.get_frames_per_second(), get_tree().get_node_count(), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), OS.get_static_memory_usage() / 1048576, biomes_seen])
 		get_tree().quit()

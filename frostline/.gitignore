@@ -4,3 +4,4 @@
 android/build/
 export_presets.cfg.bak
 *.keystore
+build/

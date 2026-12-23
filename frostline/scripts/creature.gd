@@ -11,9 +11,23 @@ var t := 0.0
 var species := ""
 var blend := 9.0
 
+static var cache := {}
+static var lock := Mutex.new()
+
 func _init() -> void:
 	add_child(sk)
 	t = randf() * 10.
+
+## Builds every species once so that no encounter has to generate geometry mid-run (runs on a worker thread).
+static func prebuild() -> void:
+	for k in Dragon.KINDS:
+		Dragon.new().build(k).free()
+	for k in Beast.KINDS:
+		Beast.new().build(k).free()
+	for k in Serpent.KINDS:
+		Serpent.new().build(k).free()
+	for k in Drifter.KINDS:
+		Drifter.new().build(k).free()
 
 func bone(n: String, par: String, p: Vector3) -> int:
 	var i := sk.add_bone(n)
@@ -29,6 +43,9 @@ func bone(n: String, par: String, p: Vector3) -> int:
 func new_mb() -> MB:
 	var b := MB.new()
 	b.skinned = true
+	lock.lock()
+	b.dry = species != "rider" and cache.has(species)
+	lock.unlock()
 	return b
 
 func finish(b: MB, params := {}) -> void:
@@ -36,7 +53,17 @@ func finish(b: MB, params := {}) -> void:
 	mat.shader = load("res://shaders/creature.gdshader")
 	for k in params:
 		mat.set_shader_parameter(k, params[k])
-	mi.mesh = b.commit(ArrayMesh.new(), mat)
+	if b.dry:
+		lock.lock()
+		mi.mesh = cache[species]
+		lock.unlock()
+		mi.material_override = mat
+	else:
+		mi.mesh = b.commit(ArrayMesh.new(), mat)
+		if species != "rider":
+			lock.lock()
+			cache[species] = mi.mesh
+			lock.unlock()
 	sk.add_child(mi)
 	sk.reset_bone_poses()
 	mi.skin = sk.create_skin_from_rest_transforms()

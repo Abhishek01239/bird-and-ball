@@ -247,8 +247,8 @@ func _dragon(dt: float) -> void:
 						o.armed = true
 				G.shake(.12)
 				for o in obs:
-					if Engine.get_process_frames() % 2 == 0:
-						FX.burst(W, W.pos(P.s + rng.randf_range(0., 30.), o.x + rng.randf_range(-1.5, 1.5), W.Y(P.s + 10.) + .4), d.info.g, 12, 7., 1.0, true, .5, 3.)
+					if Engine.get_process_frames() % 3 == 0:
+						FX.burst(W, W.pos(P.s + rng.randf_range(6., 32.), o.x + rng.randf_range(-1.5, 1.5), W.Y(P.s + 14.) + .4), Color(d.info.g, .5), 7, 6., .7, true, .45, 3.)
 			elif cyc >= T + .7:
 				for e in extra:
 					unmark(e)
@@ -758,14 +758,8 @@ func _worm(dt: float) -> void:
 				Sfx.play("roar_worm", 0, .7)
 				W.clear_range(P.s, P.s + 620.)
 				P.ride_pos = func(): return W.Y(P.s) + .05
-				var B := MB.new()
-				var rg := []
-				for i in 41:
-					var z := 14. - i * 4.
-					rg.append({p = Vector3(sin(i * .35) * 2. * smoothstep(3., 10., i), 3. + cos(i * .3) * 1. * smoothstep(3., 10., i), z), r = -Vector3.RIGHT, u = Vector3.UP, x = 9.4 + (.9 if i % 2 else 0.), y = 5.6 + (.7 if i % 2 else 0.), c = Color(.40, .13, .10).lerp(Color(1, .42, .15, .35), .5 if i % 4 == 0 else 0.)})
-				B.loft(rg, 20, false, .4, 6.)
 				c2 = MeshInstance3D.new()
-				(c2 as MeshInstance3D).mesh = Props.one(B, "glow")
+				(c2 as MeshInstance3D).mesh = _tunnel_mesh()
 				add_child(c2)
 				for i in 34:
 					W._pick(P.s + 30. + i * 8., sin(i * .5) * 5., 1.)
@@ -887,7 +881,29 @@ func _escort(w: Drifter, dt: float) -> void:
 	w.bend = -y * .3
 	w.animate(dt)
 
-func _make_wave() -> void:
+var tunnel_mesh: ArrayMesh
+var wave_mesh: ArrayMesh
+
+## Builds the heavier one-off meshes before the first run.
+func warm() -> void:
+	_tunnel_mesh()
+	_wave_mesh()
+
+func _tunnel_mesh() -> ArrayMesh:
+	if tunnel_mesh:
+		return tunnel_mesh
+	var B := MB.new()
+	var rg := []
+	for i in 41:
+		var z := 14. - i * 4.
+		rg.append({p = Vector3(sin(i * .35) * 2. * smoothstep(3., 10., i), 3. + cos(i * .3) * 1. * smoothstep(3., 10., i), z), r = -Vector3.RIGHT, u = Vector3.UP, x = 9.4 + (.9 if i % 2 else 0.), y = 5.6 + (.7 if i % 2 else 0.), c = Color(.40, .13, .10).lerp(Color(1, .42, .15, .35), .5 if i % 4 == 0 else 0.)})
+	B.loft(rg, 20, false, .4, 6.)
+	tunnel_mesh = Props.one(B, "glow")
+	return tunnel_mesh
+
+func _wave_mesh() -> ArrayMesh:
+	if wave_mesh:
+		return wave_mesh
 	var v := PackedVector3Array()
 	var u := PackedVector2Array()
 	var ix := PackedInt32Array()
@@ -916,8 +932,12 @@ func _make_wave() -> void:
 	var wm := W._wmat(4).duplicate() as ShaderMaterial
 	wm.set_shader_parameter("amp", .06)
 	m.surface_set_material(0, wm)
+	wave_mesh = m
+	return m
+
+func _make_wave() -> void:
 	c2 = MeshInstance3D.new()
-	(c2 as MeshInstance3D).mesh = m
+	(c2 as MeshInstance3D).mesh = _wave_mesh()
 	add_child(c2)
 	wave_h = 0.
 
@@ -957,13 +977,13 @@ func _serpent(dt: float) -> void:
 			var q := pt / T
 			(extra[0] as MeshInstance3D).material_override.set_shader_parameter("t", q)
 			w.mouth = 1.
-			dpos = dpos.lerp(Vector3(lerpf(side * 5., o.x, .3), 16., target - P.s + 8.), dt * 4.) if q < .72 else dpos.lerp(Vector3(o.x, 1.2, target - P.s), minf(1., dt * 16.))
-			if q > .9 and not o.armed:
+			dpos = dpos.lerp(Vector3(lerpf(side * 5., o.x, .3), 16., target - P.s + 8.), dt * 4.) if q < .55 else (dpos.lerp(Vector3(o.x, 1.2, target - P.s), minf(1., dt * 16.)) if q < .84 else dpos.lerp(Vector3(side * 13., 17., 34.), minf(1., dt * 7.)))
+			if q > .7 and not o.armed:
 				o.armed = true
 				G.shake(.5)
 				Sfx.play("splash", 3)
 				FX.burst(W, W.pos(target, o.x, W.Y(target)), Color(.7, 1, .95, .8), 60, 13., 1.2, false)
-			if q > 1.3:
+			if q > 1.12:
 				unmark(extra.pop_back())
 				unhaz(o)
 				side = -side
@@ -1003,6 +1023,7 @@ func _fish(dt: float) -> void:
 		var dd: float = o.s - P.s
 		var dr: float = o.get_meta("d")
 		o.x = o.get_meta("l") + dr * maxf(0., dd - 7.) * .42
+		o.vx = -dr * .42 * P.speed if dd > 7. else 0.
 		if o.node:
 			o.node.position = W.pos(o.s, o.x, W.Y(o.s) + 1.3 + sin(clampf(dd * .05, -1., 1.) * PI * .5 + PI * .5) * 1.2 - (1.2 if dd < 60. else 5.)* clampf((dd - 20.) / 40., 0., 1.))
 			o.node.rotation = Vector3(.2 * sin(t * 20. + o.x), dr * PI / 2., sin(t * 30. + o.x) * .3)
@@ -1038,6 +1059,7 @@ func _manta(dt: float) -> void:
 			dpos = Vector3(lerpf(dpos.x, target, dt * 6.), 1.3 + 12. * pow(clampf((z - 6.) / 56., 0, 1), 1.4), z)
 			lay(extra[0], P.s + 20., target, .2)
 			obs[0].s = P.s + z
+			obs[0].vs = P.speed - 75.
 			at(m, P.s + z, dpos.x, W.Y(P.s + z) + dpos.y, PI)
 			m.rotation.x = -.35 * smoothstep(6., 40., z)
 			if q > 1.:

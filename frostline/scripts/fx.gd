@@ -40,6 +40,7 @@ static func make(n: int, life: float, size: float, add := true) -> GPUParticles3
 	p.visibility_aabb = AABB(Vector3(-80, -60, -160), Vector3(160, 120, 320))
 	return p
 
+## board exhaust and other tiny additive jets keep a low alpha so they never clip to white
 static func ramp(a: Color, b: Color, c: Color) -> GradientTexture1D:
 	var g := Gradient.new()
 	g.set_color(0, a)
@@ -85,7 +86,7 @@ static func burst(par: Node, at: Vector3, col: Color, n := 40, speed := 9., size
 	m.scale_min = .5
 	m.scale_max = 1.6
 	m.scale_curve = curve(.6, 1.1, .2)
-	m.color_ramp = ramp(col.lightened(.4), col, Color(col, 0))
+	m.color_ramp = ramp(Color(col.lightened(.2), col.a * .75), Color(col, col.a * .5), Color(col, 0))
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	m.emission_sphere_radius = size
 	p.one_shot = true

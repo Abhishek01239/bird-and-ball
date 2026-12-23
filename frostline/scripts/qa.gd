@@ -27,6 +27,7 @@ func _process(dt: float) -> void:
 		var n := i
 		i += 1
 		await RenderingServer.frame_post_draw
+		print("RENDER s=%d draws=%d prims=%d vram=%dMB" % [G.P.s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
 		get_viewport().get_texture().get_image().save_png("%s_%d.png" % [out, n])
 		_draw3d(false)
 		if i >= shots.size():
