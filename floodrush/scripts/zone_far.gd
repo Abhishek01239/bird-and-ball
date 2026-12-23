@@ -8,7 +8,10 @@ const BK := {
 	5: {soft = "sand", low = "redrock", rock = "redrock", st = .86, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["r_quiver", "r_searsia", "r_quiver", "r_snag"], td = .30, small = ["shrub2", "twigs", "grass3"], sd = .35},
 	6: {soft = "beach", low = "beach", rock = "limestone", st = .72, stones = ["r_sand1", "r_sand0", "r_sand2"], trees = ["r_palm0", "r_palm1", "r_palm0"], td = .7, small = ["shrub", "fern", "grass1", "shrub1"], sd = .7},
 	7: {soft = "xsoil", low = "xrockm", rock = "xrockm", st = .84, stones = ["r_x0", "r_x1", "r_x2", "r_x3"], trees = ["r_glow0", "r_glow1", "xtal", "xtal1"], td = .62, small = ["xfern", "xfern1", "xgrass", "xgrass1"], sd = 1.},
-	8: {soft = "ash", low = "basalt", rock = "basalt", st = .90, stones = ["r_e0", "r_e1", "r_e2"], trees = ["r_dead", "column", "column1", "r_dead"], td = .34, small = ["r_e0", "r_e1"], sd = .12}}
+	8: {soft = "ash", low = "basalt", rock = "basalt", st = .90, stones = ["r_e0", "r_e1", "r_e2"], trees = ["r_dead", "column", "column1", "r_dead"], td = .34, small = ["r_e0", "r_e1"], sd = .12},
+	9: {soft = "snow", low = "snow", rock = "rock", st = .74, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6"], trees = ["fir_a", "fir_b", "pine_a", "fir_a", "fir_b"], td = 1.25, small = ["firsap", "twigs", "shrub2"], sd = .10},
+	10: {soft = "soil", low = "rock", rock = "rock", st = .80, stones = ["mossrock1", "mossrock3", "mossrock5"], trees = ["fir_b", "pine_a", "firsap"], td = .6, small = ["grass1", "grass2", "grass3", "shrub", "fern"], sd = 1.},
+	11: {soft = "sand", low = "sand", rock = "redrock", st = .60, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["r_snag", "r_quiver", "r_snag"], td = .14, small = ["twigs", "shrub2"], sd = .16}}
 ## styled copies of scanned models: key -> [source mesh keys, scan shader values, foliage shader values, scale]
 const ST := {
 	r_sand = [["nboulder", "nboulder1", "nboulder2"], {gain = 1.25, tint = Color(1., .82, .68)}, {}, 1.],
@@ -122,7 +125,7 @@ static func _arch(sd: int, mt: String, nu: int, nv: int) -> ArrayMesh:
 	return g.commit()
 
 static func arch(c: WorldGen.Ctx, s: float) -> void:
-	var k: String = {5: "arch_red", 6: "arch_sea", 7: "arch_x", 8: "arch_ember"}[c.sec.zone]
+	var k: String = {5: "arch_red", 6: "arch_sea", 7: "arch_x", 8: "arch_ember", 11: "arch_red"}[c.sec.zone]
 	var T := c.at(s, 0., -1.2)
 	T.basis = T.basis * Basis.from_scale(Vector3(1.0, 1.05, 1.2))
 	c.inst(k, T)
@@ -211,7 +214,7 @@ static func sea(c: WorldGen.Ctx) -> void:
 ## landmarks beyond the banks
 static func skyline(c: WorldGen.Ctx) -> void:
 	var q := c.sec
-	var k: String = {5: "r_mesa", 7: "r_xstack", 8: "r_estack"}.get(q.zone, "")
+	var k: String = {5: "r_mesa", 7: "r_xstack", 8: "r_estack", 11: "r_mesa"}.get(q.zone, "")
 	if k == "":
 		return
 	var e := 1. if q.sd % 2 else -1.

@@ -49,6 +49,7 @@ func _ready() -> void:
 	X.setup(P, W)
 	add_child(E)
 	E.setup(self)
+	Sfx.wild = E
 	Perf.apply(W, A)
 	A.warm()
 	U = GameUI.new()
@@ -62,6 +63,9 @@ func _ready() -> void:
 	I.slide.connect(P.dive)
 	P.hit.connect(_hit)
 	P.landed.connect(_land)
+	P.slid.connect(func() -> void:
+		Sfx.play("slide", -7., randf_range(.92, 1.1))
+		X.splash(2.5))
 	P.launched.connect(func(v: float) -> void:
 		Sfx.play("whoosh", -14. + minf(v, 9.), randf_range(.9, 1.15)))
 	P.took.connect(_took)
@@ -85,7 +89,7 @@ func _ready() -> void:
 	if qa.has("zone"):
 		W.planner.force_zone = int(qa.zone)
 	elif not qa.has("qa"):
-		W.planner.force_zone = clampi(int(Save.d.world), 0, 8)
+		W.planner.force_zone = clampi(int(Save.d.world), 0, Planner.ZONES.size() - 1)
 	if qa.has("ev"):
 		W.planner.force_ev = qa.ev
 	WorkerThreadPool.add_task(Creature.prebuild)
@@ -216,7 +220,7 @@ func _hit(k: String) -> void:
 			stat.crash += 1
 			stat.last = "%s s=%d" % [W.sec_at(P.s).kind, P.s]
 			if qa.has("bot"):
-				print("CRASH ", stat.last, " x=%.1f sec+%d opt=%s" % [P.x, P.s - W.sec_at(P.s).s0, W.sec_at(P.s).opt])
+				print("CRASH ", stat.last, " by ", P.why, " x=%.1f sec+%d opt=%s" % [P.x, P.s - W.sec_at(P.s).s0, W.sec_at(P.s).opt])
 			Sfx.play("bump", 2., .8)
 			Sfx.play("splash", -3., .8)
 			C.shake = 1.
@@ -235,7 +239,8 @@ func _land(v: float) -> void:
 	if P.air_t > .95 and st == RUN and P.air_t < 2.2:
 		add_score(int(P.air_t * 100.), "BIG AIR")
 
-func _took(k: int, _at: Vector3) -> void:
+func _took(k: int, at: Vector3) -> void:
+	FX.burst(self, at + Vector3(0, .4, 0), Color(1., .78, .25), 10 if k == 0 else 30, 3.5 if k == 0 else 6., .16, true, .45, -5.)
 	chain += 1
 	chain_t = 1.6
 	match k:
@@ -243,6 +248,7 @@ func _took(k: int, _at: Vector3) -> void:
 			ducks += 1
 			P.boost = minf(1., P.boost + .022)
 			score += 10 + mini(chain, 20)
+			U.gain(at, "+%d" % (10 + mini(chain, 20)))
 			Sfx.play("duck", -7., .9 + mini(chain, 14) * .045)
 		1:
 			P.boost = 1.
@@ -333,6 +339,7 @@ func _frame(dt: float) -> void:
 	C.update(dt, st == MENU)
 	var q := W.sec_at(P.s)
 	Sfx.boss = move_toward(Sfx.boss, 1. if E.ev != "" else 0., dt)
+	A.murk = E.D.murk
 	A.update(zone_from, zone, smoothstep(0., 1., zone_k), q.dark, C.position, dt)
 	X.update(dt)
 	U.tick(dt)

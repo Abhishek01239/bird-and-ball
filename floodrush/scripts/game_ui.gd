@@ -14,6 +14,9 @@ var flash := ColorRect.new()
 var L := {}
 var fb: Font
 var fs: Font
+var fly: Array = [] ## [label, progress, from]
+var fly_i := 0
+var shown := 0. ## score as displayed
 var ban_t := 0.
 var pop_t := 0.
 var duck_t := 0.
@@ -432,6 +435,36 @@ class Gauge extends Control:
 			var w := r * .24
 			draw_polyline(PackedVector2Array([o + Vector2(-w, w * .5), o + Vector2(0, -w * .5), o + Vector2(w, w * .5)]), ink, r * .10, true)
 
+## how close the danger is: a bar that fills toward the player, with its name
+class Threat extends Control:
+	var a := 0.
+	var v := 0.
+	var t := ""
+	var tm := 0.
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		if a < .01:
+			return
+		var w := minf(size.x * .56, 540.)
+		var x := (size.x - w) * .5
+		var hot := v > .68
+		var col := Color(1., .22, .12) if hot else Color(1., .62, .12)
+		if hot:
+			col = col.lerp(Color.WHITE, .35 * maxf(0., sin(tm * 14.)))
+		draw_style_box(_box(Color(NAVY, .62 * a)), Rect2(x, 4, w, 54))
+		if v > .02:
+			draw_style_box(_box(Color(col, .92 * a)), Rect2(x + 6, 10, maxf(42., (w - 12) * v), 42))
+		var f := get_theme_default_font()
+		var W := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+		draw_string_outline(f, Vector2(x + (w - W) * .5, 43), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 8, Color(NAVY, .8 * a))
+		draw_string(f, Vector2(x + (w - W) * .5, 43), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1, 1, 1, a))
+	func _box(c: Color) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = c
+		s.set_corner_radius_all(27)
+		return s
+
 class Pause extends Control:
 	func _init() -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
@@ -462,9 +495,13 @@ func _hud() -> void:
 	L.ducks = over("0", 58, YEL, HORIZONTAL_ALIGNMENT_RIGHT)
 	rc.add_child(L.ducks)
 	top.add_child(rc)
-	v.add_child(gap(10))
-	L.b1 = over("", 96, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	L.b2 = over("", 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	# events and dangers share one narrow strip under the numbers, clear of the route ahead
+	var th := Threat.new()
+	th.custom_minimum_size = Vector2(0, 62)
+	L.threat = th
+	v.add_child(th)
+	L.b1 = over("", 56, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	L.b2 = over("", 36, Color(.90, .95, 1.), HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(L.b1)
 	v.add_child(L.b2)
 	v.add_child(gap())
@@ -505,11 +542,24 @@ func _hud() -> void:
 	L.gauge = g
 	b.add_child(g)
 	v.add_child(b)
+	L.count = over("", 260, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	L.count.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	L.count.anchor_top = .24
+	L.count.anchor_bottom = .24
+	safe.add_child(L.count)
+	for i in 6:
+		var q := over("", 48, YEL, HORIZONTAL_ALIGNMENT_CENTER)
+		q.visible = false
+		q.z_index = 2
+		add_child(q)
+		fly.append([q, 1., Vector2.ZERO])
 
 func hud_open() -> void:
 	_clear()
 	hud.visible = true
 	L.pop.text = ""
+	L.count.text = ""
+	shown = 0.
 	for d in [-1, 1]:
 		L["steer%d" % d].visible = Save.d.buttons
 	tut = 0 if not Save.d.seen and not G.qa.has("bot") else -1
@@ -519,7 +569,7 @@ func hud_open() -> void:
 func banner(a: String, b: String) -> void:
 	L.b1.text = a.capitalize()
 	L.b2.text = b
-	ban_t = 2.8
+	ban_t = 1.9
 
 func pop(t: String) -> void:
 	L.pop.text = t
@@ -527,6 +577,18 @@ func pop(t: String) -> void:
 
 func hurt() -> void:
 	flash_t = 1.
+
+## points rise from the duck and fly to the counter
+func gain(at: Vector3, t: String) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if not hud.visible or cam == null or cam.is_position_behind(at):
+		return
+	fly_i = (fly_i + 1) % fly.size()
+	var f: Array = fly[fly_i]
+	f[0].text = t
+	f[1] = 0.
+	f[2] = cam.unproject_position(at + Vector3(0, .9, 0))
+	f[0].visible = true
 
 func bump_ducks() -> void:
 	duck_t = 1.
@@ -566,9 +628,29 @@ func tick(dt: float) -> void:
 		flash.color.a = 0.
 		return
 	L.dist.text = num(G.dist) + " m"
-	L.score.text = num(G.score)
+	shown = G.score if absf(G.score - shown) < 1. or G.score < shown else lerpf(shown, G.score, 1. - exp(-dt * 9.))
+	L.score.text = num(roundf(shown))
 	L.ducks.text = "%s ducks" % num(G.ducks)
 	duck_t = move_toward(duck_t, 0., dt * 5.)
+	L.ducks.pivot_offset = L.ducks.size * Vector2(1., .5)
+	L.ducks.scale = Vector2.ONE * (1. + .16 * sin(duck_t * PI))
+	for f in fly:
+		if f[1] < 1.:
+			f[1] = minf(1., f[1] + dt * 1.7)
+			var k: float = f[1] * f[1] * f[1]
+			var to: Vector2 = L.ducks.global_position + L.ducks.size * Vector2(.7, .5)
+			f[0].global_position = f[2].lerp(to, k) - Vector2(0, 60. * sin(f[1] * PI * .5) * (1. - k)) - f[0].size * .5
+			f[0].scale = Vector2.ONE * lerpf(1., .6, k)
+			f[0].modulate.a = clampf((1. - f[1]) * 5., 0., 1.)
+			f[0].visible = f[1] < 1.
+	var th: Threat = L.threat
+	var D: Disaster = G.E.D
+	var chase: bool = G.E.ev in ["avalanche", "sandstorm"]
+	th.a = move_toward(th.a, 1. if G.E.ev != "" and (chase or D.level > .05) and D.threat != "" else 0., dt * 5.)
+	th.v = lerpf(th.v, D.level, 1. - exp(-dt * 6.))
+	th.t = "TRAIN" if G.E.ev == "train" else D.threat
+	th.tm += dt
+	th.queue_redraw()
 	L.ducks.add_theme_color_override("font_color", YEL.lerp(Color.WHITE, duck_t))
 	var g: Gauge = L.gauge
 	g.n = G.P.chambers
@@ -594,12 +676,10 @@ func _process(dt: float) -> void:
 	# runs while paused
 	if cd > 0. and G.st == G.PAUSE:
 		cd -= dt
-		L.b1.modulate.a = 1.
-		L.b2.modulate.a = 0.
-		L.b1.text = str(ceili(cd / .7)) if cd > 0. else ""
+		L.count.text = str(ceili(cd / .7)) if cd > 0. else ""
 		ban_t = 0.
 		if cd <= 0.:
-			L.b1.text = ""
+			L.count.text = ""
 			cd_cb.call()
 
 ## first run: one instruction at a time, each cleared by doing it

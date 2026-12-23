@@ -7,6 +7,8 @@ static func build(c: WorldGen.Ctx) -> void:
 	match c.sec.zone:
 		0, 1:
 			ZoneCity.build(c)
+		9, 10, 11:
+			ZoneStorm.build(c)
 		_:
 			ZoneWild.build(c)
 

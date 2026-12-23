@@ -34,11 +34,13 @@ var wave_h := 0.
 var pool := {} ## finished creatures kept for the next meeting
 var foam_t := 0.
 var stat := {met = 0, rides = 0, hits = 0}
+var D: Disaster
 
 func setup(g: Node) -> void:
 	G = g
 	P = g.P
 	W = g.W
+	D = Disaster.new(self)
 	for q: MeshInstance3D in [wall, beam]:
 		q.mesh = ArrayMesh.new()
 		q.material_override = _fire_mat(Color(1, .38, .06))
@@ -75,6 +77,7 @@ func reset() -> void:
 	stat = {met = 0, rides = 0, hits = 0}
 
 func _clear() -> void:
+	D.clear()
 	for m in marks:
 		m.queue_free()
 	marks.clear()
@@ -264,9 +267,11 @@ func tick(dt: float) -> void:
 		if ev != "":
 			_hazards()
 			# the open water has run out: whatever is here lets go
-			if W.sec_at(P.s + 55.).dark > .3 and not P.ride and ev != "":
+			var far_ := W.sec_at(P.s + (55. if ev != "train" else 40.))
+			if far_.dark > .3 and far_.kind != "railtunnel" and not P.ride and ev != "":
 				_end()
 	_rocks(dt)
+	D.idle(dt)
 	_ambient(dt)
 	if glow.visible:
 		glow.light_energy = move_toward(glow.light_energy, 0., dt * 14.)
@@ -288,15 +293,18 @@ func begin(k: String, species: String) -> void:
 
 func _end() -> void:
 	var good := P.alive
+	var won: String = {"avalanche": "OUTRAN THE AVALANCHE", "sandstorm": "OUT OF THE STORM", "train": "CLEAR OF THE LINE"}.get(ev, "")
 	_clear()
 	amb_t = rng.randf_range(3., 7.)
 	if good:
-		G.add_score(400, "SURVIVED")
+		G.add_score(400 if won == "" else 1500, "SURVIVED" if won == "" else won)
 
 func _hazards() -> void:
 	for h in W.haz:
-		if h.armed and absf(P.s - h.s) < h.hl + .4 and absf(P.x - h.x) < h.hw + .35 and P.h - base(P.s) < h.top and P.strike():
-			stat.hits += 1
+		if h.armed and absf(P.s - h.s) < h.hl + .4 and absf(P.x - h.x) < h.hw + .35 and P.h - base(P.s) < h.top:
+			P.why = "%s hl=%.1f top=%.1f hop=%s" % [ev, h.hl, h.top, h.has("hop")]
+			if P.strike():
+				stat.hits += 1
 
 func interact() -> void:
 	if prompt == "":
@@ -347,6 +355,15 @@ func sky_ends(m := 75.) -> bool:
 		if q.dark > .3 or q.ceil < 60.:
 			return true
 	return false
+
+func _avalanche(dt: float) -> void:
+	D.avalanche(dt)
+
+func _sandstorm(dt: float) -> void:
+	D.sandstorm(dt)
+
+func _train(dt: float) -> void:
+	D.train(dt)
 
 # ---------------------------------------------------------------- dragon: hunt, tire, mount, fly
 func _dragon(dt: float) -> void:
@@ -1035,7 +1052,7 @@ func _ambient(dt: float) -> void:
 	amb_t -= dt
 	var z: int = G.zone
 	if amb == null and amb_t <= 0. and ev == "" and Perf.level > 0 and z != 1 and W.sec_at(P.s).dark < .3:
-		var k: String = {0: "storm", 2: "elder", 3: "fire", 4: "ice", 5: "storm", 6: "whale", 7: ["manta", "jelly", "aurora"][rng.randi() % 3], 8: "fire"}[z]
+		var k: String = {0: "storm", 2: "elder", 3: "fire", 4: "ice", 5: "storm", 6: "whale", 7: ["manta", "jelly", "aurora"][rng.randi() % 3], 8: "fire", 9: "ice", 10: "storm", 11: "storm"}[z]
 		amb = _take(k)
 		am = {s = P.s + 230., x = (-1. if rng.randf() < .5 else 1.) * rng.randf_range(24., 48.), up = rng.randf_range(30., 44.), v = 13., bx = 0.}
 		if k == "whale":

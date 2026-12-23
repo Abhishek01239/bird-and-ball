@@ -9,7 +9,10 @@ const Z := [
 	{sky = "waste", ra = .1, dir = Vector3(-.62, .50, .34), sun = Color(1., .86, .66), se = 3.0, e = 1.0, hz = Color(.82, .68, .54), fd = .0022, amb = Vector3(.60, .52, .46), wet = .05, far = 3},
 	{sky = "table2", ra = .0, dir = Vector3(.45, .66, .40), sun = Color(1., .96, .88), se = 2.9, e = 1.08, hz = Color(.60, .78, .90), fd = .0014, amb = Vector3(.46, .60, .72), wet = .3, far = 4},
 	{sky = "evening", ra = .35, tint = Color(.78, .66, 1.25), dir = Vector3(-.50, .42, .46), sun = Color(.86, .74, 1.), se = 2.0, e = .85, hz = Color(.42, .30, .62), fd = .0034, amb = Vector3(.42, .40, .70), wet = .5, far = 5, stars = .55, planet = 1., aurora = .8},
-	{sky = "dusk", ra = .15, tint = Color(1.25, .74, .58), dir = Vector3(.55, .34, .42), sun = Color(1., .62, .38), se = 2.3, e = .85, hz = Color(.155, .078, .062), fd = .0032, amb = Vector3(.52, .40, .36), wet = .2, far = 6}]
+	{sky = "dusk", ra = .15, tint = Color(1.25, .74, .58), dir = Vector3(.55, .34, .42), sun = Color(1., .62, .38), se = 2.3, e = .85, hz = Color(.155, .078, .062), fd = .0032, amb = Vector3(.52, .40, .36), wet = .2, far = 6},
+	{sky = "morning", ra = .32, tint = Color(.82, .93, 1.12), dir = Vector3(.45, .36, .55), sun = Color(.86, .92, 1.), se = 2.0, e = .95, hz = Color(.70, .79, .90), fd = .0042, amb = Vector3(.50, .61, .78), wet = .05, far = 1},
+	{sky = "belfast", ra = .22, tint = Color(.92, .97, 1.05), dir = Vector3(-.50, .46, .36), sun = Color(1., .86, .70), se = 2.2, e = .95, hz = Color(.58, .60, .63), fd = .0030, amb = Vector3(.48, .51, .56), wet = .75, far = 4},
+	{sky = "waste", ra = .1, tint = Color(1.12, .92, .74), dir = Vector3(-.45, .52, .44), sun = Color(1., .80, .54), se = 2.7, e = .95, hz = Color(.78, .55, .35), fd = .0036, amb = Vector3(.62, .50, .40), wet = 0., far = 3}]
 const NF := 7
 var env := Environment.new()
 var dome := MeshInstance3D.new()
@@ -18,6 +21,7 @@ var sky_m := ShaderMaterial.new()
 var sun := DirectionalLight3D.new()
 var key := ""
 var dark := 0.
+var murk := 0. ## dust or powder in the air, 0..1
 var far := {}
 var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 static var texs := {}
@@ -99,7 +103,7 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 		key = nk
 		for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", qk], ["e", lerpf(A.get("ibl", A.e), B.get("ibl", B.e), qk)], ["tint", tn], ["ground", Vector3(suc.r, suc.g, suc.b) * (se * .06 + e * .10)]]:
 			sky_m.set_shader_parameter(p[0], p[1])
-	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e], ["tint", tn], ["stars", lerpf(A.get("stars", 0.), B.get("stars", 0.), k)], ["planet", lerpf(A.get("planet", 0.), B.get("planet", 0.), k)], ["aurora", lerpf(A.get("aurora", 0.), B.get("aurora", 0.), k)], ["fogc", Vector3(hz.r, hz.g, hz.b)], ["veil", 0.], ["disc", clampf(se, 0., 1.)]]:
+	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e], ["tint", tn], ["stars", lerpf(A.get("stars", 0.), B.get("stars", 0.), k)], ["planet", lerpf(A.get("planet", 0.), B.get("planet", 0.), k)], ["aurora", lerpf(A.get("aurora", 0.), B.get("aurora", 0.), k)], ["fogc", Vector3(hz.r, hz.g, hz.b)], ["veil", clampf(murk * .72, 0., .8)], ["disc", clampf(se, 0., 1.)]]:
 		dome_m.set_shader_parameter(p[0], p[1])
 	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e]]:
 		Mats.flow_set(p[0], p[1])
@@ -111,13 +115,13 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 	_g("sun_e", se)
 	_g("amb_col", amb)
 	_g("wet", L.call("wet"))
-	_g("snowfall", (1. - k if A == Z[4] else 0.) + (k if B == Z[4] else 0.))
+	_g("snowfall", (1. - k if A in [Z[4], Z[9]] else 0.) + (k if B in [Z[4], Z[9]] else 0.))
 	sun.light_color = suc
 	sun.light_energy = se * (.75 if compat else 1.)
 	sun.visible = se > .02
 	sun.look_at_from_position(Vector3.ZERO, -dir)
 	env.fog_light_color = hz.linear_to_srgb()
-	env.fog_density = L.call("fd") * (1. - dark * .5)
+	env.fog_density = L.call("fd") * (1. - dark * .5) + murk * .016 * (1. - dark)
 	env.tonemap_exposure = lerpf(1.0, 1.7, dark)
 	dome.position = at
 	for i in NF:

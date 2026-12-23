@@ -7,6 +7,8 @@ signal took(kind: int, at: Vector3)
 signal smashed(b: WorldGen.Box)
 signal knocked(b: WorldGen.Box)
 signal popped(why: String)
+signal slid
+var why := "box" ## what the last strike came from (for the test pilot's log)
 const G := 16.
 const RAD := .55
 var W: WorldGen
@@ -54,6 +56,7 @@ var ride_wet := false
 var ride_t := 0. ## since mounting: the leap onto its back
 var ride_from := 0.
 var ride_k := 1.5 ## size of the mount, for the camera
+var wind := 0. ## sideways push of a gust
 var soft := 0. ## after a ride: gentle fall and a guaranteed landing
 
 func reset(w: WorldGen) -> void:
@@ -75,6 +78,7 @@ func reset(w: WorldGen) -> void:
 	alive = true
 	ride = false
 	soft = 0.
+	wind = 0.
 	yaw = 0.
 	spin = 0.
 	flip = 0.
@@ -96,6 +100,8 @@ func jump() -> void:
 func dive() -> void:
 	if air:
 		vy = minf(vy, 0.) - 9.
+	if duck <= .1:
+		slid.emit()
 	duck = .75
 
 func mount() -> void:
@@ -200,7 +206,7 @@ func tick(dt: float) -> void:
 	tx = clampf(tx, -hw - .4, hw + .4)
 	var k := 34. if not air else 15.
 	var ax := clampf((tx - x) * k, -95., 95.) - vx * (9.5 if not air else 5.)
-	ax += -W.T.curv(s) * vs * vs * .55
+	ax += -W.T.curv(s) * vs * vs * .55 + wind * (1. if not air else .6)
 	if q.shape in ["half", "pipe"] and not air:
 		ax -= (q.off(s, x + .15) - q.off(s, x - .15)) / .3 * 13.
 	if dodge:

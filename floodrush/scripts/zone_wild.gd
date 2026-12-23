@@ -131,6 +131,8 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 			var g := lerpf(q.opt.get("g0", 0.), q.opt.get("g", 0.), smoothstep(0., .3, u))
 			var o := 3.8 + 34. * pow(c.r.randf(), 1.7) if g < .5 else 12. + c.r.randf() * 26.
 			var key: String = Q.trees[c.r.randi() % (Q.trees as Array).size()]
+			if q.opt.has("mid") and absf(s - q.opt.mid) < 11.:
+				continue
 			c.inst(key, place(c, s, e, o + extra, g, c.r.randf_range(.7, 1.2), -.25), K)
 		if c.lod > 0:
 			for i in int(L * 1.5 * dens * Q.sd):
@@ -145,6 +147,8 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 ## headlands: the shore climbs out of the sea at the joint with open water
 static func lift(c: WorldGen.Ctx, u: float, h: float, s: float) -> float:
 	var q := c.sec
+	if q.opt.has("mid"): # the ground lies level where another line crosses
+		h = lerpf(h, c.tr.y(s) + .02, smoothstep(26., 10., absf(s - q.opt.mid)))
 	if not q.opt.has("rise"):
 		return h
 	var k := smoothstep(0., .45, u) if q.opt.rise > 0. else smoothstep(1., .55, u)

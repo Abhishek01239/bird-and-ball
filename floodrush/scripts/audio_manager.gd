@@ -1,6 +1,7 @@
 extends Node
 ## Buses, pooled one-shots, water that follows speed and depth, tunnel echo, zone ambience and two-layer adaptive music.
-const AMB := ["amb_city", "amb_drain", "amb_hills", "amb_mill", "amb_snow", "amb_wind", "amb_ocean", "amb_alien", "amb_ember"]
+const AMB := ["amb_city", "amb_drain", "amb_hills", "amb_mill", "amb_snow", "amb_wind", "amb_ocean", "amb_alien", "amb_ember", "amb_pass", "amb_rail", "amb_dune"]
+const THREAT := ["avalanche", "rails", "sandstorm", "lava"]
 var pool: Array[AudioStreamPlayer] = []
 var bank := {}
 var loops := {}
@@ -9,6 +10,7 @@ var i := 0
 var last := {}
 var pool3: Array[AudioStreamPlayer3D] = []
 var j := 0
+var wild: Wild
 var boss := 0. ## an encounter is running
 var heat := 0.
 var rev := AudioEffectReverb.new()
@@ -53,7 +55,7 @@ func _ready() -> void:
 		p.attenuation_filter_cutoff_hz = 9000.
 		add_child(p)
 		pool3.append(p)
-	for n in ["w_calm", "w_rush", "hiss", "wind", "fall"] + AMB + ["music_calm", "music_hot"]:
+	for n in ["w_calm", "w_rush", "hiss", "wind", "fall"] + THREAT + AMB + ["music_calm", "music_hot"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Music" if n.begins_with("music") else "SFX"
 		p.stream = snd(n, true)
@@ -98,7 +100,7 @@ func _to(n: String, g: float, dt: float, rate := 6.) -> void:
 
 ## pause and game over: water dies away, music goes under
 func quiet() -> void:
-	for n in ["w_rush", "hiss", "wind"]:
+	for n in ["w_rush", "hiss", "wind"] + THREAT:
 		vol[n] = 0.
 		loops[n].volume_db = -80.
 	lpf.cutoff_hz = 900.
@@ -126,6 +128,14 @@ func flow(P: PlayerTube, q: WorldGen.Sec, st: int, dt: float) -> void:
 	_to("fall", .55 * pow(clampf(1. - near / 46., 0., 1.), 2.), dt, 7.)
 	for z in AMB.size():
 		_to(AMB[z], .30 if z == (1 if q.dark > .5 and q.kind != "hall" else q.zone) else 0., dt, 1.5)
+	var D: Disaster = wild.D if wild else null
+	var ev: String = wild.ev if run and wild else ""
+	var lv := D.level if D else 0.
+	_to("avalanche", .22 + .55 * lv if ev == "avalanche" else 0., dt, 2.)
+	loops.avalanche.pitch_scale = .85 + .25 * lv
+	_to("rails", .60 * lv if ev == "train" else 0., dt, 4.)
+	_to("sandstorm", .20 + .45 * maxf(lv, absf(P.wind) / 60.) if ev == "sandstorm" else 0., dt, 2.)
+	_to("lava", .34 if q.zone == 8 and run else 0., dt, 1.5)
 	rev.wet = lerpf(rev.wet, q.dark * .34, 1. - exp(-dt * 4.))
 	heat = lerpf(heat, clampf(sp * .9 + (.35 if P.boosting else 0.) + boss * .6, 0., 1.) if run else 0., 1. - exp(-dt * .7))
 	_to("music_calm", .46 if st == 0 else (.40 if run else .30), dt, 2.)

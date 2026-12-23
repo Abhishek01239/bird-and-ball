@@ -1,11 +1,12 @@
 class_name Planner extends RefCounted
 ## Chains sections by rules: each piece leaves the water, height and width the next one expects, repeats are spaced out, difficulty rises with distance.
-const ZONES := ["ROOFTOPS", "THE UNDERCROFT", "SPRING MELT", "IRONWORKS", "FROST VALLEY", "RED CANYON", "TIDE ISLES", "ALIEN REACH", "EMBER FIELDS"]
-const SUB := ["Flooded old town", "Storm drains below the city", "Mountain rapids", "Abandoned mill district", "Frozen farmland", "Desert river gorge", "Open ocean", "Another world's water", "Volcanic hot springs"]
-const FL := {2: "river", 3: "conc", 4: "frost", 5: "canyon", 6: "tide", 7: "xeno", 8: "ember"}
-const TOUR := [2, 5, 6, 1, 8, 4, 7, 3]
+const ZONES := ["ROOFTOPS", "THE UNDERCROFT", "SPRING MELT", "IRONWORKS", "FROST VALLEY", "RED CANYON", "TIDE ISLES", "ALIEN REACH", "EMBER FIELDS", "WHITE PASS", "IRON LINE", "DUNE SEA"]
+const SUB := ["Flooded old town", "Storm drains below the city", "Mountain rapids", "Abandoned mill district", "Frozen farmland", "Desert river gorge", "Open ocean", "Another world's water", "Volcanic hot springs", "Avalanche country", "Flooded railway", "Storm season in the desert"]
+const FL := {2: "river", 3: "conc", 4: "frost", 5: "canyon", 6: "tide", 7: "xeno", 8: "ember", 9: "frost", 10: "rail", 11: "canyon"}
+const TOUR := [9, 10, 11, 6, 2, 8, 1, 7, 5, 4, 3]
+const STORM := {9: "avalanche", 10: "train", 11: "sandstorm"} ## worlds ruled by one long event
 ## what lives where: [encounter, species]; the first entry is met first
-const LIFE := {0: [["dragon", "storm"], ["dragon", "fire"]], 2: [["stalker", "forest_stalker"], ["dragon", "elder"], ["colossus", "moss_colossus"]], 3: [["dragon", "fire"], ["meteors", ""]], 4: [["colossus", "frost_colossus"], ["dragon", "ice"], ["stalker", "frost_stalker"]], 5: [["strike", "sand_worm"], ["colossus", "dune_colossus"], ["dragon", "storm"]], 6: [["whale", ""], ["strike", "sea_serpent"]], 7: [["jelly", ""], ["dragon", "aurora"], ["colossus", "void_colossus"]], 8: [["dragon", "fire"], ["strike", "ember_worm"], ["meteors", ""]]}
+const LIFE := {0: [["dragon", "storm"], ["dragon", "fire"]], 2: [["stalker", "forest_stalker"], ["dragon", "elder"], ["colossus", "moss_colossus"]], 3: [["dragon", "fire"], ["meteors", ""]], 4: [["colossus", "frost_colossus"], ["dragon", "ice"], ["stalker", "frost_stalker"]], 5: [["strike", "sand_worm"], ["colossus", "dune_colossus"], ["dragon", "storm"]], 6: [["whale", ""], ["strike", "sea_serpent"]], 7: [["jelly", ""], ["dragon", "aurora"], ["colossus", "void_colossus"]], 8: [["dragon", "fire"], ["strike", "ember_worm"], ["meteors", ""]], 11: [["strike", "sand_worm"]]}
 const CLEAR := {dragon = 250, colossus = 200, whale = 200, jelly = 170, strike = 230, stalker = 230, meteors = 220} ## metres of open water each needs
 const SKY := {dragon = 350, whale = 330, jelly = 260} ## and open sky after it, for the ride
 var events: Array = [] ## [s, kind, species]
@@ -23,6 +24,8 @@ var last := ""
 var visits := 0
 var force := ""
 var force_zone := -1
+var thru := 1 ## railway: the track kept clear for running trains
+var stormy := false
 var marks: Array = [] ## [s, zone]
 
 func reset(w: WorldGen) -> void:
@@ -37,6 +40,7 @@ func reset(w: WorldGen) -> void:
 	events = []
 	met = {}
 	here = 0
+	stormy = false
 	sky = 0.
 	tour = maxi(TOUR.find(zone) + 1, 0)
 	pw = 8.
@@ -77,6 +81,9 @@ func put(kind: String, L: int, drop: float, tr := 0., o := {}, prof := "") -> Wo
 	return W.add(kind, L, f, tr, o)
 
 func next() -> void:
+	if zone >= 9:
+		_storm()
+		return
 	if zone == 0 and force != "" and zs > 40.:
 		call("_" + force)
 		return
@@ -111,6 +118,80 @@ func next() -> void:
 				bag = ["river", "arch", "falls", "gorge", "river", "falls"]
 	call("_" + bag.pop_front())
 
+## worlds built around one disaster: an empty stretch to see it coming, then the chase to the way out
+func _storm() -> void:
+	if zone == 11 and here == 0 and not stormy:
+		_arena()
+		return
+	if not stormy:
+		stormy = true
+		zs = 0.
+		events.append([float(W.T.end()) + 2., STORM[zone], ""])
+		match zone:
+			9:
+				wild("slope", 58, 8., 9., {depth = .7, flow = "frost", v = 18., opt = {empty = true}}, turn(.2))
+			10:
+				_track("line", 48, {empty = true})
+			11:
+				wild("dunes", 58, 3., 9.5, {depth = .6, flow = "canyon", v = 18., opt = {empty = true}}, turn(.2))
+		return
+	if zs > 620.:
+		_leave()
+		return
+	if bag.is_empty():
+		match zone:
+			9:
+				bag = ["slope", "narrows", "split", "slope", "icefall", "slope", "narrows", "split"]
+			10:
+				bag = ["line", "station", "line", "crossing", "trestle", "line", "railtunnel", "crossing"]
+			11:
+				bag = ["dunes", "ruins", "pillars", "dunes", "sandgorge", "ruins", "dunes", "pillars"]
+	call("_" + bag.pop_front())
+
+func _slope() -> void:
+	wild("slope", r.randi_range(66, 80), 9., r.randf_range(8.4, 9.6), {depth = .7, flow = "frost", v = 18.5 + 4. * dif()}, turn(.6))
+
+func _narrows() -> void:
+	wild("narrows", 66, 8., 6., {depth = .7, flow = "frost", v = 18. + 4. * dif(), opt = {g = .9}}, turn(.45))
+
+func _split() -> void:
+	wild("split", 70, 7., 9.6, {depth = .7, flow = "frost", v = 18.5 + 4. * dif()}, turn(.2))
+
+func _icefall() -> void:
+	_open(wild("falls", 66, r.randf_range(8., 11.), 10., {depth = .7, flow = "frost", v = 19., opt = {a = 16., b = 25., g = .4}}, 0., "gap"))
+
+func _track(kind: String, L: int, o := {}, tr := 0.) -> void:
+	o.thru = thru
+	wild(kind, L, 1.2, 8.6, {depth = .10, flow = "rail", v = 17.5 + 5. * dif(), opt = o}, tr)
+
+func _line() -> void:
+	_track("line", r.randi_range(74, 92), {}, turn(.4))
+
+func _station() -> void:
+	_track("station", 80)
+
+func _crossing() -> void:
+	_track("crossing", 56, {mid = float(W.T.end()) + 34.})
+
+func _trestle() -> void:
+	_track("trestle", 70)
+
+func _railtunnel() -> void:
+	pw = 8.6
+	put("railtunnel", 60, 1., turn(.2), {hw0 = 8.6, hw1 = 8.6, depth = .10, flow = "rail", v = 18.5 + 5. * dif(), dark = .85, sky0 = .12, sky1 = .12, ceil = 7.8, opt = {thru = thru}})
+
+func _dunes() -> void:
+	wild("dunes", r.randi_range(66, 80), 3., r.randf_range(8.6, 10.), {depth = .6, flow = "canyon", v = 18. + 4.5 * dif()}, turn(.6))
+
+func _ruins() -> void:
+	wild("ruins", 76, 2.5, 9., {depth = .6, flow = "canyon", v = 18. + 4. * dif()}, turn(.2))
+
+func _pillars() -> void:
+	wild("pillars", 72, 3., 9., {depth = .6, flow = "canyon", v = 18. + 4.5 * dif()}, turn(.4))
+
+func _sandgorge() -> void:
+	wild("gorge", 70, 6., 7.2, {depth = .7, flow = "canyon", v = 19. + 4. * dif(), opt = {g = .9}}, turn(.5))
+
 func _leave() -> void:
 	bag = []
 	var from := zone
@@ -141,6 +222,8 @@ func _leave() -> void:
 	_enter(to)
 
 func _enter(z: int) -> void:
+	stormy = false
+	thru = 1 if r.randf() < .5 else (0 if r.randf() < .5 else 2)
 	match z:
 		0:
 			_roof(50, {tpl = "open"})
@@ -158,6 +241,8 @@ func _enter(z: int) -> void:
 		_:
 			pw = 6.
 			wild("outfall", 30, 2., 9., {depth = .8, flow = FL[z]})
+			if z == 10:
+				pw = 6.
 			if z == 6:
 				wild("mouth", 60, 1., 10., {depth = .9, flow = "tide", opt = {rise = -1.}})
 
@@ -196,7 +281,7 @@ func _arena() -> void:
 			6:
 				_sea(l, true)
 			_:
-				wild("reach", l, 2.2, 10., {depth = .8, flow = FL[zone], v = 17.5 + 4. * dif(), opt = {bare = e[0] in ["colossus", "strike"]}}, turn(.28))
+				wild("reach", l, 2.2, 10., {depth = .8 if zone < 11 else .6, flow = FL[zone], v = 17.5 + 4. * dif(), opt = {bare = e[0] in ["colossus", "strike"]}}, turn(.28))
 	sky = SKY.get(e[0], 0.)
 
 func _sea(L := 0, calm := false) -> void:
