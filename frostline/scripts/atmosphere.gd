@@ -15,7 +15,7 @@ var flash := 0.
 var flash_t := 4.
 var birds: MultiMeshInstance3D
 var bird_a := 0.
-const AMOUNT := {snow = 1100, leaves = 60, sand = 260, spores = 90, embers = 150, rain = 1100, dust = 40}
+const AMOUNT := {snow = 1100, leaves = 60, sand = 260, spores = 90, embers = 150, rain = 1600, dust = 40}
 const RIDGE := [0, 1, 2, 3, 4, 5, 6]
 
 func _ready() -> void:
@@ -76,7 +76,7 @@ func _weather(k: String) -> void:
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	m.emission_box_extents = {snow = Vector3(12, 7, 24), rain = Vector3(9, 6, 16)}.get(k, Vector3(17, 11, 34))
 	m.spread = 12. if k == "rain" else 25.
-	var cols: Array = {snow = [Color(.95, .97, 1, .9), Vector3(-3, -5, 0)], leaves = [Color(.42, .34, .12, 1), Vector3(1.5, -2, 0)], sand = [Color(.80, .64, .44, .16), Vector3(9, -.3, 2)], spores = [Color(.55, .95, .85, .55), Vector3(0, .8, 0)], embers = [Color(1, .5, .12, .95), Vector3(1, 3, 0)], rain = [Color(.78, .85, .93, .42), Vector3(-3, -27, 0)], dust = [Color(.70, .58, .42, .07), Vector3(2.5, .2, 0)]}[k]
+	var cols: Array = {snow = [Color(.95, .97, 1, .9), Vector3(-3, -5, 0)], leaves = [Color(.42, .34, .12, 1), Vector3(1.5, -2, 0)], sand = [Color(.80, .64, .44, .16), Vector3(9, -.3, 2)], spores = [Color(.55, .95, .85, .55), Vector3(0, .8, 0)], embers = [Color(1, .5, .12, .95), Vector3(1, 3, 0)], rain = [Color(.74, .81, .90, .26), Vector3(-3, -27, 0)], dust = [Color(.70, .58, .42, .07), Vector3(2.5, .2, 0)]}[k]
 	m.direction = cols[1].normalized()
 	m.initial_velocity_min = cols[1].length() * .7
 	m.initial_velocity_max = cols[1].length() * 1.3
@@ -95,7 +95,7 @@ func _weather(k: String) -> void:
 	if k == "rain":
 		m.spread = 2.
 		var q := QuadMesh.new()
-		q.size = Vector2(.034, 1.7)
+		q.size = Vector2(.011, .95)
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
