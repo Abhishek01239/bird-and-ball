@@ -118,15 +118,18 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 			var s := c.r.randf_range(q.s0, q.s1)
 			var u := (s - q.s0) / L
 			var g := lerpf(q.opt.get("g0", 0.), q.opt.get("g", 0.), smoothstep(0., .3, u))
-			var o := c.r.randf_range(-.3, 1.6)
 			var sc := c.r.randf_range(.6, 1.7)
 			var t := c.r.randf_range(.75, 1.15)
-			c.inst(Q.stones[c.r.randi() % (Q.stones as Array).size()], place(c, s, e, o + extra, g, sc, -.3 * sc), Color(t, t, t))
+			var key: String = Q.stones[c.r.randi() % (Q.stones as Array).size()]
+			# shore stones keep their whole width out of the channel
+			var A: AABB = ZoneFar.box[key]
+			var o := c.r.randf_range(-.3, 1.6) + maxf(A.size.x, A.size.z) * .5 * sc - .3
+			c.inst(key, place(c, s, e, o + extra, g, sc, -.3 * sc), Color(t, t, t))
 		for i in int(L * (.50 if g_of(q) < .7 else .34) * dens * Q.td):
 			var s := c.r.randf_range(q.s0, q.s1)
 			var u := (s - q.s0) / L
 			var g := lerpf(q.opt.get("g0", 0.), q.opt.get("g", 0.), smoothstep(0., .3, u))
-			var o := 3.6 + 34. * pow(c.r.randf(), 1.7) if g < .5 else 12. + c.r.randf() * 26.
+			var o := 3.8 + 34. * pow(c.r.randf(), 1.7) if g < .5 else 12. + c.r.randf() * 26.
 			var key: String = Q.trees[c.r.randi() % (Q.trees as Array).size()]
 			c.inst(key, place(c, s, e, o + extra, g, c.r.randf_range(.7, 1.2), -.25), K)
 		if c.lod > 0:
@@ -171,6 +174,11 @@ static func portal_back(c: WorldGen.Ctx) -> void:
 		c.o.box("conc", c.at(q.s0 + .3, e * (q.hw0 + 6.)), Vector3(12., 9., .6), Color(.9, .9, .9), .6)
 
 static func rock(c: WorldGen.Ctx, s: float, x: float, sc: float) -> void:
+	var spot := Guard.fit(c, s, x, .62 * sc, .68 * sc, 0, 1.05 * sc, 5.)
+	if is_nan(spot.x):
+		return
+	s = spot.x
+	x = spot.y
 	var L: Array = ZoneFar.BK[c.sec.zone if ZoneFar.BK.has(c.sec.zone) else 2].stones
 	var key: String = L[c.r.randi() % L.size()]
 	var A: AABB = ZoneFar.box[key]
@@ -227,6 +235,9 @@ static func ledge(c: WorldGen.Ctx, s: float, x: float, w: float, l: float, h0: f
 			B.ix.append_array([i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2])
 
 static func log_over(c: WorldGen.Ctx, s: float, x: float) -> void:
+	var spot := Guard.fit(c, s, x, .35, 5.6, WorldGen.LOWBAR, 1.95, 0.)
+	if is_nan(spot.x):
+		return
 	# fallen trunk spanning the channel: duck below it
 	var g := c.o
 	var P := []
@@ -237,42 +248,106 @@ static func log_over(c: WorldGen.Ctx, s: float, x: float) -> void:
 		g.tube("planks", [P[1 + i * 2], P[1 + i * 2] + Vector3(sin(i * 2.) * .5, .8 + .2 * i, cos(i * 3.) * .5)], .07, 5, Color(.5, .42, .35))
 	c.solid(s - .35, s + .35, x - 5.6, x + 5.6, 1.95, 1.95, WorldGen.LOWBAR, 1.08)
 
+## a trunk lying in the water: hop it, or steer for the open end
+static func low_log(c: WorldGen.Ctx, s: float, x: float, half: float) -> bool:
+	var spot := Guard.fit(c, s, x, .5, half, 0, .92, 2.)
+	if is_nan(spot.x):
+		return false
+	s = spot.x
+	x = spot.y
+	var P := []
+	var n := int(half * 1.6) + 2
+	for i in n + 1:
+		var u := lerpf(-half, half, float(i) / n)
+		P.append(c.at(s + sin(u * .7) * .12, x + u, .44 + .04 * sin(u * 1.9)).origin)
+	c.o.tube("planks", P, .46, 11, Color(.62, .52, .42))
+	for e in [-1., 1.]:
+		var o: Vector3 = P[0 if e < 0. else n]
+		c.o.lathe("planks", Transform3D(c.at(s, x).basis * Basis(Vector3.BACK, -e * PI * .5), o), [Vector2(.46, 0), Vector2(.40, .03), Vector2(0, .035)], 11, Color(1.2, 1., .75))
+	for i in 3:
+		var o: Vector3 = P[1 + i * maxi(1, (n - 2) / 2) if i < 2 else n - 1]
+		c.o.tube("planks", [o, o + c.at(s, 0.).basis * Vector3(sin(i * 2.4) * .5, .75 + .15 * i, -.25)], .06, 5, Color(.5, .42, .35))
+	if c.sec.zone in [4, 9]:
+		c.o.box("snow", c.at(s, x, .84), Vector3(half * 1.8, .14, .5), K, 1.)
+	c.solid(s - .5, s + .5, x - half, x + half, .92, .92)
+	return true
+
 static func rocks(c: WorldGen.Ctx) -> void:
 	var q := c.sec
 	var u := 12.
-	var k := q.sd % 5
 	var m := 1. if q.sd % 2 else -1.
 	var hw := q.hw0
+	# the pool of patterns grows with difficulty; nothing repeats back to back
+	var deck := [0, 1, 2, 3, 4, 6]
+	if q.dif > .12:
+		deck.append_array([5, 7])
+	if q.dif > .4:
+		deck.append_array([8, 5])
+	var k0 := -1
 	while u < q.s1 - q.s0 - 7.:
 		var s := q.s0 + u
 		hw = q.hw(s)
-		match k % 5:
+		var k: int = deck[c.r.randi() % deck.size()]
+		if k == k0:
+			k = deck[(deck.find(k) + 1) % deck.size()]
+		k0 = k
+		var need := 0. ## extra length this pattern takes
+		match k:
 			0:
 				rock(c, s, m * hw * .42, c.r.randf_range(1.5, 2.2))
-				rock(c, s + 4., -m * hw * .55, c.r.randf_range(1.1, 1.6))
+				rock(c, s + 5., -m * hw * .55, c.r.randf_range(1.1, 1.6))
 				Zones.ducks(c, s - 1., -m * .5, 5)
 			1:
 				log_over(c, s, m * 1.5)
 				Zones.ducks(c, s - 5., m * .8, 4)
 			2:
 				# sloping slab, the river's own ramp
-				var x := -m * hw * .3
-				ledge(c, s, x, 4.2, 5.4, -.1, 1.25)
-				c.solid(s - 2.7, s + 2.7, x - 2.1, x + 2.1, -.1, 1.25, WorldGen.KICK)
-				Zones.arc(c, s + 2.4, x, 6, 1.6, 13., true)
-				rock(c, s + 5., x + .3, 1.3)
+				var at := Guard.fit(c, s, -m * hw * .3, 2.7, 2.1, WorldGen.KICK, 1.25, 3.)
+				if not is_nan(at.x):
+					s = at.x
+					var x := at.y
+					ledge(c, s, x, 4.2, 5.4, -.1, 1.25)
+					c.solid(s - 2.7, s + 2.7, x - 2.1, x + 2.1, -.1, 1.25, WorldGen.KICK)
+					Zones.arc(c, s + 2.4, x, 6, 1.6, 13., true)
+					rock(c, s + 5., x + .3, 1.3)
+					need = 5.
 			3:
 				q.lanes.append([s - 8., s + 14., -m * 1. - 1.7, -m * 1. + 1.7, 8.])
 				rock(c, s, m * hw * .55, 1.7)
 				rock(c, s + 5.5, -m * hw * .72, 1.4)
 				Zones.ducks(c, s, -m * 1., 6)
 			4:
-				for i in 3:
-					ZoneCity.floaty(c, ["crate", "drumred", "tyre"][i], s + i * 2., c.r.randf_range(-hw * .7, hw * .7))
 				rock(c, s + 3., 0., 1.25)
-		k += 1
+				for i in 3:
+					ZoneCity.floaty(c, ["crate", "drumred", "tyre"][i] if not q.zone in [5, 7, 8, 11] else "crate", s + i * 2., c.r.randf_range(-hw * .7, hw * .7))
+			5:
+				# gate of three: two ways through, the narrower one pays
+				rock(c, s, 0. + m * .8, 1.5)
+				rock(c, s + .4, -hw * .86, 1.7)
+				rock(c, s - .3, hw * .86, 1.6)
+				Zones.ducks(c, s - 4., m * hw * .52, 6, 0., 2.4)
+			6:
+				# trunk across all but one side
+				var half := (hw * 2. - 3.4) * .5
+				if low_log(c, s, m * (hw - half), half):
+					Zones.arc(c, s - 4., m * 1.2, 5, 1.1, 9.)
+					Zones.ducks(c, s - 4., -m * (hw - 1.6), 3)
+			7:
+				# slalom
+				for i in 3:
+					rock(c, s + i * 7.5, (m if i % 2 else -m) * hw * .30, 1.35)
+				for i in 3:
+					Zones.ducks(c, s - 1. + i * 7.5, (-m if i % 2 else m) * hw * .38, 2, 0., 2.6)
+				need = 13.
+			8:
+				# slide, then hop
+				log_over(c, s, 0.)
+				var half := (hw * 2. - 3.4) * .5
+				low_log(c, s + Zones.step(q) * .95, -m * (hw - half), half)
+				Zones.ducks(c, s - 4., m * .5, 4)
+				need = Zones.step(q) * .8
 		m = -m if c.r.randf() < .7 else m
-		u += lerpf(16., 11., q.dif)
+		u += Zones.step(q) + need
 
 static func gorge(c: WorldGen.Ctx) -> void:
 	var q := c.sec
@@ -349,7 +424,7 @@ static func bridge(c: WorldGen.Ctx) -> void:
 	c.o.wedge("planks", c.at(r, -2.8), Vector2(3.6, 5.), -.1, 1.2, K)
 	c.solid(r - 2.5, r + 2.5, -4.6, -1., -.1, 1.2, WorldGen.KICK)
 	Zones.arc(c, r + 2., -2.8, 6, 1.8, 13., true)
-	log_over(c, r + 9., 3.4)
+	log_over(c, r + 9., 5.4)
 	rock(c, q.s0 + 10., -4.6, 1.6)
 
 # ------------------------------------------------------------ ironworks
@@ -486,7 +561,7 @@ static func canal(c: WorldGen.Ctx) -> void:
 				q.falls.append(s + 3.)
 		k += 1
 		m = -m
-		u += lerpf(17., 12.5, q.dif)
+		u += Zones.step(q)
 
 static func hall(c: WorldGen.Ctx) -> void:
 	var q := c.sec
@@ -604,6 +679,9 @@ static func mill(c: WorldGen.Ctx) -> void:
 
 # ------------------------------------------------------------ frost
 static func fence(c: WorldGen.Ctx, s: float, x: float) -> void:
+	var spot := Guard.fit(c, s, x, .2, 1.45, WorldGen.SOFT, .95, 0.)
+	if is_nan(spot.x):
+		return
 	var b := c.solid(s - .2, s + .2, x - 1.5, x + 1.5, .95, .95, WorldGen.SOFT)
 	b.tag = "fence"
 	var g := Geo.new()
@@ -615,6 +693,11 @@ static func fence(c: WorldGen.Ctx, s: float, x: float) -> void:
 	c.dyn.append([b, g, c.at(s, x)])
 
 static func hay(c: WorldGen.Ctx, s: float, x: float) -> void:
+	var spot := Guard.fit(c, s, x, .75, .75, 0, 1.55, 3.)
+	if is_nan(spot.x):
+		return
+	s = spot.x
+	x = spot.y
 	c.o.lathe("planks", c.at(s, x, .75) * Transform3D(Basis(Vector3.BACK, PI * .5), Vector3(.7, 0, 0)), [Vector2(0, 0), Vector2(.72, 0), Vector2(.8, .1), Vector2(.8, 1.3), Vector2(.72, 1.4), Vector2(0, 1.4)], 18, Color(1.15, .95, .55))
 	c.o.box("snow", c.at(s, x, 1.44), Vector3(1.2, .13, .8), K, 1.)
 	c.solid(s - .75, s + .75, x - .75, x + .75, 1.55, 1.55)
@@ -638,15 +721,18 @@ static func valley(c: WorldGen.Ctx) -> void:
 					fence(c, s, -5.4 + i * 3.6)
 				Zones.ducks(c, s + 3., m * 2., 5)
 			1:
+				c.piece()
 				hay(c, s, m * 3.4)
 				hay(c, s + .4, m * 5.4)
+				c.end()
 				hay(c, s + 4., -m * 4.4)
 				Zones.ducks(c, s - 2., -m * .5, 5)
 			2:
 				# snow-packed ramp with chevrons
-				Zones.kick(c, s, -m * 2., 3.6, 1.25)
-				Zones.arc(c, s + 1.5, -m * 2., 7, 1.9, 14., true)
-				hay(c, s + 5., -m * 2.)
+				var kx := Zones.kick(c, s, -m * 2., 3.6, 1.25)
+				Zones.arc(c, s + 1.5, kx, 7, 1.9, 14., true)
+				if not is_nan(kx):
+					hay(c, s + 5., kx)
 			3:
 				rock(c, s, m * 2.6, 1.9)
 				rock(c, s + 6., -m * 4.6, 1.5)
@@ -654,12 +740,13 @@ static func valley(c: WorldGen.Ctx) -> void:
 				Zones.ducks(c, s, -m * 1.4, 6)
 			4:
 				# ice sheet lifted by the current: ride over it
-				c.o.wedge("snow", c.at(s, m * 1.), Vector2(5., 6.), -.1, .9, Color(.75, .88, 1.))
-				c.solid(s - 3., s + 3., m - 2.5, m + 2.5, -.1, .9, WorldGen.KICK)
-				log_over(c, s + 12., 0.) if u < q.s1 - q.s0 - 22. else null
+				var ix := Guard.fit(c, s, m, 3., 2.5, WorldGen.KICK, .9, 3.)
+				if not is_nan(ix.x):
+					c.o.wedge("snow", c.at(ix.x, ix.y), Vector2(5., 6.), -.1, .9, Color(.75, .88, 1.))
+					c.solid(ix.x - 3., ix.x + 3., ix.y - 2.5, ix.y + 2.5, -.1, .9, WorldGen.KICK)
 		k += 1
 		m = -m
-		u += lerpf(16., 12., q.dif)
+		u += Zones.step(q)
 
 static func barn(c: WorldGen.Ctx) -> void:
 	var q := c.sec
@@ -711,8 +798,10 @@ static func barn(c: WorldGen.Ctx) -> void:
 		var T := c.at(q.s0 + 8. + i * 13., 0., 4.7)
 		c.i.ball("glow", Transform3D(Basis().scaled(Vector3.ONE * .13), T.origin), 10, 7, Color(1., .72, .4))
 		q.lamps.append([T.origin - Vector3(0, .4, 0), Color(1., .74, .46), 3.8, 12.])
+	c.piece()
 	hay(c, q.s0 + 11., 3.9)
 	hay(c, q.s0 + 12.6, 3.9)
+	c.end()
 	hay(c, q.s0 + 19., -3.8)
 	Zones.kick(c, q.s0 + 24., 1., 3., 1.05)
 	Zones.arc(c, q.s0 + 25.5, 1., 5, 1.4, 11., true)

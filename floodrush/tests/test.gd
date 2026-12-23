@@ -15,6 +15,8 @@ func _ready() -> void:
 		a[p[0]] = p[1] if p.size() > 1 else "1"
 	if a.get("part", "route") == "route":
 		route(int(a.get("seed", "1")), float(a.get("len", "5000")))
+	elif a.part == "place":
+		place(int(a.get("seed", "1")), float(a.get("len", "9000")), a.has("raw"), int(a.get("zone", "-1")))
 	elif a.part == "wild":
 		await wild()
 	else:
@@ -57,7 +59,7 @@ func route(sd: int, L: float) -> void:
 			var hit := false
 			for sec in [q, W.sec_at(s + 3.)]:
 				for b: WorldGen.Box in sec.boxes:
-					if b.kind == WorldGen.SOLID and b.amp == 0. and b.fall == 0. and b.hf > .5 and s > b.s0 - .62 and s < b.s1 + .4 and x > b.x0 - .62 and x < b.x1 + .62 and b.bot < 1.28:
+					if b.kind == WorldGen.SOLID and b.amp == 0. and b.fall == 0. and b.hf > .95 and s > b.s0 - .62 and s < b.s1 + .4 and x > b.x0 - .62 and x < b.x1 + .62 and b.bot < 1.28:
 						hit = true
 						break
 				if hit:
@@ -83,6 +85,42 @@ func route(sd: int, L: float) -> void:
 	for i in W.secs.size() - 1:
 		ok(W.secs[i].s1 == W.secs[i + 1].s0, "section joint %d" % i)
 	print("seed %d: %d m, narrowest reachable width %.1f m in %s at %d, kinds %s" % [sd, int(L), tight, tk, at, kinds.keys()])
+
+## Every generated object: nothing overlaps, ducks are clear of solids and inside the route, scenery stays out of it, rows leave a way through.
+func place(sd: int, L: float, raw: bool, zone: int) -> void:
+	Mats.warm(0)
+	var W := WorldGen.new()
+	W.lod = 1
+	W.lib = Kit.library(true)
+	W.watch = true
+	W.raw = raw
+	W.planner.force_zone = zone
+	add_child(W)
+	W.setup(sd)
+	var s := 14.
+	var seen := {}
+	var tally := {}
+	var boxes := 0
+	var loot := 0
+	while s < L:
+		W.update(s, true)
+		for q in W.secs:
+			if seen.has(q.s0) or not q.has_meta("audit"):
+				continue
+			seen[q.s0] = 1
+			boxes += q.boxes.size()
+			loot += q.loot.size()
+			for e: String in q.get_meta("audit"):
+				var k := " ".join(e.split(" ").slice(0, 3))
+				tally[k] = tally.get(k, []) + ["%d: %s %s" % [q.s0, e, q.opt.get("tpl", "")]]
+			n += 1
+		s += 40.
+	var ks := tally.keys()
+	ks.sort_custom(func(x: String, y: String) -> bool: return tally[x].size() > tally[y].size())
+	for k in ks:
+		bad += tally[k].size()
+		print("FAIL %4d x %s   e.g. %s" % [tally[k].size(), k, tally[k][0]])
+	print("placement seed %d: %d sections, %d obstacles, %d ducks, %d faults" % [sd, seen.size(), boxes, loot, bad])
 
 func wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout

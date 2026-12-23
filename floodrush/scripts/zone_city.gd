@@ -89,12 +89,23 @@ static func cross(c: WorldGen.Ctx, s: float, x0: float, x1: float, h: float, mat
 	c.solid(s - .3, s + .3, x0, x1, h + .1, h + .1)
 
 static func stack(c: WorldGen.Ctx, s: float, x: float, w: float, d: float, h: float, n: int) -> void:
+	var at := Guard.fit(c, s, x, d * .5 + .1, w * .5 + .1, 0, h, 3.)
+	if is_nan(at.x):
+		return
+	s = at.x
+	x = at.y
 	Kit.chimney(c.o, c.at(s, x), w, d, h, n, c.lod > 0, c.r, ["brick", "brick2"][c.r.randi() % 2])
 	c.solid(s - d * .5, s + d * .5, x - w * .5, x + w * .5, h, h)
 
-static func hatch(c: WorldGen.Ctx, s: float, x: float, w: float, l: float, hf: float, hb: float) -> void:
+static func hatch(c: WorldGen.Ctx, s: float, x: float, w: float, l: float, hf: float, hb: float) -> float:
+	var at := Guard.fit(c, s, x, l * .5, w * .5, WorldGen.KICK, hb, 3.)
+	if is_nan(at.x):
+		return NAN
+	s = at.x
+	x = at.y
 	Kit.hatch(c.o, c.at(s, x), w, l, hf, hb, c.r.randf() < .5)
 	c.solid(s - l * .5, s + l * .5, x - w * .5, x + w * .5, hf, hb)
+	return x
 
 static func bits(c: WorldGen.Ctx, s0: float, s1: float, n: int, xs: Array) -> void:
 	for i in n:
@@ -143,8 +154,7 @@ static func call_tpl(c: WorldGen.Ctx, t: String) -> void:
 			stack(c, P.call(.74), -5.6 * m, 3.2, 1.4, 4.2, 6)
 			if d > .25:
 				stack(c, P.call(.80), 3.8 * m, 2.6, 1.2, 3.0, 5)
-			hatch(c, P.call(.60), -1.6 * m, 4.2, 4.4, .25, 1.2)
-			Zones.arc(c, P.call(.60) + 2., -1.6 * m, 5, 1.2, 11.)
+			Zones.arc(c, P.call(.60) + 2., hatch(c, P.call(.60), -1.6 * m, 4.2, 4.4, .25, 1.2), 5, 1.2, 11.)
 			Zones.pebbles(c, P.call(.33), 8.4 * m)
 			Zones.ducks(c, P.call(.10), 3. * m, 5, 0.)
 			Zones.ducks(c, P.call(.38), -2.6 * m, 4, -.5 * m)
@@ -170,8 +180,7 @@ static func call_tpl(c: WorldGen.Ctx, t: String) -> void:
 			cross(c, P.call(.62), -12., x2 - g * .5, 1.35, "stone")
 			cross(c, P.call(.62), x2 + g * .5, 12., 1.35, "stone")
 			if d < .5 or c.r.randf() < .5:
-				Zones.kick(c, P.call(.62) - 3.6, 4.6 * m)
-				Zones.arc(c, P.call(.62) - 2., 4.6 * m, 5, 1.8, 13., true)
+				Zones.arc(c, P.call(.62) - 2., Zones.kick(c, P.call(.62) - 3.6, 4.6 * m), 5, 1.8, 13., true)
 			Zones.ducks(c, P.call(.20), x1, 5)
 			Zones.ducks(c, P.call(.56), x2, 5)
 			stack(c, P.call(.84), 1.5 * m, 4.4, 1.4, 3.3, 8)
@@ -185,8 +194,7 @@ static func call_tpl(c: WorldGen.Ctx, t: String) -> void:
 					Kit.plant(c.o, c.at(s, x), 4.2, 1.5, 1.8)
 					c.solid(s - .9, s + .9, x - 2.1, x + 2.1, 1.6, 1.6)
 				else:
-					hatch(c, s, x, 3.8, 3.8, .35, .9 + c.r.randf() * .7)
-					Zones.arc(c, s + 2., x, 4, 1., 9.)
+					Zones.arc(c, s + 2., hatch(c, s, x, 3.8, 3.8, .35, .9 + c.r.randf() * .7), 4, 1., 9.)
 			for i in 9:
 				Zones.soft(c, ["cone", "wheelie", "grit", "cone", "drumred", "tote"][i % 6], P.call(.08 + i * .1), c.r.randf_range(-9.5, 9.5), .34 if i % 6 != 2 else .55, .7, c.r.randf() * 3.)
 			Zones.kick(c, P.call(.86), -2.4 * m)
@@ -578,10 +586,15 @@ static func street(c: WorldGen.Ctx) -> void:
 				c.solid(s - .2, s + .7, x - 6., x + 6., 1.9, 1.9, WorldGen.LOWBAR, 1.0)
 				Zones.ducks(c, s - 5., x, 4)
 		k += 1
-		u += lerpf(19., 14., q.dif)
+		u += Zones.step(q) * 1.15
 	q.lanes.append([q.s0 + 20., q.s0 + 50., -1.8, 1.8, 6.])
 
 static func car(c: WorldGen.Ctx, s: float, x: float, a: float) -> void:
+	var at := Guard.fit(c, s, x, 2.1 * absf(cos(a)) + .9 * absf(sin(a)), .9 * absf(cos(a)) + 2.1 * absf(sin(a)), 0, .85, 4.)
+	if is_nan(at.x):
+		return
+	s = at.x
+	x = at.y
 	var T := c.at(s, x, -.42, a)
 	T.basis = T.basis * Basis(Vector3.RIGHT, .05)
 	c.inst("car%d" % (c.r.randi() % 5), T)
@@ -590,6 +603,11 @@ static func car(c: WorldGen.Ctx, s: float, x: float, a: float) -> void:
 	c.solid(s - l, s + l, x - w, x + w, .85, .85)
 
 static func floaty(c: WorldGen.Ctx, key: String, s: float, x: float) -> void:
+	var at := Guard.fit(c, s, x, .4, .4, WorldGen.SOFT, .5, 6.)
+	if is_nan(at.x):
+		return
+	s = at.x
+	x = at.y
 	var b := c.solid(s - .4, s + .4, x - .4, x + .4, .5, .5, WorldGen.SOFT)
 	b.tag = key
 	b.amp = .001
@@ -688,12 +706,13 @@ static func tunnel(c: WorldGen.Ctx) -> void:
 				for j in 3:
 					floaty(c, ["drumred", "crate", "tyre"][j], s + 2. + j * 2.4, c.r.randf_range(-3., 3.))
 			3:
-				Zones.kick(c, s, m * 1.6, 2.8, 1.)
-				Zones.arc(c, s + 1.6, m * 1.6, 5, 1.1, 11., true)
-				c.i.box("conc", c.at(s + 4.4, m * 1.6, -.5), Vector3(3.2, 1.2, 1.2), Color(1, 1, 1, .05), .6)
-				c.solid(s + 3.8, s + 5., m * 1.6 - 1.6, m * 1.6 + 1.6, .7, .7)
+				var x := Zones.kick(c, s, m * 1.6, 2.8, 1.)
+				if not is_nan(x):
+					Zones.arc(c, s + 1.6, x, 5, 1.1, 11., true)
+					c.i.box("conc", c.at(s + 4.4, x, -.5), Vector3(3.2, 1.2, 1.2), Color(1, 1, 1, .05), .6)
+					c.solid(s + 3.8, s + 5., x - 1.6, x + 1.6, .7, .7)
 		k += 1
-		u += lerpf(17., 12.5, q.dif)
+		u += Zones.step(q)
 
 static func low_pipe(c: WorldGen.Ctx, s: float, hw: float) -> void:
 	c.i.tube("rust", [c.at(s, -hw - .7, 1.55).origin, c.at(s, hw + .7, 1.55).origin], .42, 12, Color(.9, .85, .8, .06))
@@ -714,12 +733,15 @@ static func fork(c: WorldGen.Ctx) -> void:
 		var T := c.at(z, 0.) if z == a else c.at(z, 0., 0., PI)
 		c.i.box("sewer", T * Kit.O(0, 4.2, -.3), Vector3(19., 4., .4), Color(1, 1, 1, .04), .8, "", 63)
 	c.i.box("stone", c.at(a + .4, 0., -1.), Vector3(2.8, 6., 1.2), Color(.85, .85, .85, .05), .6)
+	c.piece()
 	c.solid(a - .2, b, -1.4, 1.4, 7., 7.).gate = 4.9 if q.sd % 2 else -4.9
 	var m := 1. if q.sd % 2 else -1.
 	# calm side: ducks. fast side: strong current, obstacles, golden duck
 	Zones.ducks(c, a + 2., m * 4.9, 11, 0., 3.2)
 	q.lanes.append([a - 6., b, minf(-m * 1.4, -m * 8.4), maxf(-m * 1.4, -m * 8.4), 8.])
+	c.grp = q.boxes[-1].grp
 	low_half(c, a + 12., -m * 4.9)
+	c.end()
 	Zones.kick(c, a + 22., -m * 4.9, 3., 1.)
 	Zones.arc(c, a + 23.5, -m * 4.9, 5, 1.2, 12., true)
 	c.sec.loot.append([b - 3., -m * 4.9, .5, 1, null])

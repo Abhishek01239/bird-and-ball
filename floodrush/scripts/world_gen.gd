@@ -27,6 +27,8 @@ class Box:
 	var bob := 0.
 	var fall := 0. ## metres still to drop before it lands in the route
 	var arm := 0. ## half length of a rotating barrier
+	var grp := 0 ## parts of one designed piece may touch each other
+	var stop := INF ## a drifting thing comes to rest here
 
 class Sec:
 	var kind := ""
@@ -101,10 +103,18 @@ class Ctx:
 	var r := RandomNumberGenerator.new()
 	var mesh := {}
 	var lod := 2
+	var grp := 0 ## group given to new solids
 	var dyn: Array = [] ## [Box, Geo or key, local transform] things that move or break
 
 	func at(s: float, x: float, dy := 0., turn := 0.) -> Transform3D:
 		return tr.frame(s, x, tr.y(s) + dy, turn)
+
+	## everything placed until end() belongs to one piece
+	func piece() -> void:
+		grp = sec.boxes.size() + 1
+
+	func end() -> void:
+		grp = 0
 
 	func inst(key: String, T: Transform3D, col := Color.WHITE) -> void:
 		if not items.has(key):
@@ -121,6 +131,7 @@ class Ctx:
 		b.hb = hb
 		b.kind = kind
 		b.bot = bot
+		b.grp = grp
 		sec.boxes.append(b)
 		return b
 
@@ -136,6 +147,8 @@ var lib := {} ## shared meshes: key -> [near, far]
 var time := 0.
 var sun_mask := 1
 var haz: Array = [] ## live dangers from creatures: {s, x, hw, hl, top, armed}
+var watch := false ## tests: keep a list of placement faults per section
+var raw := false ## tests: skip the sweep to see what the builders produced
 var jobs: Array = [] ## scene-tree work still to do, a little every frame
 
 func setup(sd: int) -> void:
@@ -255,6 +268,10 @@ func _begin(q: Sec) -> void:
 
 func _build(c: Ctx) -> void:
 	Zones.build(c)
+	if not raw:
+		Guard.sweep(c)
+	if watch:
+		c.sec.set_meta("audit", Guard.audit(c, lib))
 	Zones.surface(c)
 	for k in [["o", c.o], ["i", c.i], ["f", c.f], ["fall", c.fall]]:
 		c.mesh[k[0]] = (k[1] as Geo).commit() if not (k[1] as Geo).b.is_empty() else null
@@ -439,7 +456,7 @@ func tick(dt: float, s: float) -> void:
 				b.x0 += nx - b.dx
 				b.x1 += nx - b.dx
 				b.dx = nx
-				if b.vs > 0. and s > b.s0 - 90.:
+				if b.vs > 0. and s > b.s0 - 90. and b.s1 < b.stop:
 					b.s0 += b.vs * dt
 					b.s1 += b.vs * dt
 				var sc := (b.s0 + b.s1) * .5

@@ -118,27 +118,52 @@ static func jet(c: WorldGen.Ctx, T: Transform3D, w: float, drop: float, v := 2.,
 			B.ix.append_array([a, a + MJ, a + 1, a + 1, a + MJ, a + MJ + 1])
 
 # ---- shared placement helpers
+## metres between obstacle rows: reaction time at this section's speed, shrinking with difficulty
+static func step(q: WorldGen.Sec) -> float:
+	return clampf(q.v * lerpf(.98, .72, q.dif), 13., 20.)
+
 static func ducks(c: WorldGen.Ctx, s: float, x: float, n := 5, dx := 0., gap := 3.2, h := .30) -> void:
+	if is_nan(x):
+		return
 	for i in n:
 		c.sec.loot.append([s + i * gap, x + dx * i, h, 0, null])
 
 static func arc(c: WorldGen.Ctx, s: float, x: float, n: int, top: float, L: float, gold := false) -> void:
+	if is_nan(x):
+		return
 	for i in n:
 		var t := (i + .5) / n
 		c.sec.loot.append([s + L * t, x, .5 + top * 4. * t * (1. - t), 2 if gold and i == n / 2 else 0, null])
 
-static func kick(c: WorldGen.Ctx, s: float, x: float, w := 3.2, h := 1.15, dy := 0.) -> void:
+## returns where the ramp really stands (NAN if there was no room), so whatever belongs to the jump can follow it
+static func kick(c: WorldGen.Ctx, s: float, x: float, w := 3.2, h := 1.15, dy := 0.) -> float:
+	var at := Guard.fit(c, s, x, 1.7, w * .5, WorldGen.KICK, h, 3.)
+	if is_nan(at.x):
+		return NAN
+	s = at.x
+	x = at.y
 	Kit.kicker(c.o if c.sec.dark < .5 else c.i, c.at(s, x, dy), w, 3.4, h)
 	var b := c.solid(s - 1.7, s + 1.7, x - w * .5, x + w * .5, .03 + dy, h + dy, WorldGen.KICK)
 	b.tag = "ramp"
+	return x
 
 static func soft(c: WorldGen.Ctx, key: String, s: float, x: float, hs: float, h: float, turn := 0., dy := 0.) -> void:
+	var at := Guard.fit(c, s, x, hs, hs, WorldGen.SOFT, h, 5.)
+	if is_nan(at.x):
+		return
+	s = at.x
+	x = at.y
 	var b := c.solid(s - hs, s + hs, x - hs, x + hs, h, h, WorldGen.SOFT)
 	b.tag = key
 	b.pha = turn
 	c.dyn.append([b, key, c.at(s, x, dy, turn)])
 
 static func pebbles(c: WorldGen.Ctx, s: float, x: float, R := 1.7, n := 70) -> void:
+	var at := Guard.fit(c, s, x, R, R, WorldGen.GRIT, .4, 5.)
+	if is_nan(at.x):
+		return
+	s = at.x
+	x = at.y
 	if c.lod == 0:
 		n = n / 2
 	for i in n:
@@ -157,11 +182,21 @@ static func tube_lamp(c: WorldGen.Ctx, T: Transform3D, col: Color, e: float, rng
 
 ## something heavy that comes down as the player approaches
 static func faller(c: WorldGen.Ctx, g: Variant, s: float, x: float, hs: float, hx: float, h: float, from: float, turn := 0.) -> void:
+	var at := Guard.fit(c, s, x, hs, hx, WorldGen.SOLID, h, 6.)
+	if is_nan(at.x):
+		return
+	s = at.x
+	x = at.y
 	var b := c.solid(s - hs, s + hs, x - hx, x + hx, h, h)
 	b.fall = from
 	c.dyn.append([b, g, c.at(s, x, 0., turn)])
 
 static func rotor(c: WorldGen.Ctx, s: float, x: float, arm: float, sp: float) -> void:
+	var at := Guard.fit(c, s, x, arm, arm, WorldGen.ROT, .95, 3.)
+	if is_nan(at.x):
+		return
+	s = at.x
+	x = at.y
 	var b := c.solid(s - .4, s + .4, x - arm, x + arm, .95, .95, WorldGen.ROT)
 	b.arm = arm
 	b.frq = sp
