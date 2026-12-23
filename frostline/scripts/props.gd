@@ -40,10 +40,73 @@ static func mat(n: String) -> ShaderMaterial:
 			P.call({rough = .3, glow = 3.2})
 		"ice":
 			P.call({rough = .12, metal = .1, glow = .9})
+		"cityconc":
+			P.call({detail = load("res://assets/ground/concrete_pavement_c.jpg"), detail_amt = .75, detail_tile = .3, rough = .82})
 		"facade":
 			m.shader = load("res://shaders/building.gdshader")
 			m.set_shader_parameter("wall", tex("concrete"))
 	mats[n] = m
+	return m
+
+## surface key of a converted scan ("L:" prefix = leaf cluster); `st` = biome styling for tint/snow/glow
+static var smats := {}
+static func smat(k: String, st: Dictionary) -> ShaderMaterial:
+	var id := k + str(st.hash())
+	if smats.has(id):
+		return smats[id]
+	var leaf := k.begins_with("L:")
+	var n := k.trim_prefix("L:")
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % ("foliage" if leaf else "scan"))
+	m.set_shader_parameter("tc", load("res://assets/scan/%s_c.%s" % [n, "webp" if leaf else "jpg"]))
+	m.set_shader_parameter("tn", load("res://assets/scan/%s_n.jpg" % n))
+	for q in st:
+		if q.begins_with("leaf_"):
+			if leaf:
+				m.set_shader_parameter(q.trim_prefix("leaf_"), st[q])
+		elif q.begins_with("wood_"):
+			if not leaf:
+				m.set_shader_parameter(q.trim_prefix("wood_"), st[q])
+		else:
+			m.set_shader_parameter(q, st[q])
+	smats[id] = m
+	return m
+
+## registers scans under a prop key: names from ScanIndex.SCAN, optional resize, styling
+static func scans(key: String, from: Array, st := {}, sc := 1., most := 99) -> void:
+	var out := []
+	var far := []
+	for f in from:
+		for e: Dictionary in ScanIndex.SCAN[f]:
+			for l in 2:
+				var src: ArrayMesh = load("res://assets/scan/%s_%d.res" % [e.n, l])
+				var ks: Array = e.lo if l else e.hi
+				var m: ArrayMesh = src.duplicate() if sc == 1. else _scaled(src, sc)
+				for i in m.get_surface_count():
+					m.surface_set_material(i, smat(ks[i], st))
+				(far if l else out).append(m)
+	# spread the choice over all source scans
+	if out.size() > most:
+		var o2 := []
+		var f2 := []
+		for i in most:
+			var j := i * out.size() / most
+			o2.append(out[j])
+			f2.append(far[j])
+		out = o2
+		far = f2
+	cache[key] = out
+	lo[key] = far
+
+static func _scaled(src: ArrayMesh, sc: float) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	for i in src.get_surface_count():
+		var A := src.surface_get_arrays(i)
+		var v: PackedVector3Array = A[Mesh.ARRAY_VERTEX]
+		for q in v.size():
+			v[q] *= sc
+		A[Mesh.ARRAY_VERTEX] = v
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 	return m
 
 static func one(b: MB, m: String) -> ArrayMesh:
@@ -60,15 +123,64 @@ static func get_lo(key: String, i: int) -> ArrayMesh:
 		_make(key)
 	var a: Array = lo.get(key, cache[key])
 	return a[absi(i) % a.size()]
-const ALL := ["pine", "snowrock", "icespire", "cabin", "icearch", "bldg", "tower", "lamp", "billboard", "skybridge", "crane", "bigtree", "fern", "ruin", "rootarch", "mossrock", "mushroom", "waterfall", "mesa", "cactus", "obelisk", "hut", "ribs", "sandrock", "deadtree", "palm", "seastack", "lighthouse", "pylonarch", "boat", "coral", "glowtree", "crystal", "island", "ringarch", "tentacle", "basalt", "lavafall", "basaltarch", "obsidian",
-	"car", "bus", "barrier", "gate", "log", "boulder", "train", "shard", "ramp", "deck", "tile", "wall", "rail", "core", "ring", "smallrock", "spikes", "trunk", "fish"]
+const ALL := ["icespire", "cabin", "icearch", "bldg", "tower", "lamp", "signal", "bench", "billboard", "skybridge", "crane", "ruin", "rootarch", "mushroom", "waterfall", "obelisk", "hut", "ribs", "lighthouse", "pylonarch", "boat", "coral", "crystal", "ringarch", "tentacle", "basalt", "lavafall", "basaltarch", "obsidian",
+	"car", "bus", "gate", "train", "shard", "ramp", "deck", "tile", "wall", "rail", "core", "ring", "spikes", "trunk", "fish"]
 
 static func warm() -> void:
-	for k in ALL:
+	for k in SCANS.keys() + ALL:
 		if not cache.has(k):
 			_make(k)
 
+## key: [scan sets, styling, scale, max variants]. Every natural object in the game is a converted real-world scan.
+static var SCANS := {
+	pine = [["fir_a", "pine_a", "fir_b", "firsap"], {top_amt = .82, leaf_gain = 1.15}, 1., 4],
+	sapling = [["firsap"], {top_amt = .8, leaf_gain = 1.15}, .42, 1],
+	snowrock = [["boulder", "mossrock"], {gray = .75, top_amt = .85, gain = 1.1}, 1., 4],
+	snowcliff = [["cliff", "mount"], {gray = .65, top_amt = .75, gain = 1.15}, 1., 3],
+	conifer = [["fir_a", "pine_a", "fir_b", "firsap"], {leaf_gain = 1.25}, 1., 4],
+	broad = [["jaca", "small", "isl_a"], {leaf_gain = 1.2}, 1., 3],
+	fern = [["fern"], {gain = 1.2, sway = .1, flutter = .02}, 1., 3],
+	herb = [["herb"], {gain = 1.1, sway = .15, flutter = .015}, 1.7, 3],
+	bush = [["shrub4", "shrub"], {gain = 1.15, sway = .12, flutter = .02}, 1.7, 3],
+	grass = [["grass"], {gain = 1.15, sway = .22, flutter = .015}, 1.5, 3],
+	tallgrass = [["tallgrass"], {gain = 1.2, sway = .18, flutter = .012}, 1.7, 2],
+	drygrass = [["grass"], {gain = 1.35, tint = Color(1, .86, .62), gray = .45, sway = .22, flutter = .015}, 1.4, 2],
+	mossrock = [["mossrock"], {top_amt = .32, top_col = Color(.20, .27, .09), gain = 1.15}, 1.1, 4],
+	fcliff = [["cliff", "mount"], {top_amt = .45, top_col = Color(.17, .24, .08), gain = 1.15}, 1., 3],
+	log = [["log"], {top_amt = .3, top_col = Color(.20, .27, .09)}, 1., 2],
+	stump = [["stump"], {}, 1.2, 1],
+	roots = [["roots"], {}, .8, 1],
+	twigs = [["twigs"], {}, 1., 2],
+	snag = [["snag"], {}, 1., 1],
+	sandrock = [["nboulder"], {gain = 1.2}, 1., 3],
+	dcliff = [["ncliff"], {gain = 1.2, tint = Color(1, .86, .74)}, 1.25, 2],
+	quiver = [["quiver2"], {gain = 1.2}, 1.25, 1],
+	rooibos = [["rooibos"], {gain = 1.3, sway = .1, flutter = .012}, 1.2, 3],
+	searsia = [["searsia"], {leaf_gain = 1.1}, 1., 1],
+	palm = [["isl_a", "isl_b"], {leaf_gain = 1.25}, 1., 2],
+	seacliff = [["ccliff"], {gain = 1.2}, 1., 2],
+	seastack = [["mount"], {gain = 1.25, tint = Color(1, .95, .86)}, .8, 1],
+	shorerock = [["crocks"], {gain = 1.2}, .7, 1],
+	xrock = [["moonrock", "nboulder"], {gray = .7, tint = Color(.95, .72, .88), gain = .95, glow_col = Color(.10, .8, .7), glow = .8}, 1., 4],
+	xcliff = [["ncliff", "mount"], {gray = .7, tint = Color(.90, .68, .82), gain = 1.0, glow_col = Color(.10, .8, .7), glow = .7}, 1.3, 3],
+	glowtree = [["isl_b", "isl_a"], {leaf_gray = .8, leaf_tint = Color(.55, 1.0, .95), leaf_gain = 1.2, leaf_glow_col = Color(.10, .75, .66), leaf_glow = .55, wood_gray = .8, wood_tint = Color(.8, .7, .85)}, 1., 2],
+	xfern = [["fern"], {gray = .8, tint = Color(.85, .55, 1.0), gain = 1.4, glow_col = Color(.45, .12, .75), glow = .8, sway = .1, flutter = .02}, 1.3, 3],
+	xgrass = [["grass"], {gray = .8, tint = Color(.55, .95, .95), gain = 1.3, glow_col = Color(.05, .6, .55), glow = .5, sway = .22, flutter = .015}, 1.6, 2],
+	boulder = [["boulder"], {gray = .85, gain = .38, glow_col = Color(1, .22, .03), glow = 1.6}, 1.1, 2],
+	ecliff = [["cliff", "ncliff"], {gray = .9, gain = .36, glow_col = Color(1, .22, .03), glow = 1.4}, 1.3, 3],
+	burnt = [["snag"], {gray = .9, gain = .22}, 1.2, 1],
+	burnttrunk = [["log", "stump"], {gray = .9, gain = .25}, 1.2, 3],
+	smallrock = [["boulder"], {gray = .85, gain = .40}, .62, 2],
+	barrier = [["barrier"], {gain = 1.2}, 1.4, 2],
+	citytree = [["small"], {leaf_gain = 1.2}, 1., 1],
+	pcar = [["ccar"], {}, 1., 1],
+	ubox = [["ubox"], {}, 1., 1],
+}
+
 static func _make(key: String) -> void:
+	if SCANS.has(key):
+		scans(key, SCANS[key][0], SCANS[key][1], SCANS[key][2], SCANS[key][3])
+		return
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(key)
 	var out := []
@@ -238,6 +350,9 @@ static func _make(key: String) -> void:
 							b.box(Vector3(0, 14 - absf(z - 4) * .45, z * 2.6 - 10.5), Vector3(.3, 1.7, .8), Color(.93, .88, .76))
 						out.append(one(b, "concrete"))
 		"bldg", "tower":
+			City.make(key, r)
+			return
+		"bldg_old":
 			for k in (8 if key == "bldg" else 5):
 				var b := MB.new()
 				var g := MB.new()
@@ -273,6 +388,29 @@ static func _make(key: String) -> void:
 				b.commit(m, mat("facade"))
 				g.commit(m, mat("glow"))
 				out.append(m)
+		"signal":
+			var b := MB.new()
+			var dk := Color(.07, .08, .08)
+			b.tube([Vector3.ZERO, Vector3(0, .35, 0)], [.22, .2], dk, 10)
+			b.tube([Vector3(0, .3, 0), Vector3(0, 6.2, 0), Vector3(-.4, 6.6, 0), Vector3(-4.6, 6.8, 0)], [.11, .09, .08, .06], dk, 8)
+			for o: Vector3 in [Vector3(-4.3, 5.75, 0), Vector3(-2.2, 5.7, 0), Vector3(-.3, 2.6, .1)]:
+				b.box(o + Vector3(0, -.05, 0), Vector3(.42, 1.15, .3), Color(.10, .11, .09))
+				for i in 3:
+					var lc: Color = [Color(.1, 1, .45, .1), Color(.25, .17, .02), Color(.25, .02, .02)][i]
+					b.ball(o + Vector3(0, .13 + i * .35, .15), Vector3(.13, .13, .05), lc, 10, 6)
+					b.box(o + Vector3(0, .27 + i * .35, .24), Vector3(.3, .03, .2), Color(.05, .05, .05))
+			out.append(one(b, "metal"))
+		"bench":
+			var b := MB.new()
+			for i in 4:
+				b.box(Vector3(0, .45, -.2 + i * .13), Vector3(1.9, .04, .1), Color(.34, .22, .13))
+			for i in 3:
+				b.box(Vector3(0, .62 + i * .14, -.27 - i * .03), Vector3(1.9, .1, .035), Color(.34, .22, .13))
+			for x in [-.8, .8]:
+				b.box(Vector3(x, 0, .15), Vector3(.06, .45, .06), Color(.1, .1, .11))
+				b.box(Vector3(x, 0, -.24), Vector3(.06, 1.0, .06), Color(.1, .1, .11))
+				b.box(Vector3(x, .42, -.05), Vector3(.05, .04, .5), Color(.1, .1, .11))
+			out.append(one(b, "wood"))
 		"lamp":
 			var b := MB.new()
 			b.tube([Vector3.ZERO, Vector3(0, 6, 0), Vector3(-.5, 7, 0), Vector3(-2.2, 7.3, 0)], [.13, .1, .08, .07], Color(.22, .23, .27), 6)

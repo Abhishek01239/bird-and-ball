@@ -2,8 +2,11 @@ class_name World extends Node3D
 ## Endless procedural world. A planner writes "beats" (obstacle patterns, routes, bridges, events) ahead of the
 ## player; worker threads turn 60 m chunks of that plan into terrain; distant chunks are recycled.
 const CHUNK := 60.0
-const ROW := 5.0
-const XS: Array[float] = [-190., -150., -118., -92., -72., -56., -44., -34., -26., -20., -15.5, -12., -10., -8.6, -7., -4., 0., 4., 7., 8.6, 10., 12., 15.5, 20., 26., 34., 44., 56., 72., 92., 118., 150., 190.]
+const ROW := 3.0
+const XS: Array[float] = [-190., -160., -134., -112., -94., -79., -66., -55., -46., -38.5, -32., -27., -23., -19.5, -16.5, -14., -12., -10.5, -9.2, -8.4, -7., -4., 0., 4., 7., 8.4, 9.2, 10.5, 12., 14., 16.5, 19.5, 23., 27., 32., 38.5, 46., 55., 66., 79., 94., 112., 134., 160., 190.]
+const WL: Array[float] = [-1.0, 0, -2.6, 0, -3., 0, -3.2]
+## ground cover: only drawn in the chunks around the rider
+const SMALL := ["fern", "herb", "grass", "tallgrass", "drygrass", "bush", "mushroom", "twigs", "rooibos", "xfern", "xgrass", "bench", "ubox"]
 const SLOTS: Array[float] = [-6., -3., 0., 3., 6.]
 const BLEND := 170.0
 
@@ -23,6 +26,7 @@ class Ob:
 	var lift := 0.0
 	var node: MeshInstance3D
 	var live := true
+	var fit := Vector2.ZERO
 	var solid := true
 	var deadly := false
 	var passed := false
@@ -31,6 +35,7 @@ class Ob:
 
 class Seg:
 	var b := 0
+	var look := ""
 	var s0 := 0.0
 	var s1 := 0.0
 
@@ -120,11 +125,14 @@ var origin := Vector2.ZERO
 var pool: Array[MeshInstance3D] = []
 var ahead := 7
 var density := 1.0
+var near_chunks := 1
 var prop_shadows := true
 var terrain_mats := {}
 var water_mats := {}
 var player_s := 0.0
 var forced_event := ""
+var forced_look := ""
+var recent_looks: Array[String] = []
 var forced_biome := -1
 var bot_hint := 99.0
 
@@ -210,6 +218,22 @@ func biome_at(s: float) -> Array:
 				return [g.b, sg[i + 1].b, smoothstep(0., 1., (s - g.s1 + BLEND) / BLEND)]
 			return [g.b, g.b, 0.0]
 	return [0, 0, 0.0]
+
+## time of day / weather names around s, blended exactly like the biome
+func look_at_s(s: float) -> Array:
+	var sg := _segs()
+	for i in range(sg.size() - 1, -1, -1):
+		if s >= sg[i].s0 or i == 0:
+			return [sg[i].look, sg[i + 1].look if i + 1 < sg.size() and s > sg[i].s1 - BLEND else sg[i].look]
+	return ["noon", "noon"]
+
+func _pick_look(b: int) -> String:
+	if forced_look != "":
+		return forced_look
+	var o: Array = Looks.OF[b]
+	if segs.is_empty():
+		return o[0]
+	return _pick_fresh(o, recent_looks, 5)
 
 func biome_id(s: float) -> int:
 	var t := biome_at(s)
@@ -312,6 +336,7 @@ func plan_speed(s: float) -> float:
 func _add_seg(b: int, s0: float) -> void:
 	var g := Seg.new()
 	g.b = b
+	g.look = _pick_look(b)
 	g.s0 = s0
 	g.s1 = s0 + rng.randf_range(850., 1250.)
 	var ns: Array[Seg] = segs.duplicate()
@@ -563,7 +588,7 @@ func _ob(s: float, x: float, key: String, vi: int, hw: float, hl: float, bot: fl
 
 func _block(s: float, x: float, b: int) -> void:
 	var o: Ob
-	var opts: Array = {0: ["icespire", "boulder", "pine"], 1: ["bus", "bus", "barrier"], 2: ["mossrock", "ruin", "deadtree"], 3: ["sandrock", "cactus", "obelisk"], 4: ["mossrock", "coral", "boat"], 5: ["crystal", "tentacle", "crystal"], 6: ["basalt", "obsidian", "boulder"]}[b]
+	var opts: Array = {0: ["snowrock", "sapling", "icespire"], 1: ["bus", "bus", "barrier"], 2: ["mossrock", "roots", "mossrock"], 3: ["sandrock", "quiver", "sandrock"], 4: ["mossrock", "boat", "mossrock"], 5: ["xrock", "tentacle", "crystal"], 6: ["basalt", "burnt", "boulder"]}[b]
 	var k: String = opts[rng.randi() % opts.size()]
 	o = _ob(s, x, k, rng.randi(), 1.15, 1., 0., 3.4)
 	o.yaw = rng.randf() * TAU
@@ -578,12 +603,22 @@ func _block(s: float, x: float, b: int) -> void:
 			o.yaw = rng.randf_range(-.7, .7)
 			o.hl = 1.8
 			o.top = 1.45
-		"boulder", "mossrock", "sandrock":
-			o.scale = 1.55
-			o.top = 2.7
-			o.hl = 1.3
-		"pine":
-			o.scale = .55
+		"boulder", "mossrock", "sandrock", "snowrock", "xrock":
+			o.yaw = PI * .5 + rng.randf_range(-.4, .4)
+			o.fit = Vector2(2.7, 2.3)
+			o.top = 2.4
+			o.hl = 1.1
+		"roots":
+			o.scale = .62
+			o.yaw = rng.randf_range(-.3, .3)
+			o.top = 1.5
+			o.hw = 1.5
+		"quiver", "burnt":
+			o.scale = .9
+			o.hw = .8
+			o.hl = .7
+		"sapling":
+			o.scale = 1.
 			o.hw = .8
 			o.hl = .8
 		"ruin":
@@ -615,6 +650,8 @@ func _block(s: float, x: float, b: int) -> void:
 func _low(s: float, x: float, b: int) -> void:
 	var k: String = ["spikes", "barrier", "log", "log", "barrier", "spikes", "smallrock"][b]
 	var o := _ob(s, x, k, 0 if b == 0 else (1 if b == 5 else rng.randi()), 1.45, .45, 0., 1.05)
+	if k == "log":
+		o.scale = .8
 	if k == "smallrock":
 		o.scale = .95
 		o.hw = 1.05
@@ -692,12 +729,13 @@ func update(ps: float, instant := false) -> void:
 			c.root.queue_free()
 			chunks.erase(i)
 		elif c.ready:
-			var near: bool = i - ci <= 1
+			var near: bool = i - ci <= near_chunks
 			if near != c.near:
 				c.near = near
 				for st in c.sets:
 					st[0].multimesh.mesh = st[1] if near else st[2]
-					st[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near and prop_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					st[0].visible = near or not st[3]
+					st[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near and prop_shadows and not st[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var vis := ps + 330.
 	for l in range(pending_obs.size() - 1, -1, -1):
 		var o := pending_obs[l]
@@ -787,6 +825,9 @@ func tick(dt: float) -> void:
 func spawn_ob(o: Ob) -> void:
 	if o.key != "":
 		o.node = _take(Props.get_mesh(o.key, o.vi))
+		if o.fit != Vector2.ZERO:
+			var bb := o.node.mesh.get_aabb().size
+			o.scale = minf(o.fit.x / maxf(bb.x, bb.z), o.fit.y * 1.25 / bb.y)
 		o.node.scale = Vector3.ONE * o.scale
 		o.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	obs.append(o)
@@ -879,6 +920,10 @@ func _build_data(c: Chunk) -> void:
 		var ox := X(s) - x0
 		var t: Array = ts[r + 1]
 		var ch := chasm(s)
+		var wl := -99.
+		var wb: int = t[1] if t[2] > .5 else t[0]
+		if Biomes.D[wb].water in [1, 2]:
+			wl = WL[wb]
 		for i in W:
 			var k := (r + 1) * W + i
 			var x := XS[i]
@@ -890,7 +935,7 @@ func _build_data(c: Chunk) -> void:
 			var dz := (H[(r + 2) * W + i] - H[r * W + i]) / (2. * ROW)
 			n.append(Vector3(-dx, 1, dz).normalized())
 			tg.append_array([1, 0, 0, 1])
-			col.append(Color(t[2], .5 + .5 * fine.get_noise_2d(s * .4, x * .5 + 77.), ch * .9, 1))
+			col.append(Color(t[2], .5 + .5 * fine.get_noise_2d(s * .4, x * .5 + 77.), ch * .9, clampf(1.2 - (H[k] - Y(s) - wl) * .8, 0., 1.) if wl > -50. else 0.))
 	for r in rows:
 		for i in W - 1:
 			var a := r * W + i
@@ -917,8 +962,9 @@ func _build_data(c: Chunk) -> void:
 		var wn := PackedVector3Array()
 		var wu := PackedVector2Array()
 		var wi := PackedInt32Array()
-		var wx := [-190., -120., -70., -40., -22., -10., 0., 10., 22., 40., 70., 120., 190.]
-		var lv: float = [-1.0, 0, -2.6, 0, -3., 0, -3.2][wt - 1]
+		var wx := [-190., -150., -120., -94., -74., -60., -50., -42., -36., -31., -27., -23.5, -20.5, -18., -16., -14., -12., -10., 0., 10., 12., 14., 16., 18., 20.5, 23.5, 27., 31., 36., 42., 50., 60., 74., 94., 120., 150., 190.]
+		var lv := WL[wt - 1]
+		var wc := PackedColorArray()
 		for r in rows + 1:
 			var s := s0 + r * ROW
 			var t: Array = ts[r + 1]
@@ -930,6 +976,7 @@ func _build_data(c: Chunk) -> void:
 			for x in wx:
 				wv.append(Vector3(X(s) - x0 + x, Y(s) + lv - (1. - k) * 14. - chasm(s) * 40., -r * ROW))
 				wn.append(Vector3.UP)
+				wc.append(Color(clampf((lv - rel_h(s, x)) / 8., 0., 1.), 0, 0))
 				wu.append(Vector2(x, r * ROW))
 		for r in rows:
 			for i in wx.size() - 1:
@@ -941,6 +988,7 @@ func _build_data(c: Chunk) -> void:
 		B[Mesh.ARRAY_VERTEX] = wv
 		B[Mesh.ARRAY_NORMAL] = wn
 		B[Mesh.ARRAY_TEX_UV] = wu
+		B[Mesh.ARRAY_COLOR] = wc
 		B[Mesh.ARRAY_INDEX] = wi
 		c.data.water = B
 		c.data.wb = wt - 1
@@ -974,56 +1022,107 @@ func _props(c: Chunk, s0: float) -> void:
 				continue
 			var g := r.randf_range(.86, 1.12)
 			put.call(key, r.randi() % nv, s, x, r.randf_range(s1, s2), -1., -sink, Color(g, g * r.randf_range(.95, 1.04), g))
+	# cluster(): plants gather in natural groups instead of an even scatter
+	var cluster := func(key: String, nv: int, groups: int, each: int, x1: float, x2: float, rad: float, s1: float, s2: float, minh := -999.) -> void:
+		for g in int(ceilf(groups * D)):
+			var cs := s0 + r.randf() * CHUNK
+			var bt := biome_at(cs)
+			if (bt[1] if r.randf() < bt[2] else bt[0]) != bb or chasm(cs) > .02:
+				continue
+			var cx := lerpf(x1, x2, pow(r.randf(), 1.5)) * (1. if r.randf() < .5 else -1.)
+			var vi := r.randi() % nv
+			for q in each:
+				var s := clampf(cs + r.randfn(0, rad), s0, s0 + CHUNK - .1)
+				var x := cx + r.randfn(0, rad)
+				if absf(x) < x1 * .96 or rel_h(s, x) < minh:
+					continue
+				var t := r.randf_range(.78, 1.15)
+				put.call(key, vi if r.randf() < .7 else r.randi() % nv, s, x, r.randf_range(s1, s2), -1., -.03, Color(t * r.randf_range(.95, 1.08), t, t * .95))
+	# cliffs stand with their open back against the slope and face the track
+	var cliff := func(key: String, nv: int, cnt: int, x1: float, x2: float, s1: float, s2: float, sink: float) -> void:
+		for i in cnt:
+			var s := s0 + r.randf() * CHUNK
+			if chasm(s) > .02 or biome_id(s) != bb:
+				continue
+			var sd := 1. if r.randf() < .5 else -1.
+			var g := r.randf_range(.88, 1.1)
+			put.call(key, r.randi() % nv, s, sd * r.randf_range(x1, x2), r.randf_range(s1, s2), -sd * PI * .5 + r.randf_range(-.35, .35) + TAU, -sink, Color(g, g, g))
 	match bb:
 		Biomes.FROZEN:
-			scatter.call("pine", 3, 52, 12.5, 120., .7, 1.5, .2, 70., -.6)
-			scatter.call("snowrock", 4, 9, 11.5, 90., .7, 3.2, .3)
-			scatter.call("icespire", 3, 5, 13., 60., .8, 2.2, .3)
-			if r.randf() < .45:
-				put.call("cabin", r.randi() % 2, s0 + 30., 19. * (1. if r.randf() < .5 else -1.), 1., 0.)
+			scatter.call("pine", 4, 46, 13., 135., .75, 1.35, .25, 90., -.4)
+			cluster.call("sapling", 1, 5, 4, 11.5, 40., 3.5, .6, 1.5, -.4)
+			scatter.call("snowrock", 4, 12, 10.8, 80., .6, 2.2, .35)
+			cliff.call("snowcliff", 3, 2, 34., 95., 1.1, 2.2, 3.)
+			scatter.call("icespire", 3, 2, 16., 60., .8, 1.8, .3)
+			if r.randf() < .3:
+				put.call("cabin", r.randi() % 2, s0 + 30., 21. * (1. if r.randf() < .5 else -1.), 1., 0.)
 		Biomes.CITY:
 			for sd in [-1., 1.]:
-				var s := s0 + 2.
+				var s := s0 + 1.
 				while s < s0 + CHUNK - 4.:
-					put.call("bldg", r.randi() % 8, s + 9., sd * (22.5 + r.randf() * 2.), 1., (PI / 2 if sd < 0 else -PI / 2) + (PI if r.randf() < .5 else 0.), 0., Color(r.randf_range(.8, 1.1), r.randf_range(.8, 1.05), r.randf_range(.8, 1.1)))
-					s += 20.
+					put.call("bldg", r.randi() % 6, s + 9.5, sd * (24.5 + r.randf() * 1.5), 1., PI / 2 * sd + TAU, 0.)
+					s += 19.7
 				for q in 3:
-					put.call("tower", r.randi() % 5, s0 + 10. + q * 20., sd * r.randf_range(48., 62.), 1., 0.)
+					put.call("tower", r.randi() % 5, s0 + 10. + q * 20., sd * r.randf_range(52., 64.), 1., TAU, 0.)
 				for q in 2:
-					put.call("tower", r.randi() % 5, s0 + 15. + q * 30., sd * r.randf_range(85., 130.), 1.25, 0.)
-				for q in 3:
-					put.call("lamp", 0, s0 + 10. + q * 20., sd * 10.2, 1., 0. if sd > 0 else PI)
-				for q in 4:
-					if r.randf() < .6 * D:
-						put.call("car", r.randi() % 5, s0 + 7. + q * 15., sd * 11.3, .95, 0.)
-			if r.randf() < .6:
-				put.call("billboard", r.randi() % 3, s0 + r.randf() * 50., 13.5 * (1. if r.randf() < .5 else -1.), .85, 0.)
-			if r.randf() < .12:
-				put.call("crane", 0, s0 + 30., 36. * (1. if r.randf() < .5 else -1.), 1.4)
+					put.call("tower", r.randi() % 5, s0 + 15. + q * 30., sd * r.randf_range(90., 130.), 1.2, TAU, 0.)
+				for q in 2:
+					put.call("lamp", 0, s0 + 15. + q * 30., sd * 10.2, 1., 0. if sd > 0 else PI)
+				for q in 5:
+					if r.randf() < .55:
+						put.call("pcar" if r.randf() < .16 else "car", 0 if r.randf() < 0. else r.randi() % 5, s0 + 5. + q * 11., sd * 10.6, .95, 0.)
+				put.call("signal", 0, s0 + 3., sd * 9.9, 1., 0. if sd > 0 else PI)
+				for q in 2:
+					if r.randf() < .6:
+						put.call("citytree", 0, s0 + 9. + q * 30., sd * 13.2, r.randf_range(.5, .72))
+				if r.randf() < .5:
+					put.call("ubox", 0, s0 + 40., sd * 14.6, 1., PI / 2 * sd + TAU)
+				if r.randf() < .6:
+					put.call("bench", 0, s0 + 22., sd * 13.4, 1., PI / 2 * sd + TAU)
+			if r.randf() < .3:
+				put.call("billboard", r.randi() % 3, s0 + r.randf() * 50., 14.5 * (1. if r.randf() < .5 else -1.), .8, 0.)
+			if r.randf() < .14:
+				put.call("crane", 0, s0 + 30., 40. * (1. if r.randf() < .5 else -1.), 1.4)
 		Biomes.FOREST:
-			scatter.call("bigtree", 3, 26, 14., 110., .75, 1.45, .4, 60., -1.)
-			scatter.call("fern", 3, 70, 9.6, 34., .7, 1.5, 0., 40., -1.)
-			scatter.call("mossrock", 4, 12, 11., 70., .8, 3., .3)
-			scatter.call("mushroom", 3, 14, 10., 30., .7, 1.7, 0., 30., -1.)
-			scatter.call("ruin", 4, 3, 15., 40., .9, 1.7, .4, 20., -1.)
-			if r.randf() < .35:
+			scatter.call("conifer", 4, 26, 13., 130., .85, 1.45, .3, 80., -1.)
+			scatter.call("broad", 3, 9, 15.5, 80., .75, 1.2, .3, 60., -1.)
+			cluster.call("fern", 3, 9, 7, 9.8, 34., 2.2, .8, 1.5, -1.5)
+			cluster.call("herb", 3, 6, 7, 9.6, 26., 1.4, .9, 1.6, -1.5)
+			cluster.call("grass", 3, 12, 9, 9.4, 30., 1.6, .8, 1.5, -2.)
+			cluster.call("bush", 3, 5, 3, 11., 40., 2., .9, 1.7, -1.)
+			scatter.call("mossrock", 4, 14, 10.4, 60., .6, 2.2, .3)
+			scatter.call("log", 2, 3, 12.5, 38., 1., 2.0, .1, 30., -1.)
+			scatter.call("stump", 1, 2, 11.5, 34., .9, 1.5, .05, 30., -1.)
+			scatter.call("roots", 1, 2, 12., 34., .7, 1.1, .1, 30., -1.)
+			scatter.call("mushroom", 3, 8, 10., 26., .16, .34, 0., 30., -1.)
+			cliff.call("fcliff", 3, 2, 40., 95., 1.0, 2.0, 3.)
+			if r.randf() < .3:
+				scatter.call("ruin", 4, 2, 18., 40., .9, 1.5, .4, 20., -1.)
+			if r.randf() < .3:
 				put.call("waterfall", r.randi() % 2, s0 + 30., 46., 1.3, -PI / 2, -2.)
 		Biomes.DESERT:
-			scatter.call("mesa", 3, 4, 62., 160., .7, 1.7, 3.)
-			scatter.call("cactus", 3, 13, 11.5, 60., .7, 1.4)
-			scatter.call("sandrock", 4, 11, 11.5, 90., .7, 3.4, .3)
-			scatter.call("deadtree", 3, 4, 12., 50., .7, 1.2)
-			if r.randf() < .4:
+			cliff.call("dcliff", 2, 2, 46., 120., 1.0, 2.4, 2.5)
+			scatter.call("quiver", 1, 6, 12.5, 70., .8, 1.5, .1)
+			scatter.call("sandrock", 3, 12, 10.8, 80., .5, 2.4, .3)
+			scatter.call("searsia", 1, 5, 12., 60., .6, 1.1, .1)
+			cluster.call("rooibos", 3, 5, 4, 10.6, 50., 3., .7, 1.4)
+			cluster.call("drygrass", 2, 8, 7, 9.8, 40., 2., .7, 1.3)
+			scatter.call("snag", 1, 2, 12., 50., .6, 1.1, .1)
+			if r.randf() < .3:
 				put.call("obelisk", r.randi() % 3, s0 + r.randf_range(15., 45.), r.randf_range(24., 42.) * (1. if r.randf() < .5 else -1.), 1.2, 0., -.5)
-			if r.randf() < .35:
+			if r.randf() < .3:
 				var sd := 1. if r.randf() < .5 else -1.
 				for q in 5:
 					put.call("hut", r.randi() % 3, s0 + 8. + q * 10., sd * r.randf_range(15.5, 30.), r.randf_range(.9, 1.3), 0. if sd < 0 else PI)
 		Biomes.OCEAN:
-			scatter.call("palm", 3, 30, 14., 80., .8, 1.3, .2, 50., -2.2)
-			scatter.call("seastack", 3, 5, 26., 130., .8, 2.4, 3.)
-			scatter.call("coral", 3, 8, 11., 26., .8, 1.4, 0., 3.)
-			scatter.call("mossrock", 4, 6, 12., 60., .8, 2.4, .4)
+			scatter.call("palm", 2, 22, 14., 90., .6, 1.05, .2, 50., -1.2)
+			cluster.call("grass", 3, 10, 8, 13., 70., 2.4, .9, 1.6, -1.4)
+			cluster.call("bush", 3, 4, 3, 14., 70., 2.4, .9, 1.6, -1.2)
+			scatter.call("seastack", 1, 2, 48., 150., .7, 1.6, 5.)
+			scatter.call("shorerock", 1, 2, 24., 70., .7, 1.2, .6)
+			scatter.call("mossrock", 4, 10, 11.5, 60., .8, 2.6, .5)
+			if r.randf() < .35:
+				cliff.call("seacliff", 2, 1, 80., 130., 1.0, 1.7, 3.)
 			for q in 2:
 				if r.randf() < .4:
 					var s := s0 + r.randf() * 55.
@@ -1033,18 +1132,21 @@ func _props(c: Chunk, s0: float) -> void:
 			if r.randf() < .12:
 				put.call("lighthouse", 0, s0 + 30., 38. * (1. if r.randf() < .5 else -1.), 1.3, 0., 1.)
 		Biomes.ALIEN:
-			scatter.call("glowtree", 3, 17, 13., 90., .7, 1.7, .4)
-			scatter.call("crystal", 3, 16, 10.5, 60., .6, 1.8, .2)
-			scatter.call("tentacle", 3, 10, 12., 50., .7, 1.5, .2)
-			scatter.call("mushroom", 3, 12, 10., 30., .8, 1.8)
-			for q in 3:
-				put.call("island", r.randi() % 3, s0 + r.randf() * 60., r.randf_range(24., 95.) * (1. if r.randf() < .5 else -1.), r.randf_range(.7, 1.6), -1., r.randf_range(16., 42.))
+			scatter.call("glowtree", 2, 15, 13., 90., .7, 1.35, .3)
+			cluster.call("xfern", 3, 8, 6, 10., 36., 2.4, .8, 1.8)
+			cluster.call("xgrass", 2, 10, 8, 9.6, 34., 1.8, .8, 1.6)
+			scatter.call("xrock", 4, 14, 10.8, 80., .6, 2.6, .3)
+			cliff.call("xcliff", 3, 3, 36., 110., 1.0, 2.4, 3.)
+			scatter.call("crystal", 3, 7, 11., 60., .5, 1.4, .2)
+			scatter.call("tentacle", 3, 4, 13., 50., .7, 1.3, .2)
 		Biomes.EMBER:
-			scatter.call("basalt", 3, 14, 13., 90., .7, 2.2, .5, 80., -2.)
-			scatter.call("obsidian", 3, 12, 11., 60., .7, 1.7, .2, 60., -2.)
-			scatter.call("deadtree", 3, 8, 11.5, 50., .7, 1.3, .1, 40., -2.)
-			scatter.call("boulder", 4, 8, 11., 60., .8, 3., .3)
-			if r.randf() < .4:
+			cliff.call("ecliff", 3, 3, 34., 100., 1.0, 2.2, 2.5)
+			scatter.call("basalt", 3, 7, 13., 90., .7, 1.9, .5, 80., -2.)
+			scatter.call("obsidian", 3, 4, 11., 60., .6, 1.4, .2, 60., -2.)
+			scatter.call("burnt", 1, 11, 11.5, 60., .7, 1.6, .15, 40., -2.)
+			scatter.call("burnttrunk", 3, 4, 11.5, 40., .8, 1.5, .1, 40., -2.)
+			scatter.call("boulder", 2, 14, 10.8, 70., .5, 2.4, .3)
+			if r.randf() < .35:
 				put.call("lavafall", r.randi() % 2, s0 + 30., 40. * (1. if r.randf() < .5 else -1.), 1.3, PI / 2, -1.)
 	if c.i > 1 and r.randf() < .34 and chasm(s0 + 30.) < .01:
 		put.call(["icearch", "skybridge", "rootarch", "ribs", "pylonarch", "ringarch", "basaltarch"][bb], r.randi() % 2, s0 + 30., 0., r.randf_range(.95, 1.15), 0., -rel_h(s0 + 30., 0.))
@@ -1091,7 +1193,9 @@ func _commit(c: Chunk) -> void:
 		mn.multimesh = mm
 		mn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mn)
-		c.sets.append([mn, hi, lo])
+		var sm: bool = q[0] in SMALL
+		mn.visible = not sm
+		c.sets.append([mn, hi, lo, sm])
 	c.data = {}
 
 func _tmat(a: int, b: int, bl: bool) -> ShaderMaterial:
@@ -1102,8 +1206,8 @@ func _tmat(a: int, b: int, bl: bool) -> ShaderMaterial:
 	m.shader = load("res://shaders/terrain.gdshader")
 	var A := Biomes.D[a]
 	var B := Biomes.D[b if bl else a]
-	for p in [["ga", A.g], ["gan", A.g + "_n"], ["ra", A.r], ["ta", A.t], ["gb", B.g], ["rb", B.r], ["tb", B.t]]:
-		m.set_shader_parameter(p[0], Props.tex(p[1]))
+	for p in [["ga", A.g + "_c"], ["gan", A.g + "_n"], ["ra", A.r + "_c"], ["ran", A.r + "_n"], ["ta", A.t + "_c"], ["tan_", A.t + "_n"]] + ([["gb", B.g + "_c"], ["rb", B.r + "_c"], ["tb", B.t + "_c"]] if bl else []):
+		m.set_shader_parameter(p[0], load("res://assets/ground/%s.jpg" % p[1]))
 	for p in [["gca", A.gc], ["rca", A.rc], ["tca", A.tc], ["gcb", B.gc], ["rcb", B.rc], ["tcb", B.tc], ["glow_a", A.glow], ["glow_b", B.glow], ["style_a", A.style], ["style_b", B.style], ["blend", bl]]:
 		m.set_shader_parameter(p[0], p[1])
 	terrain_mats[k] = m
@@ -1119,6 +1223,14 @@ func _wmat(b: int) -> ShaderMaterial:
 	m.set_shader_parameter("shallow", D.wc[1])
 	m.set_shader_parameter("lava", 1. if b == Biomes.EMBER else 0.)
 	m.set_shader_parameter("ice", 1. if b == Biomes.FROZEN else 0.)
+	m.set_shader_parameter("tn", load("res://assets/ground/water_n.jpg"))
+	if b == Biomes.FROZEN:
+		m.set_shader_parameter("ice_t", load("res://assets/ground/snow_02_c.jpg"))
 	m.set_shader_parameter("amp", {0: 0., 2: .15, 4: .8, 6: .3}[b])
 	water_mats[b] = m
+	return m
+
+func sea_mat() -> ShaderMaterial:
+	var m := _wmat(Biomes.OCEAN).duplicate()
+	m.set_shader_parameter("open_sea", 1.)
 	return m

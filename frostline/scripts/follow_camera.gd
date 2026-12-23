@@ -15,7 +15,7 @@ func _ready() -> void:
 	keep_aspect = Camera3D.KEEP_WIDTH
 	fov = 46.
 	near = .15
-	far = 900.
+	far = 1900.
 	current = true
 
 func reset() -> void:

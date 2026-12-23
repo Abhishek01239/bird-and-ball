@@ -34,6 +34,7 @@ func apply(W: World, A: Atmosphere) -> void:
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	W.density = [.45, .75, 1.][level]
 	W.ahead = [5, 6, 7][level]
+	W.near_chunks = 1 if level == 2 else 0
 	W.prop_shadows = level > 0
 	A.sun.shadow_enabled = level > 0
 	A.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -41,7 +42,7 @@ func apply(W: World, A: Atmosphere) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072][level], true)
 	A.env.glow_enabled = level > 0
 	for k in A.fxs:
-		(A.fxs[k] as GPUParticles3D).amount = int([.35, .7, 1.][level] * {snow = 420, leaves = 110, sand = 300, spores = 150, embers = 180}[k])
+		(A.fxs[k] as GPUParticles3D).amount = int([.35, .7, 1.][level] * Atmosphere.AMOUNT[k])
 	Engine.max_fps = 60 if level > 0 or not OS.has_feature("mobile") else 45
 
 func _process(dt: float) -> void:

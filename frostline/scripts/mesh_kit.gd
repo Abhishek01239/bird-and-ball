@@ -11,6 +11,8 @@ var skinned := false
 var sway := 0.0
 ## dry builders skip all geometry work: used when the finished mesh is already cached
 var dry := false
+## tangent handedness (-1 when u runs right-to-left, as on facades)
+var tw := 1.0
 ## current bone binding for skinned meshes
 var b0 := 0
 var b1 := 0
@@ -199,7 +201,7 @@ func commit(mesh: ArrayMesh, mat: Material) -> ArrayMesh:
 		tg[i * 4] = t.x
 		tg[i * 4 + 1] = t.y
 		tg[i * 4 + 2] = t.z
-		tg[i * 4 + 3] = 1.0
+		tg[i * 4 + 3] = tw
 	var lc := PackedColorArray()
 	lc.resize(c.size())
 	for i in c.size():

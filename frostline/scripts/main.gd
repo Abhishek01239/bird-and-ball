@@ -49,6 +49,7 @@ func _ready() -> void:
 	D.setup(W, P, self)
 	Perf.apply(W, A)
 	Props.warm()
+	A.warm()
 	FX.dot(true)
 	FX.dot(false)
 	warm_task = WorkerThreadPool.add_task(Creature.prebuild)
@@ -59,6 +60,8 @@ func _ready() -> void:
 	T.interact.connect(D.interact)
 	if qa.has("event"):
 		W.forced_event = qa.event
+	if qa.has("look"):
+		W.forced_look = qa.look
 	if qa.has("biome"):
 		W.forced_biome = int(qa.biome)
 	to_menu()
