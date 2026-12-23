@@ -1,5 +1,7 @@
 class_name Atmosphere extends Node3D
 ## Sky, light, fog, weather, ambience and the distant skyline, cross-faded between dimensions.
+## The OpenGL fallback adds light in display space and clips bright ground, so it gets less of it.
+var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var env := Environment.new()
 var sky_m := ShaderMaterial.new()
 var sun := DirectionalLight3D.new()
@@ -130,11 +132,11 @@ func update(s: float, at: Vector3, fog_mul: float, storm: float) -> void:
 	RenderingServer.global_shader_parameter_set("sun_col", suc)
 	RenderingServer.global_shader_parameter_set("night", night)
 	sun.light_color = suc
-	sun.light_energy = L.call("sun_e") * (1. - storm * .5)
+	sun.light_energy = L.call("sun_e") * (1. - storm * .5) * (.62 if compat else 1.)
 	var a: Vector2 = L.call("sun_a")
 	sun.rotation_degrees = Vector3(a.x, 180. + a.y if false else a.y * 2.6, 0)
 	env.ambient_light_color = L.call("amb")
-	env.ambient_light_energy = L.call("amb_e")
+	env.ambient_light_energy = L.call("amb_e") * (.72 if compat else 1.)
 	env.fog_light_color = fog
 	env.fog_density = L.call("fd") * fog_mul
 	for n in fxs:

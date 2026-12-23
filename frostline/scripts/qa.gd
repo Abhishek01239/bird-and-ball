@@ -10,6 +10,9 @@ var warm := 5
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	process_priority = 100
+	if G.qa.has("skip"):
+		_draw3d(false)
+		return
 	for s in String(G.qa.shots).split(","):
 		shots.append(float(s))
 	out = G.qa.get("out", "user://shot")
@@ -17,6 +20,11 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	if G.qa.has("skip"):
+		if i == 0 and t >= float(G.qa.skip) - .2:
+			i = 1
+			_draw3d(true)
+		return
 	if G.qa.has("trace"):
 		print(Time.get_ticks_msec(), " t=", t, " i=", i)
 	if i >= shots.size():

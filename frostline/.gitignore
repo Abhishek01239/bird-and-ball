@@ -1,7 +1,7 @@
 .godot/
 *.apk
 *.aab
-android/build/
+android/
 export_presets.cfg.bak
 *.keystore
 build/

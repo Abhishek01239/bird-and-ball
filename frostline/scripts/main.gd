@@ -62,12 +62,14 @@ func _ready() -> void:
 	if qa.has("biome"):
 		W.forced_biome = int(qa.biome)
 	to_menu()
+	if qa.has("play"):
+		start_run()
 	if qa.has("bot"):
 		start_run()
 		P.bot = true
 		if qa.has("god"):
 			P.god = true
-	if qa.has("shots"):
+	if (qa.has("shots") or qa.has("skip")):
 		var q := QA.new()
 		q.G = self
 		add_child(q)
