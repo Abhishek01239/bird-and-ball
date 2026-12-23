@@ -9,14 +9,17 @@ const PBR := { # texture, repeats per metre, tint, gray, metal, roughness x, nor
 	conc = ["conc", .30, Color(.95, .95, .95), .2, 0., 1., 1.], conc2 = ["conc2", .28, Color(.9, .9, .9), .2, 0., 1., 1.], tile = ["tile", .9, Color(.95, .95, .92), .2, 0., .6, .7], sewer = ["sewer", .40, Color(3.2, 2.7, 2.6), .35, 0., .8, 1.1],
 	rust = ["rust", .4, Color(.85, .75, .65), 0., .35, 1., 1.], rustp = ["rustp", .5, Color(.9, .9, .9), 0., .2, 1., 1.], corr = ["corr", .5, Color(.8, .85, .85), 0., .4, 1., 1.], table = ["table", .7, Color(1.3, 1.2, 1.1), 0., 0., .6, .6],
 	cobble = ["cobble", .4, Color(.8, .8, .8), .2, 0., 1., 1.], clay = ["clay", .8, Color(1.35, .85, .62), 0., 0., 1.15, 1.], asphalt = ["asphalt_02", .25, Color(.8, .8, .8), .1, 0., 1., 1.], planks = ["weathered_planks", .45, Color(1., .92, .82), 0., 0., 1., 1.],
-	rock = ["rock_face_03", .16, Color(.95, .95, .95), .2, 0., 1., 1.2], mrock = ["mossy_rock", .16, Color(1., 1., 1.), 0., 0., 1., 1.1], snow = ["snow_02", .2, Color(1.05, 1.08, 1.12), .3, 0., 1., 1.], soil = ["forest_ground_04", .25, Color.WHITE, 0., 0., 1., 1.]}
+	rock = ["rock_face_03", .16, Color(.95, .95, .95), .2, 0., 1., 1.2], mrock = ["mossy_rock", .16, Color(1., 1., 1.), 0., 0., 1., 1.1], snow = ["snow_02", .2, Color(1.05, 1.08, 1.12), .3, 0., 1., 1.], soil = ["forest_ground_04", .25, Color.WHITE, 0., 0., 1., 1.],
+	sand = ["sand_01", .22, Color(1.25, .98, .76), 0., 0., 1., 1.], redrock = ["cliff_side", .11, Color(1.35, .86, .62), .15, 0., 1., 1.3], beach = ["coast_sand_01", .25, Color(1.45, 1.32, 1.12), .2, 0., 1., .9], limestone = ["cliff_side", .12, Color(1.30, 1.26, 1.14), .7, 0., 1., 1.2],
+	xsoil = ["aerial_rocks_02", .2, Color(.62, .55, .88), .75, 0., 1., 1.1], xrockm = ["cliff_side", .13, Color(.80, .62, .98), .8, 0., .9, 1.3], ash = ["burned_ground_01", .2, Color(.62, .56, .55), .6, 0., 1., 1.2], basalt = ["dark_rock", .20, Color(.95, .88, .86), .7, 0., .95, 1.3]}
 const PLAIN := { # roughness, metal, glow, wear, spec, glassy
-	paint = [.55, 0., 0., .5, .5, 0.], plastic = [.35, 0., 0., .25, .5, 0.], metal = [.42, .8, 0., .5, .5, 0.], dark = [.7, .1, 0., .4, .4, 0.], frame = [.5, 0., 0., .3, .5, 0.], glass = [.05, .5, 0., 0., .9, 1.], glow = [.8, 0., 3., 0., 0., 0.], ceramic = [.12, 0., 0., .1, .6, 0.], rubber = [.8, 0., 0., .3, .3, 0.], vinyl = [.20, 0., 0., .06, .6, 0.], fur = [.85, 0., 0., .55, .25, 0.], skin = [.28, 0., 0., .15, .5, 0.], wetblack = [.06, 0., 0., 0., .8, 0.]}
+	paint = [.55, 0., 0., .5, .5, 0.], plastic = [.35, 0., 0., .25, .5, 0.], metal = [.42, .8, 0., .5, .5, 0.], dark = [.7, .1, 0., .4, .4, 0.], frame = [.5, 0., 0., .3, .5, 0.], glass = [.05, .5, 0., 0., .9, 1.], glow = [.8, 0., 3., 0., 0., 0.], ceramic = [.12, 0., 0., .1, .6, 0.], rubber = [.8, 0., 0., .3, .3, 0.], vinyl = [.20, 0., 0., .06, .6, 0.], fur = [.85, 0., 0., .55, .25, 0.], skin = [.28, 0., 0., .15, .5, 0.], wetblack = [.06, 0., 0., 0., .8, 0.], crystal = [.10, .15, 1.1, .2, .9, 0.]}
 const FLOW := { # bed texture, repeats per metre, bed tint, deep, shallow, gloss, ice
 	slab = ["slab", .125, Color(.72, .78, .86), Color(.020, .045, .046), Color(.10, .16, .14), 1., 0.], lead = ["plate", .25, Color(2.2, 1.7, 1.5), Color(.02, .04, .05), Color(.1, .14, .14), 1., 0.],
 	street = ["asphalt_02", .2, Color(.8, .8, .8), Color(.030, .046, .038), Color(.13, .15, .11), 1., 0.], sewer = ["sewer", .4, Color(2.6, 2.2, 2.), Color(.012, .022, .018), Color(.05, .07, .05), 1., 0.], conc = ["conc", .25, Color(.8, .85, .85), Color(.015, .05, .05), Color(.08, .17, .16), 1., 0.],
 	rust = ["rust", .35, Color(.6, .55, .5), Color(.03, .035, .025), Color(.12, .11, .07), 1., 0.], tile = ["tile", .5, Color(.8, .8, .78), Color(.03, .08, .09), Color(.2, .3, .3), .8, 0.], table = ["table", .7, Color(1.7, 1.5, 1.4), Color(.03, .03, .03), Color(.1, .1, .1), .9, 0.],
-	river = ["gray_rocks", .2, Color(.8, .8, .75), Color(.012, .070, .075), Color(.08, .25, .23), 1., 0.], frost = ["snow_02", .2, Color(.8, .9, 1.), Color(.015, .10, .15), Color(.16, .36, .42), 1., 0.], ice = ["snow_02", .2, Color(.8, .9, 1.), Color(.03, .13, .18), Color(.25, .45, .52), 1., 1.], cave = ["rock_face_03", .16, Color(.7, .75, .85), Color(.005, .05, .075), Color(.03, .15, .19), 1., 0.]}
+	river = ["gray_rocks", .2, Color(.8, .8, .75), Color(.012, .070, .075), Color(.08, .25, .23), 1., 0.], frost = ["snow_02", .2, Color(.8, .9, 1.), Color(.015, .10, .15), Color(.16, .36, .42), 1., 0.], ice = ["snow_02", .2, Color(.8, .9, 1.), Color(.03, .13, .18), Color(.25, .45, .52), 1., 1.], cave = ["rock_face_03", .16, Color(.7, .75, .85), Color(.005, .05, .075), Color(.03, .15, .19), 1., 0.],
+	canyon = ["sand_01", .2, Color(1.1, .85, .65), Color(.018, .115, .105), Color(.20, .36, .28), 1., 0.], tide = ["coast_sand_01", .2, Color(1.3, 1.25, 1.1), Color(.004, .135, .185), Color(.06, .46, .47), 1., 0.], xeno = ["dark_rock", .2, Color(.8, .7, 1.), Color(.035, .02, .16), Color(.05, .34, .40), 1., 0.], ember = ["dark_rock", .2, Color(.9, .8, .8), Color(.030, .036, .042), Color(.16, .12, .10), 1., 0.]}
 
 static func tex(n: String) -> Texture2D:
 	return load("res://assets/tex/%s.jpg" % n)
@@ -81,6 +84,11 @@ static func warm(lv: int) -> void:
 		m.fall.shader = load("res://shaders/fall.gdshader")
 		m.fall.set_shader_parameter("foam_t", tex("foam"))
 		m.fall.render_priority = 1
+		m["lava"] = ShaderMaterial.new()
+		m.lava.shader = load("res://shaders/lava.gdshader")
+		m.lava.set_shader_parameter("foam_t", tex("foam"))
+		for q in [["xrockm", Color(.08, .75, .65), 1.3], ["xsoil", Color(.10, .55, .62), .5], ["basalt", Color(1., .22, .02), 5.5], ["ash", Color(1., .26, .03), 2.2]]:
+			m[q[0]].set_shader_parameter("vein", _c(q[1]) * q[2])
 		m["beam"] = ShaderMaterial.new()
 		m.beam.shader = load("res://shaders/beam.gdshader")
 		var g := StandardMaterial3D.new()
@@ -109,6 +117,22 @@ static func warm(lv: int) -> void:
 		flows[k].render_priority = -10
 		for q in [["bed_c", tex(a[0] + "_c")], ["bed_n", tex(a[0] + "_n")], ["wn", tex("water_n")], ["foam_t", tex("foam")], ["tile", a[1]], ["bed_tint", _c(a[2])], ["deep_col", _c(a[3])], ["shallow_col", _c(a[4])], ["gloss", a[5]], ["ice", a[6]]]:
 			flows[k].set_shader_parameter(q[0], q[1])
+	glow_water()
+
+## recoloured copy of a scan material for another world
+static func styled(src: Material, key: String, a: Dictionary, leaf: Dictionary) -> Material:
+	var id := "%s|%d" % [key, src.get_instance_id()]
+	if not m.has(id):
+		var s: ShaderMaterial = src.duplicate()
+		var d := leaf if (s.shader as Shader).resource_path.ends_with("foliage.gdshader") else a
+		for k in d:
+			s.set_shader_parameter(k, d[k])
+		m[id] = s
+	return m[id]
+
+static func glow_water() -> void:
+	flows.xeno.set_shader_parameter("lum", Vector3(.05, .62, .60))
+	flows.ember.set_shader_parameter("lum", Vector3(.10, .03, .0))
 
 static func flow_set(n: String, v: Variant) -> void:
 	for k in flows:

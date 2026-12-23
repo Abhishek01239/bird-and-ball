@@ -9,6 +9,7 @@ var A := SkyLight.new()
 var C := FollowCam.new()
 var I := TouchInput.new()
 var X := WaterFX.new()
+var E := Wild.new()
 var U: GameUI
 var qa := {}
 var score := 0.
@@ -46,12 +47,18 @@ func _ready() -> void:
 	C.W = W
 	I.P = P
 	X.setup(P, W)
+	add_child(E)
+	E.setup(self)
 	Perf.apply(W, A)
 	A.warm()
 	U = GameUI.new()
 	U.G = self
 	add_child(U)
-	I.jump.connect(P.jump)
+	I.jump.connect(func() -> void:
+		if E.prompt != "":
+			E.interact()
+		else:
+			P.jump())
 	I.slide.connect(P.dive)
 	P.hit.connect(_hit)
 	P.landed.connect(_land)
@@ -77,6 +84,11 @@ func _ready() -> void:
 		W.planner.force = qa.force
 	if qa.has("zone"):
 		W.planner.force_zone = int(qa.zone)
+	elif not qa.has("qa"):
+		W.planner.force_zone = clampi(int(Save.d.world), 0, 8)
+	if qa.has("ev"):
+		W.planner.force_ev = qa.ev
+	WorkerThreadPool.add_task(Creature.prebuild)
 	seed(int(qa.get("seed", str(randi()))))
 	new_world()
 	M.build(int(qa.get("char", str(Save.d.char))), int(qa.get("tube", str(Save.d.tube))))
@@ -120,6 +132,7 @@ func new_world() -> void:
 	P.run = false
 	C.reset()
 	X.reset()
+	E.reset()
 
 func zone_at(s: float) -> int:
 	var z := 0
@@ -219,7 +232,7 @@ func _land(v: float) -> void:
 	C.shake = maxf(C.shake, clampf((v - 6.) * .07, 0., .7))
 	if v > 9.:
 		buzz(25)
-	if P.air_t > .95 and st == RUN:
+	if P.air_t > .95 and st == RUN and P.air_t < 2.2:
 		add_score(int(P.air_t * 100.), "BIG AIR")
 
 func _took(k: int, _at: Vector3) -> void:
@@ -270,7 +283,7 @@ func _process(dt: float) -> void:
 	if secs > 0.:
 		secs -= dt
 		if secs <= 0.:
-			print("END s=%d dist=%d score=%d ducks=%d crash=%d rub=%d pop=%s" % [P.s, dist, score, ducks, stat.crash, stat.rub, stat.pop])
+			print("END s=%d dist=%d score=%d ducks=%d crash=%d rub=%d pop=%s wild=%s" % [P.s, dist, score, ducks, stat.crash, stat.rub, stat.pop, E.stat])
 			get_tree().quit()
 	if st == PAUSE:
 		return
@@ -300,8 +313,10 @@ func _process(dt: float) -> void:
 		if st == RUN:
 			U.banner(Planner.ZONES[z], Planner.SUB[z])
 	zone_k = minf(1., zone_k + dt * .8)
+	E.tick(dt)
 	C.update(dt, st == MENU)
 	var q := W.sec_at(P.s)
+	Sfx.boss = move_toward(Sfx.boss, 1. if E.ev != "" else 0., dt)
 	A.update(zone_from, zone, smoothstep(0., 1., zone_k), q.dark, C.position, dt)
 	X.update(dt)
 	U.tick(dt)
@@ -310,4 +325,4 @@ func _process(dt: float) -> void:
 		log_t -= dt
 		if log_t <= 0.:
 			log_t = 1.
-			print("t s=%d x=%.1f h=%.1f v=%.1f %s air=%s ch=%d" % [P.s, P.x, P.h - W.T.y(P.s), P.vs, q.kind, P.air, P.chambers])
+			print("t s=%d x=%.1f h=%.1f v=%.1f %s air=%s ch=%d" % [P.s, P.x, P.h - W.T.y(P.s), P.vs, q.kind, P.air, P.chambers] + (" %s:%d" % [E.ev, E.ph] if E.ev != "" else ""))

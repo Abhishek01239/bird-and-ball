@@ -14,6 +14,15 @@ static func drive(P: PlayerTube, W: WorldGen) -> void:
 			if b.live and b.s1 > P.s and b.s0 < P.s + look and b.kind in [WorldGen.SOLID, WorldGen.LOWBAR, WorldGen.ROT, WorldGen.GRIT]:
 				boxes.append(b)
 	var duck := false
+	if P.ride:
+		best = 0.
+		for l in W.sec_at(P.s + 8.).loot + q.loot:
+			if l[4] and l[0] > P.s + 3. and l[0] < bc:
+				bc = l[0]
+				best = l[1]
+		P.tx = best
+		P.want_boost = false
+		return
 	for i in 33:
 		var x := lerpf(-hw, hw, i / 32.)
 		var c := absf(x - P.x) * .22 + absf(x) * .03
@@ -31,6 +40,9 @@ static func drive(P: PlayerTube, W: WorldGen) -> void:
 			# crossing in front of something close
 			if b.kind == WorldGen.SOLID and b.hf > .5 and b.s0 - P.s < 5. and minf(x, P.x) < b.x1 + .6 and maxf(x, P.x) > b.x0 - .6:
 				c += 6.
+		for h in W.haz:
+			if x > h.x - h.hw - .95 and x < h.x + h.hw + .95 and h.s + h.hl > P.s and h.s - h.hl < P.s + look:
+				c += 30.
 		for sec in [q, W.sec_at(P.s + 20.)]:
 			for l in sec.loot:
 				if l[4] and l[0] > P.s and l[0] < P.s + 26. and absf(l[1] - x) < .5:

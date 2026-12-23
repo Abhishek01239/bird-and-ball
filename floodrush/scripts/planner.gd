@@ -1,7 +1,19 @@
 class_name Planner extends RefCounted
 ## Chains sections by rules: each piece leaves the water, height and width the next one expects, repeats are spaced out, difficulty rises with distance.
-const ZONES := ["ROOFTOPS", "THE UNDERCROFT", "SPRING MELT", "IRONWORKS", "FROST VALLEY"]
-const SUB := ["Flooded old town", "Storm drains below the city", "Mountain rapids", "Abandoned mill district", "Frozen farmland"]
+const ZONES := ["ROOFTOPS", "THE UNDERCROFT", "SPRING MELT", "IRONWORKS", "FROST VALLEY", "RED CANYON", "TIDE ISLES", "ALIEN REACH", "EMBER FIELDS"]
+const SUB := ["Flooded old town", "Storm drains below the city", "Mountain rapids", "Abandoned mill district", "Frozen farmland", "Desert river gorge", "Open ocean", "Another world's water", "Volcanic hot springs"]
+const FL := {2: "river", 3: "conc", 4: "frost", 5: "canyon", 6: "tide", 7: "xeno", 8: "ember"}
+const TOUR := [2, 5, 6, 1, 8, 4, 7, 3]
+## what lives where: [encounter, species]; the first entry is met first
+const LIFE := {0: [["dragon", "storm"], ["dragon", "fire"]], 2: [["stalker", "forest_stalker"], ["dragon", "elder"], ["colossus", "moss_colossus"]], 3: [["dragon", "fire"], ["meteors", ""]], 4: [["colossus", "frost_colossus"], ["dragon", "ice"], ["stalker", "frost_stalker"]], 5: [["strike", "sand_worm"], ["colossus", "dune_colossus"], ["dragon", "storm"]], 6: [["whale", ""], ["strike", "sea_serpent"]], 7: [["jelly", ""], ["dragon", "aurora"], ["colossus", "void_colossus"]], 8: [["dragon", "fire"], ["strike", "ember_worm"], ["meteors", ""]]}
+const CLEAR := {dragon = 250, colossus = 200, whale = 200, jelly = 170, strike = 230, stalker = 230, meteors = 220} ## metres of open water each needs
+const SKY := {dragon = 350, whale = 330, jelly = 260} ## and open sky after it, for the ride
+var events: Array = [] ## [s, kind, species]
+var met := {} ## zone -> how many of its encounters have been used
+var here := 0 ## encounters in this visit
+var sky := 0. ## metres that must stay in the open
+var tour := 0
+var force_ev := ""
 var W: WorldGen
 var r: RandomNumberGenerator
 var zone := 0
@@ -22,6 +34,13 @@ func reset(w: WorldGen) -> void:
 	last = ""
 	visits = 0
 	marks = [[0, zone]]
+	events = []
+	met = {}
+	here = 0
+	sky = 0.
+	tour = maxi(TOUR.find(zone) + 1, 0)
+	pw = 8.
+	pg = 0.
 	if zone == 0:
 		_roof(46, {tpl = "open"})
 	else:
@@ -53,6 +72,7 @@ func put(kind: String, L: int, drop: float, tr := 0., o := {}, prof := "") -> Wo
 		var b: float = o.opt.b
 		f = func(t: float) -> float: return -drop * L / (b - a) if t * L > a and t * L < b else 0.
 	zs += L
+	sky -= L
 	last = kind
 	return W.add(kind, L, f, tr, o)
 
@@ -60,8 +80,14 @@ func next() -> void:
 	if zone == 0 and force != "" and zs > 40.:
 		call("_" + force)
 		return
-	if zs > (780. if zone in [0] else 520.) + visits * 25.:
+	if sky > 0.:
+		call("_" + {0: ["roof", "gap", "roof", "ridge"], 2: ["river", "bridge"], 3: ["canal"], 4: ["valley", "river"], 5: ["river", "falls"], 6: ["sea"], 7: ["river", "falls"], 8: ["river", "falls"]}[zone][r.randi() % 99 % {0: 4, 2: 2, 3: 1, 4: 2, 5: 2, 6: 1, 7: 2, 8: 2}[zone]])
+		return
+	if zs > 720.:
 		_leave()
+		return
+	if zone != 1 and here < 2 and zs > [110., 520.][here] and (here == 0 or zs < 640.):
+		_arena()
 		return
 	if bag.is_empty():
 		match zone:
@@ -77,6 +103,12 @@ func next() -> void:
 				bag = ["canal", "hall", "bigpipe", "canal", "mill", "hall", "canal", "bigpipe"]
 			4:
 				bag = ["valley", "barn", "valley", "falls", "valley", "barn", "gorge"]
+			5, 7:
+				bag = ["river", "gorge", "falls", "arch", "river", "gorge", "falls"]
+			6:
+				bag = ["sea", "seaarch", "sea"]
+			8:
+				bag = ["river", "arch", "falls", "gorge", "river", "falls"]
 	call("_" + bag.pop_front())
 
 func _leave() -> void:
@@ -84,20 +116,25 @@ func _leave() -> void:
 	var from := zone
 	visits += 1
 	var to: int
-	if from == 0:
-		to = 1
-	elif from == 1:
-		to = [2, 3, 4][(visits / 2 + r.randi() % 2) % 3] if visits > 2 else 2
-		if to == int(W.get_meta("lz", -1)):
-			to = [2, 3, 4][(to - 1) % 3]
-		W.set_meta("lz", to)
+	if from in [0, 1]:
+		to = TOUR[tour % TOUR.size()]
+		tour += 1
+		if to == 1 and from == 1:
+			to = TOUR[tour % TOUR.size()]
+			tour += 1
 	else:
-		to = 0
+		# every third world the route climbs back to the city
+		to = 0 if visits % 4 == 3 else TOUR[tour % TOUR.size()]
+		tour += 0 if to == 0 else 1
+	if from == 6:
+		wild("mouth", 60, 1., 8., {depth = .9, flow = "tide", opt = {rise = 1.}})
+	here = 0
+	sky = 0.
 	if from == 0:
 		_house_in()
 		put("pipe", 60, 11., turn(.5), {shape = "pipe", R = 3.6, ceil = 6.8, hw0 = 3.4, hw1 = 3.4, dark = 1., sky0 = .05, sky1 = .05, flow = "sewer", v = 21., depth = .06})
 	elif from != 1:
-		put("pipe", 56, 8., turn(.5), {zone = 1, opt = {portal = ["", "", "rock", "conc", "snow"][from]}, shape = "pipe", R = 3.6, ceil = 6.8, hw0 = 3.4, hw1 = 3.4, dark = 1., sky0 = .05, sky1 = .05, flow = "sewer", v = 21., depth = .06})
+		put("pipe", 56, 8., turn(.5), {zone = 1, opt = {portal = "conc" if from == 3 else ZoneFar.BK[from].soft, face = "rock" if from == 3 else ZoneFar.BK[from].rock}, shape = "pipe", R = 3.6, ceil = 6.8, hw0 = 3.4, hw1 = 3.4, dark = 1., sky0 = .05, sky1 = .05, flow = "sewer", v = 21., depth = .06})
 	zone = to
 	zs = 0.
 	marks.append([W.T.end() - (0 if to == 1 else 22), zone])
@@ -118,6 +155,11 @@ func _enter(z: int) -> void:
 		4:
 			pw = 6.
 			wild("outfall", 30, 2., 10., {depth = .5, flow = "frost"})
+		_:
+			pw = 6.
+			wild("outfall", 30, 2., 9., {depth = .8, flow = FL[z]})
+			if z == 6:
+				wild("mouth", 60, 1., 10., {depth = .9, flow = "tide", opt = {rise = -1.}})
 
 var pw := 8. ## width the previous open section ended with
 func wild(kind: String, L: int, drop: float, hw: float, o := {}, tr := 0., prof := "") -> WorldGen.Sec:
@@ -132,16 +174,52 @@ func wild(kind: String, L: int, drop: float, hw: float, o := {}, tr := 0., prof 
 	return put(kind, L, drop, tr, o, prof)
 var pg := 0. ## how gorge-like the banks were at the last joint
 
+## open water where something large is waiting
+func _arena() -> void:
+	var L: Array = LIFE[zone]
+	var k: int = met.get(zone, 0)
+	met[zone] = k + 1
+	here += 1
+	var e: Array = L[k % L.size()]
+	if force_ev != "":
+		var q := (force_ev + ":").split(":")
+		e = [q[0], q[1]]
+	events.append([float(W.T.end()) + 4., e[0], e[1]])
+	var n := int(CLEAR[e[0]])
+	bag = []
+	while n > 0:
+		var l := mini(maxi(n, 40), 64)
+		n -= l
+		match zone:
+			0:
+				_roof(l, {tpl = "clear"})
+			6:
+				_sea(l, true)
+			_:
+				wild("reach", l, 2.2, 10., {depth = .8, flow = FL[zone], v = 17.5 + 4. * dif(), opt = {bare = e[0] in ["colossus", "strike"]}}, turn(.28))
+	sky = SKY.get(e[0], 0.)
+
+func _sea(L := 0, calm := false) -> void:
+	put("sea", L if L > 0 else r.randi_range(64, 80), .5, 0. if calm else turn(.3), {hw0 = 10., hw1 = 10., depth = .9, flow = "tide", v = 18. + 5. * dif(), opt = {sea = true, calm = calm}})
+	pw = 10.
+
+func _seaarch() -> void:
+	put("sea", 80, .5, 0., {hw0 = 10., hw1 = 10., depth = .9, flow = "tide", v = 19. + 5. * dif(), opt = {sea = true, arch = true}})
+	pw = 10.
+
+func _arch() -> void:
+	wild("arch", 70, 4., 9., {depth = .8, flow = FL[zone], v = 18. + 5. * dif()}, turn(.15))
+
 # ---- mountain
 func _river() -> void:
-	wild("river", r.randi_range(64, 84), 5., r.randf_range(8., 10.), {depth = .8, flow = "river", v = 18. + 5. * dif()}, turn(.7))
+	wild("river", r.randi_range(64, 84), 5., r.randf_range(8., 10.), {depth = .8, flow = FL[zone], v = 18. + 5. * dif()}, turn(.7))
 
 func _gorge() -> void:
-	wild("gorge", r.randi_range(70, 90), 9., 6.6, {depth = .8, flow = "river" if zone == 2 else "frost", v = 20. + 5. * dif(), opt = {g = 1.}}, turn(.8))
+	wild("gorge", r.randi_range(70, 90), 9., 6.6, {depth = .8, flow = FL[zone], v = 20. + 5. * dif(), opt = {g = 1.}}, turn(.8))
 
 func _falls() -> void:
 	var d := r.randf_range(8., 12.)
-	_open(wild("falls", 66, d, 10., {depth = .8, flow = "river" if zone == 2 else "frost", v = 19., opt = {a = 16., b = 25., g = .45}}, 0., "gap"))
+	_open(wild("falls", 66, d, 10., {depth = .8, flow = FL[zone], v = 19., opt = {a = 16., b = 25., g = .45}}, 0., "gap"))
 
 func _bridge() -> void:
 	wild("bridge", 60, 3., 8.5, {depth = .8, flow = "river", v = 18. + 4. * dif()}, turn(.2))

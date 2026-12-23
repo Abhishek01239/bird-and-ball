@@ -106,7 +106,7 @@ func _toss(n: Node3D, v: Vector3, life: float) -> void:
 
 func update(dt: float) -> void:
 	var q := W.sec_at(P.s)
-	var wet := not P.air and P.alive
+	var wet := not P.air and P.alive and (not P.ride or P.ride_wet)
 	var sp := clampf(P.vs / 22., 0., 1.4)
 	for e in [spray, mist]:
 		e.position = P.position + Vector3(0, .06, 0)
@@ -116,7 +116,7 @@ func update(dt: float) -> void:
 	streaks.position = P.position + Vector3(0, .3, 0)
 	streaks.emitting = P.air and P.alive
 	acc += dt
-	if wet and (acc > .035 or tr.is_empty()):
+	if wet and (acc > .05 or tr.is_empty()):
 		acc = 0.
 		tr.append([P.s, P.x, P.h, clampf(.55 + sp * .5 + (.35 if P.boosting else 0.), 0., 1.3), W.time])
 	elif not wet and not tr.is_empty() and tr[-1][3] > 0.:
@@ -135,7 +135,7 @@ func update(dt: float) -> void:
 		var S := tr.duplicate()
 		if wet:
 			S.append([P.s + .12, P.x, P.h, tr[-1][3], W.time])
-		const M := 6
+		const M := 4
 		for i in S.size():
 			var e: Array = S[i]
 			var age: float = (W.time - e[4]) / LIFE
@@ -171,6 +171,7 @@ func update(dt: float) -> void:
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
 			am.surface_set_material(0, mat)
 	mat.set_shader_parameter("open", 1. - q.dark * .9)
+	mat.set_shader_parameter("deep", 1. if q.depth > .3 else .35)
 	var ly := 2 if q.dark > .5 else 1
 	if wake.layers != ly:
 		wake.layers = ly

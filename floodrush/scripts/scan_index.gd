@@ -1,6 +1,17 @@
 class_name ScanIndex
 ## Converted photogrammetry models (CC0), see ASSETS.md.
 const SCAN := {
+	nboulder = [{n="nboulder__namaqualand_boulder_02_0", h=1.41, hi=["namaqualand_boulder_02"], lo=["namaqualand_boulder_02"]}, {n="nboulder__namaqualand_boulder_04_0", h=2.47, hi=["namaqualand_boulder_04"], lo=["namaqualand_boulder_04"]}, {n="nboulder__namaqualand_boulder_05_0", h=1.29, hi=["namaqualand_boulder_05"], lo=["namaqualand_boulder_05"]}],
+	ccliff = [{n="ccliff__coastal_cliff_01_0", h=10.33, hi=["coastal_cliff_01"], lo=["coastal_cliff_01"]}, {n="ccliff__coastal_cliff_02_0", h=13.07, hi=["coastal_cliff_02"], lo=["coastal_cliff_02"]}],
+	crocks = [{n="crocks__coast_rocks_03_0", h=2.88, hi=["coast_rocks_03"], lo=["coast_rocks_03"]}],
+	moonrock = [{n="moonrock__moon_rock_01_0", h=1.05, hi=["moon_rock_01"], lo=["moon_rock_01"]}, {n="moonrock__moon_rock_03_0", h=1.05, hi=["moon_rock_03"], lo=["moon_rock_03"]}],
+	mount = [{n="mount__mountainside_0", h=27.36, hi=["mountainside"], lo=["mountainside"]}],
+	isl_a = [{n="isl_a", h=12.01, hi=["isl_a_trunk", "isl_a_branch", "L:isl_a_leaf"], lo=["isl_a_trunk", "L:isl_a_leaf"]}],
+	isl_b = [{n="isl_b", h=8.13, hi=["isl_b_trunk", "isl_b_branch", "L:isl_b_leaf"], lo=["isl_b_trunk", "L:isl_b_leaf"]}],
+	quiver2 = [{n="quiver2__quiver_tree_02_0", h=3.23, hi=["quiver_tree_02"], lo=["quiver_tree_02"]}],
+	searsia = [{n="searsia", h=3.68, hi=["searsia_trunk", "searsia_branch", "L:searsia_leaf"], lo=["searsia_trunk", "L:searsia_leaf"]}],
+	snag = [{n="snag__dead_quiver_trunk_0", h=5.18, hi=["dead_quiver_trunk"], lo=["dead_quiver_trunk"]}],
+	roots = [{n="roots__root_cluster_01_0", h=2.11, hi=["root_cluster_01"], lo=["root_cluster_01"]}],
 	boulder = [{n="boulder__boulder_01_0", h=1.71, hi=["boulder_01"], lo=["boulder_01"]}, {n="boulder__namaqualand_boulder_04_0", h=2.47, hi=["namaqualand_boulder_04"], lo=["namaqualand_boulder_04"]}],
 	cliff = [{n="cliff__rock_face_01_0", h=6.77, hi=["rock_face_01"], lo=["rock_face_01"]}, {n="cliff__rock_face_02_0", h=4.94, hi=["rock_face_02"], lo=["rock_face_02"]}],
 	fern = [{n="fern__fern_02_0", h=0.49, hi=["L:fern_02"], lo=["L:fern_02"]}, {n="fern__fern_02_1", h=0.75, hi=["L:fern_02"], lo=["L:fern_02"]}, {n="fern__fern_02_2", h=0.61, hi=["L:fern_02"], lo=["L:fern_02"]}, {n="fern__fern_02_3", h=0.38, hi=["L:fern_02"], lo=["L:fern_02"]}],

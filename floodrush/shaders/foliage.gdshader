@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords, diffuse_burley, specular_schlick_ggx;
 // Leaf and needle clusters baked from full-resolution plant scans. COLOR.rgb = depth-in-crown occlusion x tint, COLOR.a = sway weight.
-global uniform float wind; global uniform float wet; global uniform float snowfall; global uniform vec4 pusher;
+global uniform float wind; global uniform float wet; global uniform float snowfall; global uniform vec4 pusher; global uniform vec3 amb_col;
 uniform sampler2D tc : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tn : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0); uniform float gain = 1.0; uniform float gray = 0.0;
@@ -28,5 +28,5 @@ void fragment(){
 	vec3 wn = (INV_VIEW_MATRIX*vec4(nn,0.0)).xyz; float cover = max(top_amt,snowfall*0.8);
 	if(cover>0.01){ float s = smoothstep(0.45,0.8,wn.y*0.62+l*0.9+k0*0.12-(1.0-cover)*0.8); c = mix(c,(top_amt>0.0?top_col:vec3(0.85,0.88,0.93))*(0.55+0.45*COLOR.g),s); }
 	ALBEDO = c*(1.0-wet*0.2); NORMAL = nn; ROUGHNESS = mix(0.82,0.5,wet); SPECULAR = 0.25;
-	BACKLIGHT = c*back; EMISSION = glow_col*glow*l*COLOR.g;
+	BACKLIGHT = c*back; EMISSION = glow_col*glow*l*COLOR.g+c*amb_col*0.16;
 }

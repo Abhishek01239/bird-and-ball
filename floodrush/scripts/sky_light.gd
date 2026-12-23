@@ -5,7 +5,12 @@ const Z := [
 	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 0., e = .05, ibl = .5, hz = Color(.020, .026, .026), fd = .012, amb = Vector3(.050, .050, .048), wet = .8, far = 0},
 	{sky = "table1", ra = .3, dir = Vector3(.50, .60, .45), sun = Color(1., .95, .86), se = 2.7, e = 1.0, hz = Color(.64, .74, .84), fd = .0022, amb = Vector3(.44, .54, .66), wet = .35, far = 1},
 	{sky = "belfast", ra = .1, dir = Vector3(-.60, .38, -.30), sun = Color(1., .74, .50), se = 2.4, e = .95, hz = Color(.60, .54, .50), fd = .0026, amb = Vector3(.50, .48, .46), wet = .8, far = 2},
-	{sky = "morning", ra = .2, dir = Vector3(.55, .42, .35), sun = Color(1., .88, .74), se = 2.4, e = 1.0, hz = Color(.74, .80, .88), fd = .0030, amb = Vector3(.52, .60, .72), wet = .1, far = 1}]
+	{sky = "morning", ra = .2, dir = Vector3(.55, .42, .35), sun = Color(1., .88, .74), se = 2.4, e = 1.0, hz = Color(.74, .80, .88), fd = .0030, amb = Vector3(.52, .60, .72), wet = .1, far = 1},
+	{sky = "waste", ra = .1, dir = Vector3(-.62, .50, .34), sun = Color(1., .86, .66), se = 3.0, e = 1.0, hz = Color(.82, .68, .54), fd = .0022, amb = Vector3(.60, .52, .46), wet = .05, far = 3},
+	{sky = "table2", ra = .0, dir = Vector3(.45, .66, .40), sun = Color(1., .96, .88), se = 2.9, e = 1.08, hz = Color(.60, .78, .90), fd = .0014, amb = Vector3(.46, .60, .72), wet = .3, far = 4},
+	{sky = "evening", ra = .35, tint = Color(.78, .66, 1.25), dir = Vector3(-.50, .42, .46), sun = Color(.86, .74, 1.), se = 2.0, e = .85, hz = Color(.42, .30, .62), fd = .0034, amb = Vector3(.42, .40, .70), wet = .5, far = 5, stars = .55, planet = 1., aurora = .8},
+	{sky = "dusk", ra = .15, tint = Color(1.12, .84, .74), dir = Vector3(.55, .34, .42), sun = Color(1., .62, .38), se = 2.3, e = .85, hz = Color(.52, .32, .24), fd = .0036, amb = Vector3(.52, .40, .36), wet = .2, far = 6}]
+const NF := 7
 var env := Environment.new()
 var dome := MeshInstance3D.new()
 var dome_m := ShaderMaterial.new()
@@ -86,13 +91,15 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 	var e: float = L.call("e")
 	var amb: Vector3 = L.call("amb")
 	var dir: Vector3 = (A.dir as Vector3).normalized().slerp((B.dir as Vector3).normalized(), k) if k > 0. else (A.dir as Vector3).normalized()
+	var tc: Color = (A.get("tint", Color.WHITE) as Color).lerp(B.get("tint", Color.WHITE), k)
+	var tn := Vector3(tc.r, tc.g, tc.b)
 	var qk := snappedf(k, .125)
 	var nk := "%d %d %.3f" % [Z.find(A), Z.find(B), qk]
 	if nk != key:
 		key = nk
-		for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", qk], ["e", lerpf(A.get("ibl", A.e), B.get("ibl", B.e), qk)], ["tint", Vector3.ONE], ["ground", Vector3(suc.r, suc.g, suc.b) * (se * .06 + e * .10)]]:
+		for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", qk], ["e", lerpf(A.get("ibl", A.e), B.get("ibl", B.e), qk)], ["tint", tn], ["ground", Vector3(suc.r, suc.g, suc.b) * (se * .06 + e * .10)]]:
 			sky_m.set_shader_parameter(p[0], p[1])
-	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e], ["tint", Vector3.ONE], ["fogc", Vector3(hz.r, hz.g, hz.b)], ["veil", 0.], ["disc", clampf(se, 0., 1.)]]:
+	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e], ["tint", tn], ["stars", lerpf(A.get("stars", 0.), B.get("stars", 0.), k)], ["planet", lerpf(A.get("planet", 0.), B.get("planet", 0.), k)], ["aurora", lerpf(A.get("aurora", 0.), B.get("aurora", 0.), k)], ["fogc", Vector3(hz.r, hz.g, hz.b)], ["veil", 0.], ["disc", clampf(se, 0., 1.)]]:
 		dome_m.set_shader_parameter(p[0], p[1])
 	for p in [["sa", tex(A.sky)], ["sb", tex(B.sky)], ["ra", A.ra], ["rb", B.ra], ["k", k], ["e", e]]:
 		Mats.flow_set(p[0], p[1])
@@ -113,16 +120,16 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 	env.fog_density = L.call("fd") * (1. - dark * .5)
 	env.tonemap_exposure = lerpf(1.0, 1.7, dark)
 	dome.position = at
-	for i in 3:
+	for i in NF:
 		var w: float = (1. - k if A.far == i else 0.) + (k if B.far == i else 0.)
-		if w > .02 and a + b != 2 or far.has(i):
+		if w > .02 or far.has(i):
 			if not far.has(i):
 				far[i] = _far(i)
 			far[i].visible = w > .02 and se > .3
 			far[i].position = Vector3(at.x, at.y - 40. - 70. * (1. - w), at.z)
 
 func warm() -> void:
-	for i in 3:
+	for i in NF:
 		if not far.has(i):
 			far[i] = _far(i)
 			far[i].visible = false
@@ -132,6 +139,14 @@ func _far(i: int) -> Node3D:
 	add_child(root)
 	if i == 1:
 		_range(root, "alps", func(h: float, d: float) -> float: return h * .92 - 30. + d * 30., "lichen_rock", Color(.52, .55, .62), Color(.86, .90, .96), Color(.16, .20, .12), 95., .6)
+	elif i == 3:
+		_range(root, "mesa", func(h: float, d: float) -> float: return h * .62 - 24. + d * 24., "cliff_side", Color(.86, .46, .27), Color.WHITE, Color(.60, .44, .28), 999., .5)
+	elif i == 4:
+		_range(root, "hills", func(h: float, d: float) -> float: return h * .55 - 62. if d > .3 else -80., "lichen_rock", Color(.34, .38, .32), Color.WHITE, Color(.12, .20, .09), 999., 1.)
+	elif i == 5:
+		_range(root, "alps", func(h: float, d: float) -> float: return h * 1.15 - 40. + d * 30., "cliff_side", Color(.42, .28, .62), Color(.55, .90, .95), Color(.16, .22, .30), 150., .4)
+	elif i == 6:
+		_range(root, "alps", func(h: float, d: float) -> float: return h * .8 - 36. + d * 24., "dark_rock", Color(.26, .20, .19), Color(.9, .3, .1), Color(.13, .10, .09), 999., .3)
 	else:
 		_range(root, "hills", func(h: float, d: float) -> float: return h * .5 - 34. + d * 10., "lichen_rock", Color(.30, .33, .33), Color.WHITE, Color(.10, .14, .09), 999., 1.)
 		_town(root, i)

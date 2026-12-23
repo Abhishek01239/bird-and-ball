@@ -1,12 +1,15 @@
 extends Node
 ## Buses, pooled one-shots, water that follows speed and depth, tunnel echo, zone ambience and two-layer adaptive music.
-const AMB := ["amb_city", "amb_drain", "amb_hills", "amb_mill", "amb_snow"]
+const AMB := ["amb_city", "amb_drain", "amb_hills", "amb_mill", "amb_snow", "amb_wind", "amb_ocean", "amb_alien", "amb_ember"]
 var pool: Array[AudioStreamPlayer] = []
 var bank := {}
 var loops := {}
 var vol := {} ## loop -> smoothed linear gain
 var i := 0
 var last := {}
+var pool3: Array[AudioStreamPlayer3D] = []
+var j := 0
+var boss := 0. ## an encounter is running
 var heat := 0.
 var rev := AudioEffectReverb.new()
 var lpf := AudioEffectLowPassFilter.new()
@@ -41,6 +44,15 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		pool.append(p)
+	for q in 8:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = "SFX"
+		p.unit_size = 26.
+		p.max_distance = 340.
+		p.max_db = 5.
+		p.attenuation_filter_cutoff_hz = 9000.
+		add_child(p)
+		pool3.append(p)
 	for n in ["w_calm", "w_rush", "hiss", "wind", "fall"] + AMB + ["music_calm", "music_hot"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Music" if n.begins_with("music") else "SFX"
@@ -71,6 +83,15 @@ func play(n: String, db := 0., pitch := 1.) -> void:
 	p.pitch_scale = maxf(.05, pitch)
 	p.play()
 
+func play3d(n: String, at: Vector3, db := 0., pitch := 1.) -> void:
+	j = (j + 1) % pool3.size()
+	var p := pool3[j]
+	p.stream = snd(n)
+	p.volume_db = db
+	p.pitch_scale = maxf(.05, pitch)
+	p.global_position = at
+	p.play()
+
 func _to(n: String, g: float, dt: float, rate := 6.) -> void:
 	vol[n] = lerpf(vol[n], g, 1. - exp(-dt * rate))
 	loops[n].volume_db = linear_to_db(maxf(.0001, vol[n]))
@@ -85,7 +106,7 @@ func quiet() -> void:
 func flow(P: PlayerTube, q: WorldGen.Sec, st: int, dt: float) -> void:
 	var run := st == 1
 	var sp := clampf((P.vs - 6.) / 22., 0., 1.)
-	var wet := 0. if P.air else 1.
+	var wet := 0. if P.air or (P.ride and not P.ride_wet) else 1.
 	var deep := clampf(q.depth / .5, 0., 1.)
 	_to("w_calm", (.30 - .14 * sp) * (.4 + .6 * wet), dt)
 	_to("w_rush", (.06 + .42 * sp * sp) * wet * (.45 + .55 * deep) if run else 0., dt)
@@ -106,7 +127,7 @@ func flow(P: PlayerTube, q: WorldGen.Sec, st: int, dt: float) -> void:
 	for z in AMB.size():
 		_to(AMB[z], .30 if z == (1 if q.dark > .5 and q.kind != "hall" else q.zone) else 0., dt, 1.5)
 	rev.wet = lerpf(rev.wet, q.dark * .34, 1. - exp(-dt * 4.))
-	heat = lerpf(heat, clampf(sp * .9 + (.35 if P.boosting else 0.), 0., 1.) if run else 0., 1. - exp(-dt * .7))
+	heat = lerpf(heat, clampf(sp * .9 + (.35 if P.boosting else 0.) + boss * .6, 0., 1.) if run else 0., 1. - exp(-dt * .7))
 	_to("music_calm", .46 if st == 0 else (.40 if run else .30), dt, 2.)
 	_to("music_hot", heat * .46, dt, 3.)
 	lpf.cutoff_hz = lerpf(lpf.cutoff_hz, 18000. if st < 2 else 1100., 1. - exp(-dt * 3.))

@@ -12,6 +12,7 @@ var pull := 0.
 var orbit := 0.
 var intro := 0.
 var ay := 0.
+var far_k := 0. ## pulled back to show a mount
 
 func _ready() -> void:
 	keep_aspect = Camera3D.KEEP_WIDTH
@@ -28,6 +29,7 @@ func reset() -> void:
 	pull = 0.
 	shake = 0.
 	ay = 0.
+	far_k = 0.
 
 func update(dt: float, menu: bool) -> void:
 	if menu:
@@ -41,15 +43,17 @@ func update(dt: float, menu: bool) -> void:
 		return
 	intro = move_toward(intro, 0., dt * .75)
 	shake = move_toward(shake, 0., dt * 1.9)
-	var high := clampf((P.h - W.T.y(P.s) - 2.) / 6., 0., 1.) if P.air and W.sec_at(P.s).g0 == INF else (clampf(P.air_t * 1.3, 0., 1.) if P.air else 0.)
+	var high := 0. if P.ride else clampf((P.h - W.T.y(P.s) - 2.) / 6., 0., 1.) if P.air and W.sec_at(P.s).g0 == INF else (clampf(P.air_t * 1.3, 0., 1.) if P.air else 0.)
 	pull = lerpf(pull, high, 1. - exp(-dt * 2.2))
 	# lowest ceiling between camera and a little ahead of the tube
 	var c := 99.
 	for d in [-9., -5., -1., 3., 6.]:
 		c = minf(c, W.sec_at(P.s + d).ceil)
-	var wh := minf(3.9 + pull * 1.6, c - 1.05)
+	far_k = move_toward(far_k, 1. if P.ride and not P.ride_wet else (.35 if P.ride else 0.), dt * .55)
+	var fk := smoothstep(0., 1., far_k)
+	var wh := minf(3.9 + pull * 1.6 + fk * 3.6, c - 1.05)
 	hh = lerpf(hh, wh, 1. - exp(-dt * (9. if wh < hh else 2.5)))
-	back = lerpf(back, (7.6 if c > 90. else 6.6) + pull * 1.8 + (.9 if P.boosting else 0.), 1. - exp(-dt * 3.))
+	back = lerpf(back, (7.6 if c > 90. else 6.6) + pull * 1.8 + fk * 6. + (.9 if P.boosting else 0.), 1. - exp(-dt * 3.))
 	y = lerpf(y, P.h, 1. - exp(-dt * (6. if P.air and P.vy > -4. else 13.)))
 	y = clampf(y, P.h - 2.2, P.h + 3.4)
 	fx = lerpf(fx, P.x, 1. - exp(-dt * 7.5))
@@ -60,7 +64,7 @@ func update(dt: float, menu: bool) -> void:
 	cy = clampf(cy, gy + 1.3, gy + q.ceil - .45) if q.ceil < 90. else maxf(cy, gy + 1.5)
 	var p := W.T.pos(P.s - back, cx, cy)
 	var look := W.T.pos(P.s + 1.3, fx * .97, y + .45)
-	var ahead := W.T.pos(P.s + 14., fx * .7, lerpf(y, W.T.y(P.s + 14.), .5))
+	var ahead := W.T.pos(P.s + 14., fx * .7, lerpf(y, W.T.y(P.s + 14.), .5 if not P.ride else .12))
 	look = look.lerp(ahead, .10)
 	if intro > 0.:
 		var k := smoothstep(0., 1., intro)

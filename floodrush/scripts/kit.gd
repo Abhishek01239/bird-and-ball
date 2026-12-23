@@ -421,4 +421,5 @@ static func library(low: bool) -> Dictionary:
 			L[k if n == 0 else "%s%d" % [k, n]] = ms
 			n += 1
 	L.merge(ZoneWild.library(low))
+	ZoneFar.library(L)
 	return L

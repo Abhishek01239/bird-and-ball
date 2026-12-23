@@ -14,11 +14,12 @@ uniform vec3 lamp_col = vec3(0.0);
 #if Q > 0
 uniform sampler2D scr : hint_screen_texture, repeat_disable, filter_linear_mipmap; uniform sampler2D dep : hint_depth_texture, repeat_disable, filter_nearest;
 #endif
-varying float vd; varying vec3 wp;
+uniform vec3 lum = vec3(0.0);
+varying float vd; varying vec3 wp; varying float wh;
 float wave(vec2 p, float t){ return 0.17*sin(p.y*0.55-t*3.1+p.x*0.2)+0.10*sin(p.y*0.9+p.x*0.7-t*4.3)+0.07*sin(p.x*1.1-p.y*0.3+t*2.2); }
 void vertex(){
-	vd = COLOR.r; float a = smoothstep(0.25,0.8,vd)*(1.0-ice);
-	if(a>0.0){ float t = TIME; vec2 p = UV; float h = wave(p,t); VERTEX.y += h*a;
+	vd = COLOR.r; wh = 0.0; float a = smoothstep(0.25,0.8,vd)*(1.0-ice);
+	if(a>0.0){ float t = TIME; vec2 p = UV; float h = wave(p,t); VERTEX.y += h*a; wh = h*a;
 		float hx = wave(p+vec2(0.3,0.0),t)-h, hy = wave(p+vec2(0.0,0.3),t)-h; NORMAL = normalize(NORMAL-(TANGENT*hx+BINORMAL*hy)*a*3.3); }
 	wp = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 }
@@ -52,6 +53,7 @@ void fragment(){
 	vec3 V = VIEW; float nv = max(dot(N,V),0.0);
 	float thick = 1.0-exp(-dp*4.2/max(nv,0.25)*0.5);
 	vec3 body = mix(bc*mix(0.46,0.62,1.0-puddle)*(1.0-dp*0.3),mix(shallow_col,deep_col,smoothstep(0.2,0.9,dp)),thick);
+	float crest = clamp(wh*3.2+0.35+(r1.y+r2.y)*0.25,0.0,1.0)*smoothstep(0.3,0.8,dp); body += shallow_col*crest*crest*(0.22+0.40*pow(1.0-nv,2.0))*(0.4+0.6*COLOR.a); body *= mix(1.0,0.72+0.5*crest,smoothstep(0.3,0.8,dp));
 	// foam: advected web, broken up where there is little of it
 	float f0 = texture(foam_t,(UV+o0)*vec2(0.46,0.27)).r, f1 = texture(foam_t,(UV+o1)*vec2(0.46,0.27)).r; float web = mix(f0,f1,w); float fb = texture(foam_t,(UV+o0*0.5)*0.11+0.2).g;
 	float fo = COLOR.b;
@@ -59,7 +61,7 @@ void fragment(){
 	// foam where something stands in the water: look for solids just above the surface around this point
 	if(dist<45.0){ vec3 up = (VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz; float c = 0.0; float rd = mix(0.16,0.42,dp)*(0.7+0.6*web);
 		for(int i=0;i<4;i++){ float an = float(i)*1.5708+0.6; vec3 q = VERTEX+(VIEW_MATRIX*vec4(cos(an)*rd,0.0,sin(an)*rd,0.0)).xyz+up*0.16; vec4 cl = PROJECTION_MATRIX*vec4(q,1.0); vec2 u = cl.xy/cl.w*0.5+0.5; float dz = zat(u,INV_PROJECTION_MATRIX)-q.z; c += step(0.07,dz)*step(dz,1.6); }
-		fo = max(fo,min(c*0.34,0.85)*(0.35+0.65*min(COLOR.g*1.6,1.0))*smoothstep(45.0,30.0,dist)*smoothstep(3.0,5.5,dist)); }
+		fo = max(fo,min(max(c-1.0,0.0)*0.45,0.85)*smoothstep(0.05,0.3,dp)*(0.35+0.65*min(COLOR.g*1.6,1.0))*smoothstep(45.0,30.0,dist)*smoothstep(3.0,5.5,dist)); }
 #endif
 	float cap = smoothstep(0.60,0.98,texture(foam_t,(UV+o0*0.4)*0.053).g*0.75+fb*0.45)*smoothstep(0.35,0.9,dp)*min(COLOR.g*1.1,1.0)*0.62; fo = clamp(max(fo,cap),0.0,1.0);
 	float foam = smoothstep(1.0-fo*0.95,1.25-fo*0.75,web*0.75+fb*0.55)*step(0.004,fo); foam *= mix(1.0,0.75,smoothstep(20.0,90.0,dist))*(1.0-ice*0.6);
@@ -80,8 +82,9 @@ void fragment(){
 	float F = mix(0.028,0.11,puddle*(1.0-smoothstep(0.1,0.4,dp)))+0.89*pow(1.0-nv,3.3); F *= gloss*mix(mix(0.62,1.0,puddle),1.0,smoothstep(0.05,0.3,dp)); F = mix(F,F*0.25,foam);
 	if(ice>0.5){ float cr = 1.0-smoothstep(0.0,0.10,abs(texture(foam_t,UV*0.045).r-0.55)); body = mix(vec3(0.10,0.24,0.30),vec3(0.55,0.70,0.78),cr*0.6+fb*0.35); }
 	vec3 fcol = vec3(0.80,0.85,0.88)*(0.72+0.4*web); vec3 alb = mix(body*(1.0-F),fcol,foam);
-	ALBEDO = alb; NORMAL = N; ROUGHNESS = mix(mix(0.30,0.10,puddle),0.85,foam); SPECULAR = 0.45*(1.0-foam)*smoothstep(0.1,0.6,open); METALLIC = 0.0;
+	ALBEDO = alb; NORMAL = N; ROUGHNESS = mix(mix(mix(0.30,0.10,puddle),0.17,smoothstep(0.2,0.6,dp)),0.85,foam); SPECULAR = 0.45*(1.0-foam)*smoothstep(0.1,0.6,open); METALLIC = 0.0;
 	vec3 amb = amb_col*open*open+vec3(0.075,0.078,0.072)*(1.0-open);
 	EMISSION = alb*amb+refl*F*(1.0-foam*0.8);
+	EMISSION += lum*(foam*0.9+smoothstep(0.62,0.95,web*0.6+fb*0.55)*0.35)*smoothstep(0.2,0.6,dp);
 	ALPHA = 1.0;
 }

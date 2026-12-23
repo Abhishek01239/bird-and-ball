@@ -135,6 +135,8 @@ var ahead := AHEAD
 var lib := {} ## shared meshes: key -> [near, far]
 var time := 0.
 var sun_mask := 1
+var haz: Array = [] ## live dangers from creatures: {s, x, hw, hl, top, armed}
+var jobs: Array = [] ## scene-tree work still to do, a little every frame
 
 func setup(sd: int) -> void:
 	clear()
@@ -152,6 +154,8 @@ func clear() -> void:
 		if q.root:
 			q.root.queue_free()
 	secs.clear()
+	jobs.clear()
+	haz.clear()
 
 func add(kind: String, L: int, dy: Callable, turn := 0., o := {}) -> Sec:
 	var q := Sec.new()
@@ -212,6 +216,9 @@ func update(s: float, wait := false) -> void:
 				q.task = -1
 				_attach(q)
 				busy -= 1
+	var t0 := Time.get_ticks_usec()
+	while not jobs.is_empty() and (wait or Time.get_ticks_usec() - t0 < 1800):
+		(jobs.pop_front() as Callable).call()
 	while secs.size() > 2 and secs[0].s1 < s - 26.:
 		var q: Sec = secs.pop_front()
 		if q.task >= 0:
@@ -280,6 +287,9 @@ func _build(c: Ctx) -> void:
 			out.append(M)
 		mm[key] = out
 	c.mesh["mm"] = mm
+	for e in c.dyn:
+		if e[1] is Geo:
+			e[1] = (e[1] as Geo).commit()
 
 func _attach(q: Sec) -> void:
 	var c := q.ctx
@@ -289,82 +299,121 @@ func _attach(q: Sec) -> void:
 	root.set_meta("o", [c.tr.ox, c.tr.oy, c.tr.oz])
 	root.position = _local(q)
 	add_child(root)
-	for k in ["o", "i", "f", "fall"]:
-		if c.mesh[k]:
-			var m := MeshInstance3D.new()
-			m.mesh = c.mesh[k]
-			m.layers = 2 if k == "i" else 1
-			if k == "f" and q.dark > .5:
-				m.layers = 2
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k == "f" or k == "fall" or (k == "i" and q.zone == 1) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			if k == "i" and q.dark > .5:
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-			root.add_child(m)
+	for k in ["f", "o", "i", "fall"]:
+		jobs.append(_a_mesh.bind(q, c, root, k))
 	for key: String in c.mesh.mm:
-		var out: Array = c.mesh.mm[key]
-		for l in out.size():
-			var m := MultiMeshInstance3D.new()
-			m.multimesh = out[l]
-			if q.dark > .5:
-				m.layers = 2
-			if out.size() > 1:
-				var tree := key.begins_with("fir") or key.begins_with("pine")
-				var d: float = [22., 40., 62.][lod] if not tree else [0.1, 28., 46.][lod]
-				if key.begins_with("grass") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig"):
-					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					if l == 1:
-						m.visibility_range_end = d + 55.
-				if l == 0:
-					m.visibility_range_end = d
-				else:
-					m.visibility_range_begin = d
-			root.add_child(m)
+		jobs.append(_a_multi.bind(q, c, root, key))
 	for e in c.dyn:
-		var b: Box = e[0]
-		var n := Node3D.new()
-		n.transform = e[2]
-		if e[1] is Geo:
+		jobs.append(_a_dyn.bind(q, c, root, e))
+	for l in q.lamps:
+		jobs.append(_a_lamp.bind(q, c, root, l))
+	for l in q.loot:
+		jobs.append(_a_loot.bind(q, c, root, l))
+	jobs.append(func() -> void: q.ready = true)
+
+func _a_mesh(q: Sec, c: Ctx, root: Node3D, k: String) -> void:
+	if not is_instance_valid(root) or root.is_queued_for_deletion():
+		return
+	if c.mesh[k]:
+		var m := MeshInstance3D.new()
+		m.mesh = c.mesh[k]
+		m.layers = 2 if k == "i" else 1
+		if k == "f" and q.dark > .5:
+			m.layers = 2
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k == "f" or k == "fall" or (k == "i" and q.zone == 1) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if k == "i" and q.dark > .5:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		root.add_child(m)
+
+func _a_multi(q: Sec, c: Ctx, root: Node3D, key: String) -> void:
+	if not is_instance_valid(root) or root.is_queued_for_deletion():
+		return
+	var out: Array = c.mesh.mm[key]
+	for l in out.size():
+		var m := MultiMeshInstance3D.new()
+		m.multimesh = out[l]
+		if q.dark > .5:
+			m.layers = 2
+		if out.size() > 1:
+			var tree := key.begins_with("fir") or key.begins_with("pine") or key.begins_with("r_palm") or key.begins_with("r_glow") or key.begins_with("r_searsia")
+			var d: float = [22., 40., 62.][lod] if not tree else [0.1, 28., 46.][lod]
+			if key.begins_with("grass") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig"):
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if l == 1:
+					m.visibility_range_end = d + 55.
+			if l == 0:
+				m.visibility_range_end = d
+			else:
+				m.visibility_range_begin = d
+		root.add_child(m)
+
+func _a_dyn(q: Sec, c: Ctx, root: Node3D, e: Array) -> void:
+	if not is_instance_valid(root) or root.is_queued_for_deletion():
+		return
+	var b: Box = e[0]
+	var n := Node3D.new()
+	n.transform = e[2]
+	if e[1] is Mesh:
+		var m := MeshInstance3D.new()
+		m.mesh = e[1]
+		if q.dark > .5:
+			m.layers = 2
+		n.add_child(m)
+	else:
+		for l in 1:
 			var m := MeshInstance3D.new()
-			m.mesh = (e[1] as Geo).commit()
+			m.mesh = lib[e[1]][0]
 			if q.dark > .5:
 				m.layers = 2
 			n.add_child(m)
-		else:
-			for l in 1:
-				var m := MeshInstance3D.new()
-				m.mesh = lib[e[1]][0]
-				if q.dark > .5:
-					m.layers = 2
-				n.add_child(m)
-		n.set_meta("t", e[2])
-		root.add_child(n)
-		if b:
-			b.node = n
-		else:
-			q.anims.append([n, e[3]])
-	for l in q.lamps:
-		var L := OmniLight3D.new()
-		L.position = l[0]
-		L.light_color = l[1]
-		L.light_energy = l[2]
-		L.omni_range = l[3]
-		L.omni_attenuation = 1.1
-		L.light_specular = .4
-		L.distance_fade_enabled = true
-		L.distance_fade_begin = 50.
-		L.distance_fade_length = 14.
-		root.add_child(L)
-	for l in q.loot:
-		var n := MeshInstance3D.new()
-		n.mesh = lib[["duck", "canister", "golden"][l[3]]][0]
-		n.position = c.tr.pos(l[0], l[1], c.tr.y(l[0]) + q.off(l[0], l[1]) + l[2])
-		if q.dark > .5:
-			n.layers = 2
-		n.visibility_range_end = 95.
-		n.set_meta("h", n.position.y)
-		root.add_child(n)
-		l[4] = n
-	q.ready = true
+	n.set_meta("t", e[2])
+	root.add_child(n)
+	if b:
+		b.node = n
+	else:
+		q.anims.append([n, e[3]])
+
+func _a_lamp(_q: Sec, _c: Ctx, root: Node3D, l: Array) -> void:
+	if not is_instance_valid(root) or root.is_queued_for_deletion():
+		return
+	var L := OmniLight3D.new()
+	L.position = l[0]
+	L.light_color = l[1]
+	L.light_energy = l[2]
+	L.omni_range = l[3]
+	L.omni_attenuation = 1.1
+	L.light_specular = .4
+	L.distance_fade_enabled = true
+	L.distance_fade_begin = 50.
+	L.distance_fade_length = 14.
+	root.add_child(L)
+
+func _a_loot(q: Sec, c: Ctx, root: Node3D, l: Array) -> void:
+	if not is_instance_valid(root) or root.is_queued_for_deletion():
+		return
+	var n := MeshInstance3D.new()
+	n.mesh = lib[["duck", "canister", "golden"][l[3]]][0]
+	n.position = c.tr.pos(l[0], l[1], c.tr.y(l[0]) + q.off(l[0], l[1]) + l[2])
+	if q.dark > .5:
+		n.layers = 2
+	n.visibility_range_end = 95.
+	n.set_meta("h", n.position.y)
+	root.add_child(n)
+	l[4] = n
+
+## a duck hung in the air by an encounter, `up` metres above the base line
+func hang(s: float, x: float, up: float, kind := 0) -> void:
+	var q := sec_at(s)
+	if not q.ready or q.root == null or q.dark > .3:
+		return
+	var g := q.off(s, x)
+	var n := MeshInstance3D.new()
+	n.mesh = lib[["duck", "canister", "golden"][kind]][0]
+	n.position = T.pos(s, x, T.y(s) + up) - q.root.position
+	n.visibility_range_end = 140.
+	n.set_meta("h", n.position.y)
+	q.root.add_child(n)
+	q.loot.append([s, x, up - g, kind, n])
 
 ## moving solids, spinning machinery, bobbing collectibles
 func tick(dt: float, s: float) -> void:

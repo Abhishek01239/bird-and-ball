@@ -45,6 +45,11 @@ var run := false
 var start_s := 14.
 var trick := 0
 var bump_cd := 0.
+var ride := false ## carried by a creature or its wave: no obstacles, height comes from the mount
+var ride_h := 0. ## metres above the base line
+var ride_roll := 0.
+var ride_wet := false
+var soft := 0. ## after a ride: gentle fall and a guaranteed landing
 
 func reset(w: WorldGen) -> void:
 	W = w
@@ -63,6 +68,8 @@ func reset(w: WorldGen) -> void:
 	chambers = 3
 	safe = 0.
 	alive = true
+	ride = false
+	soft = 0.
 	yaw = 0.
 	spin = 0.
 	flip = 0.
@@ -83,6 +90,56 @@ func dive() -> void:
 	if air:
 		vy = minf(vy, 0.) - 9.
 	duck = .75
+
+func mount() -> void:
+	ride = true
+	ride_wet = false
+	ride_h = h - W.T.y(s)
+	ride_roll = 0.
+	air = false
+	dodge = null
+	duck = 0.
+	flip = 0.
+	flip_v = 0.
+
+func dismount(kick := 5.) -> void:
+	ride = false
+	air = true
+	air_t = 0.
+	vy = kick
+	soft = 5.
+	safe = maxf(safe, 1.4)
+	flip_v = 0.
+	flip = 0.
+	peak = h
+
+## something alive got hold of the tube
+func strike() -> bool:
+	if safe > 0. or ride or not alive:
+		return false
+	safe = 1.7
+	if not god:
+		chambers -= 1
+	hit.emit("crash")
+	squash_v -= 5.
+	vs *= .7
+	if chambers <= 0:
+		alive = false
+		popped.emit("pop")
+	return true
+
+## carried: steer across, height follows the mount
+func _carried(dt: float) -> void:
+	vs = lerpf(vs, 24., 1. - exp(-dt * 1.2))
+	var hw := minf(W.sec_at(s).hw(s), 9.) - .6
+	tx = clampf(tx, -hw, hw)
+	vx += (clampf((tx - x) * 26., -70., 70.) - vx * 8.) * dt
+	x += vx * dt
+	s += vs * dt
+	h = W.T.y(s) + ride_h
+	vy = 0.
+	_grab(dt)
+	_place(dt)
 
 func height() -> float:
 	return .62 if duck > 0. else 1.28
@@ -109,6 +166,10 @@ func tick(dt: float) -> void:
 	duck = maxf(0., duck - dt)
 	bump_cd = maxf(0., bump_cd - dt)
 	hop_t -= dt
+	soft = maxf(0., soft - dt)
+	if ride:
+		_carried(dt)
+		return
 	var q := W.sec_at(s)
 	# ---- along the current
 	var cur := W.current(s, x)
@@ -157,13 +218,16 @@ func tick(dt: float) -> void:
 		h = gy # forgiving lip
 	if air:
 		air_t += dt
-		vy -= G * dt
+		vy -= G * dt * (.8 if soft > 0. else 1.)
+		if soft > 0. and q.g0 < INF and s > q.g0 - 2. and s < q.g1 and h + vy * dt < W.T.y(q.g1) + 1.2:
+			vy = maxf(vy, 1.5) # never dropped into a gap by a creature
 		h += vy * dt
 		peak = maxf(peak, h)
 		if h + 1.2 > W.T.y(s) + q.ceil and q.g0 == INF:
 			h = W.T.y(s) + q.ceil - 1.2
 			vy = minf(vy, 0.)
 		if h <= gy:
+			soft = 0.
 			var v := -vy
 			h = gy
 			air = false
@@ -213,16 +277,19 @@ func tick(dt: float) -> void:
 		h += .02
 		squash_v += 3.
 		launched.emit(6.)
-	# ---- pickups
+	_grab(dt)
+	_place(dt)
+
+func _grab(dt: float) -> void:
+	var q := W.sec_at(s)
 	for sec in [q, W.sec_at(s + 3.)]:
 		for l in sec.loot:
-			if l[4] and absf(l[0] - s) < 1.1 + vs * dt and absf(l[1] - x) < 1.15:
+			if l[4] and absf(l[0] - s) < 1.1 + vs * dt and absf(l[1] - x) < (1.15 if not ride else 1.7):
 				var ly: float = W.T.y(l[0]) + sec.off(l[0], l[1]) + l[2]
-				if absf(ly - h - .4) < 1.35:
+				if absf(ly - h - .4) < (1.35 if not ride else 2.6):
 					took.emit(l[3], (l[4] as Node3D).global_position)
 					l[4].queue_free()
 					l[4] = null
-	_place(dt)
 
 func _solids(ps: float, px: float, _dt: float) -> void:
 	for sec in [W.sec_at(s), W.sec_at(s + 3.)]:
@@ -332,7 +399,9 @@ func _place(dt: float) -> void:
 	var q := W.sec_at(s)
 	var y := h
 	var fl := 0.
-	if not air and q.depth > .3:
+	if ride:
+		pass
+	elif not air and q.depth > .3:
 		fl = 1.
 		y += WorldGen.wave(s, x, W.time) * .85 - .10
 	elif not air:
@@ -344,7 +413,9 @@ func _place(dt: float) -> void:
 	var ns := (support(s + e, x, h + .2) - support(s - e, x, h + .2)) / (2. * e)
 	var F := W.T.frame(s, x, y)
 	var u := Vector3.UP
-	if not air:
+	if ride:
+		u = (Vector3.UP - F.basis.x * ride_roll).normalized()
+	elif not air:
 		u = (Vector3.UP - F.basis.x * clampf(nx, -1.6, 1.6) + F.basis.z * clampf(ns, -.9, .9)).normalized()
 		if fl > 0.:
 			var a := WorldGen.wave(s + .5, x, W.time) - WorldGen.wave(s - .5, x, W.time)

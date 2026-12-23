@@ -26,6 +26,11 @@ static func dot(add := true) -> StandardMaterial3D:
 	m.billboard_keep_scale = true
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
 	m.disable_fog = add
+	if not add:
+		m.albedo_texture = load("res://assets/tex/spray.png")
+		m.particles_anim_h_frames = 2
+		m.particles_anim_v_frames = 2
+		m.particles_anim_loop = false
 	quad_mats[add] = m
 	return m
 
@@ -37,7 +42,12 @@ static func make(n: int, life: float, size: float, add := true) -> GPUParticles3
 	q.size = Vector2(size, size)
 	q.material = dot(add)
 	p.draw_pass_1 = q
-	p.process_material = ParticleProcessMaterial.new()
+	var pm := ParticleProcessMaterial.new()
+	if not add:
+		pm.anim_offset_max = 1.
+		pm.angle_min = -180.
+		pm.angle_max = 180.
+	p.process_material = pm
 	p.visibility_aabb = AABB(Vector3(-80, -60, -160), Vector3(160, 120, 320))
 	return p
 

@@ -127,6 +127,10 @@ static func call_tpl(c: WorldGen.Ctx, t: String) -> void:
 	var d := q.dif
 	var P := func(f: float) -> float: return a + L * f
 	match t:
+		"clear":
+			Zones.ducks(c, P.call(.15), m * 3., 5, -m * .5)
+			Zones.ducks(c, P.call(.6), -m * 3., 5, m * .5)
+			bits(c, P.call(.2), P.call(.9), 4, [-10.5, 10.5, -10.])
 		"open":
 			stack(c, P.call(.62), -8.6 * m, 3.4, 1.2, 3.6, 7)
 			hatch(c, P.call(.5), 6.6 * m, 4.4, 4.6, .3, 1.25)
@@ -374,8 +378,8 @@ static func cliff_hole(c: WorldGen.Ctx, R: float) -> void:
 			var z := (ZoneWild.ns(x * .16 + 7., y * .16) - .25) * minf(o * .8, 5.) + (ZoneWild.ns(x * .55, y * .55 + 5.) - .3) * minf(o, 1.6) - maxf(0., y - 9.) * .75
 			row.append(T * Vector3(x, y + ZoneWild.ns(x * .1, 3.) * minf(o * .3, 6.), z))
 		P.append(row)
-	var B := c.o.buf("rock")
-	var B2 := c.o.buf("snow" if c.sec.opt.portal == "snow" else "soil")
+	var B := c.o.buf(c.sec.opt.face)
+	var B2 := c.o.buf(c.sec.opt.portal)
 	for k in rad.size() - 1:
 		for i in N:
 			var q := [P[k][i], P[k][i + 1], P[k + 1][i + 1], P[k + 1][i]]

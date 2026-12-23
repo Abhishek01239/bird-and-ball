@@ -212,12 +212,28 @@ func menu_open() -> void:
 	v.add_child(gap(6))
 	v.add_child(t)
 	v.add_child(gap())
+	var w := row(16)
+	w.add_child(btn("<", func() -> void: _world(-1), 0, 110))
+	var wl := btn(Planner.ZONES[G.W.planner.force_zone if G.W.planner.force_zone > 0 else 0].capitalize(), func() -> void: _world(1), 0, 110)
+	w.add_child(wide(wl))
+	w.add_child(btn(">", func() -> void: _world(1), 0, 110))
+	for i in [0, 2]:
+		(w.get_child(i) as Button).custom_minimum_size.x = 150
+	v.add_child(w)
 	v.add_child(btn("PLAY", G.start, 1, 190))
 	var r := row()
 	r.add_child(wide(btn("Rider", func() -> void: locker(0))))
 	r.add_child(wide(btn("Tube", func() -> void: locker(1))))
 	r.add_child(wide(btn("Settings", settings)))
 	v.add_child(r)
+
+## choose where the ride starts; the world behind the menu is the preview
+func _world(d: int) -> void:
+	Save.d.world = posmod(int(Save.d.world) + d, Planner.ZONES.size())
+	Save.save()
+	G.W.planner.force_zone = Save.d.world
+	G.new_world()
+	menu_open()
 
 func _stat(a: String, b: String) -> Control:
 	var p := PanelContainer.new()
@@ -362,8 +378,10 @@ func settings() -> void:
 		Save.d.quality = i
 		Perf.level = i
 		Perf.apply(G.W, G.A))
-	for q in [["Buttons", "buttons"], ["Camera shake", "shake"], ["Vibration", "haptic"]]:
-		_choice(v, q[0], ["Off", "On"], int(Save.d[q[1]]), func(i: int) -> void: Save.d[q[1]] = i == 1)
+	for q in [["Buttons", "buttons"], ["Camera shake", "shake"], ["Vibration", "haptic"], ["Fast display", "fast"]]:
+		_choice(v, q[0], ["Off", "On"], int(Save.d[q[1]]), func(i: int) -> void:
+			Save.d[q[1]] = i == 1
+			Perf.fps())
 	v.add_child(gap(4))
 	v.add_child(btn("Done", func() -> void:
 		Save.save()
@@ -452,6 +470,12 @@ func _hud() -> void:
 	v.add_child(gap())
 	L.pop = over("", 54, YEL, HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(L.pop)
+	var pr := btn("MOUNT", func() -> void: G.E.interact(), 1, 170)
+	pr.custom_minimum_size = Vector2(560, 170)
+	pr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pr.visible = false
+	L.prompt = pr
+	v.add_child(pr)
 	L.tut = over("", 58, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(L.tut)
 	v.add_child(gap(30))
@@ -527,7 +551,7 @@ func over_open(why: String, best: bool) -> void:
 	var v := card(.30)
 	v.add_child(label("New best!" if best else ("The tube popped" if why == "pop" else "Swept off the edge"), 64, BLUE if best else NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(label(num(G.dist) + " m", 150, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
-	for q in [["Best distance", num(Save.d.best) + " m"], ["Score", num(G.score)], ["Ducks collected", "%s (%s total)" % [num(G.ducks), num(Save.d.ducks)]]]:
+	for q in [["Best distance", num(Save.d.best) + " m"], ["Score", num(G.score)], ["Creatures met", "%d of %d" % [Save.d.beasts.size(), Wild.total()]], ["Ducks collected", "%s (%s total)" % [num(G.ducks), num(Save.d.ducks)]]]:
 		var r := row()
 		r.add_child(label(q[0], 42, Color(NAVY, .72)))
 		r.add_child(gap())
@@ -560,6 +584,10 @@ func tick(dt: float) -> void:
 	L.pop.modulate.a = clampf(pop_t * 2.5, 0., 1.)
 	flash_t = move_toward(flash_t, 0., dt * 2.6)
 	flash.color.a = flash_t * .28
+	L.prompt.visible = G.E.prompt != ""
+	if L.prompt.visible:
+		L.prompt.text = G.E.prompt
+		L.prompt.modulate.a = .82 + .18 * sin(G.W.time * 9.)
 	_tutor(dt)
 
 func _process(dt: float) -> void:

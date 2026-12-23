@@ -17,6 +17,9 @@ static func ns(x: float, y: float) -> float:
 	return lerpf(lerpf(hsh(i, j), hsh(i + 1, j), f), lerpf(hsh(i, j + 1), hsh(i + 1, j + 1), f), g)
 
 static func build(c: WorldGen.Ctx) -> void:
+	if c.sec.kind in ["sea", "mouth", "reach", "arch"]:
+		ZoneFar.build(c)
+		return
 	match c.sec.kind:
 		"outfall":
 			if c.sec.zone == 3:
@@ -27,6 +30,7 @@ static func build(c: WorldGen.Ctx) -> void:
 			Zones.ducks(c, c.sec.s0 + 8., 0., 5)
 		"river":
 			banks(c)
+			ZoneFar.skyline(c)
 			rocks(c)
 		"gorge":
 			banks(c)
@@ -70,7 +74,8 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 	var L := q.s1 - q.s0
 	var ds := 2. if c.lod > 0 else 4.
 	var n := int(ceilf(L / ds))
-	var soft := "snow" if q.zone == 4 else "soil"
+	var Q: Dictionary = ZoneFar.BK[q.zone if ZoneFar.BK.has(q.zone) else 2]
+	var soft: String = Q.soft
 	for e in [-1., 1.]:
 		var P := []
 		for i in range(-1, n + 2):
@@ -80,7 +85,7 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 			var row := []
 			for o: float in OFF:
 				var sharp := clampf(1. - absf(W_curv(c, s)) * o * 1.2 * e * signf(W_curv(c, s)), .3, 1.) if o > 20. else 1.
-				row.append(c.tr.pos(s, e * (q.hw(s) + extra + .4 + o * sharp), base_y(c, s) + bank_h(s, e, o, g)))
+				row.append(c.tr.pos(s, e * (q.hw(s) + extra + .4 + o * sharp), lift(c, u, base_y(c, s) + bank_h(s, e, o, g), s)))
 			P.append(row)
 		var UX := []
 		var acc := 0.
@@ -94,7 +99,7 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 				var b: Vector3 = P[i + 1][j]
 				var d: Vector3 = P[i][j + 1]
 				var nn: Vector3 = (b - a).cross(d - a).normalized() * -e
-				var B := c.o.buf(soft if absf(nn.y) > (.80 if q.zone == 4 else .84) and (j > 1 if g_of(q) < .7 else j > 9) else ("mrock" if j < 4 and q.zone == 2 else "rock"))
+				var B := c.o.buf(soft if absf(nn.y) > Q.st and (j > 1 if g_of(q) < .7 else j > 9) else (Q.low if j < 4 else Q.rock))
 				var i0 := B.v.size()
 				for t in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
 					var jj: int = t[1]
@@ -116,23 +121,31 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 			var o := c.r.randf_range(-.3, 1.6)
 			var sc := c.r.randf_range(.6, 1.7)
 			var t := c.r.randf_range(.75, 1.15)
-			c.inst("mossrock%s" % ["", "1", "2", "3", "4", "5", "6", "7", "8"][c.r.randi() % 9], place(c, s, e, o + extra, g, sc, -.3 * sc), Color(t, t, t))
-		for i in int(L * (.50 if g_of(q) < .7 else .34) * dens):
+			c.inst(Q.stones[c.r.randi() % (Q.stones as Array).size()], place(c, s, e, o + extra, g, sc, -.3 * sc), Color(t, t, t))
+		for i in int(L * (.50 if g_of(q) < .7 else .34) * dens * Q.td):
 			var s := c.r.randf_range(q.s0, q.s1)
 			var u := (s - q.s0) / L
 			var g := lerpf(q.opt.get("g0", 0.), q.opt.get("g", 0.), smoothstep(0., .3, u))
 			var o := 3.6 + 34. * pow(c.r.randf(), 1.7) if g < .5 else 12. + c.r.randf() * 26.
-			var key: String = ["fir_a", "fir_b", "pine_a", "firsap", "fir_b", "firsap"][c.r.randi() % 6]
+			var key: String = Q.trees[c.r.randi() % (Q.trees as Array).size()]
 			c.inst(key, place(c, s, e, o + extra, g, c.r.randf_range(.7, 1.2), -.25), K)
 		if c.lod > 0:
-			for i in int(L * 1.5 * dens):
+			for i in int(L * 1.5 * dens * Q.sd):
 				var s := c.r.randf_range(q.s0, q.s1)
 				var u := (s - q.s0) / L
 				var g := lerpf(q.opt.get("g0", 0.), q.opt.get("g", 0.), smoothstep(0., .3, u))
 				if g > .7:
 					continue
-				var key: String = (["fern", "fern1", "shrub", "shrub1", "grass1", "grass2", "grass3", "grass4"] if q.zone == 2 else ["shrub2", "grass3", "shrub", "twigs"])[c.r.randi() % (8 if q.zone == 2 else 4)]
+				var key: String = Q.small[c.r.randi() % (Q.small as Array).size()]
 				c.inst(key, place(c, s, e, 1.4 + 9. * c.r.randf() + extra, g, c.r.randf_range(.9, 1.8), -.05), K)
+
+## headlands: the shore climbs out of the sea at the joint with open water
+static func lift(c: WorldGen.Ctx, u: float, h: float, s: float) -> float:
+	var q := c.sec
+	if not q.opt.has("rise"):
+		return h
+	var k := smoothstep(0., .45, u) if q.opt.rise > 0. else smoothstep(1., .55, u)
+	return lerpf(c.tr.y(s) - 4., h, k)
 
 static func W_curv(c: WorldGen.Ctx, s: float) -> float:
 	return c.tr.curv(s)
@@ -148,7 +161,7 @@ static func base_y(c: WorldGen.Ctx, s: float) -> float:
 	return lerpf(c.tr.y(q.g0), c.tr.y(q.g1), smoothstep(q.g0 - 1., q.g1 + 9., s)) if s > q.g0 - 1. and s < q.g1 + 9. else c.tr.y(s)
 
 static func place(c: WorldGen.Ctx, s: float, e: float, o: float, g: float, sc: float, sink: float) -> Transform3D:
-	var T := c.tr.frame(s, e * (c.sec.hw(s) + .4 + o), base_y(c, s) + bank_h(s, e, o, g) + sink, c.r.randf() * TAU)
+	var T := c.tr.frame(s, e * (c.sec.hw(s) + .4 + o), lift(c, (s - c.sec.s0) / (c.sec.s1 - c.sec.s0), base_y(c, s) + bank_h(s, e, o, g), s) + sink, c.r.randf() * TAU)
 	T.basis = T.basis * Basis.from_scale(Vector3.ONE * sc)
 	return T
 
@@ -158,11 +171,60 @@ static func portal_back(c: WorldGen.Ctx) -> void:
 		c.o.box("conc", c.at(q.s0 + .3, e * (q.hw0 + 6.)), Vector3(12., 9., .6), Color(.9, .9, .9), .6)
 
 static func rock(c: WorldGen.Ctx, s: float, x: float, sc: float) -> void:
-	var k := c.r.randi() % 6
-	var T := c.at(s, x, -.45 * sc, c.r.randf() * TAU)
-	T.basis = T.basis * Basis.from_scale(Vector3(sc, sc * 1.15, sc))
-	c.inst("mossrock%s" % ["", "1", "2", "3", "4", "5"][k], T, Color(.8, .8, .8))
+	var L: Array = ZoneFar.BK[c.sec.zone if ZoneFar.BK.has(c.sec.zone) else 2].stones
+	var key: String = L[c.r.randi() % L.size()]
+	var A: AABB = ZoneFar.box[key]
+	var w := maxf(A.size.x, A.size.z)
+	var k := 1.62 * sc / w
+	var hy := 1.5 * sc / A.size.y
+	var T := c.at(s, x, 0., c.r.randf() * TAU)
+	T.origin += Vector3(0, -.42 * sc - A.position.y * hy, 0)
+	var o := A.get_center()
+	T.basis = T.basis * Basis.from_scale(Vector3(k, hy, k))
+	T.origin -= T.basis * Vector3(o.x, 0, o.z)
+	c.inst(key, T, Color(.95, .95, .95))
 	c.solid(s - .62 * sc, s + .62 * sc, x - .68 * sc, x + .68 * sc, 1.05 * sc, 1.05 * sc)
+
+## a water-worn ledge the river has polished into a ramp
+static func ledge(c: WorldGen.Ctx, s: float, x: float, w: float, l: float, h0: float, h1: float) -> void:
+	var Q: Dictionary = ZoneFar.BK[c.sec.zone if ZoneFar.BK.has(c.sec.zone) else 2]
+	var G := c.o
+	var B := G.buf(Q.rock)
+	var U := [-.72, -.5, -.3, 0., .3, .5, .72]
+	var N := 9
+	var P := []
+	for i in N + 1:
+		var t := float(i) / N
+		var row := []
+		for j in U.size():
+			var e: float = absf(U[j])
+			var edge := smoothstep(.48, .72, e)
+			var hh := lerpf(h0, h1, t) - edge * (.5 + h1 * t * .9) + (ns(j * 1.7 + s, i * .9) - .5) * .16 * (1. if e > .2 else .35)
+			var zz := s - l * .5 + l * t + (.0 if i < N else (ns(j * 2.1, s) - .5) * .5)
+			row.append(c.at(zz, x + U[j] * w * (1. + (ns(i * .8, j + s) - .5) * .12), hh).origin)
+		P.append(row)
+	var F := []
+	for j in U.size():
+		F.append((P[N][j] as Vector3) - Vector3(0, h1 + 1.2, 0) - c.at(s, 0.).basis.z * .35)
+	P.append(F)
+	for i in N + 1:
+		for j in U.size() - 1:
+			var a: Vector3 = P[i][j]
+			var b: Vector3 = P[i][j + 1]
+			var d: Vector3 = P[i + 1][j]
+			var f: Vector3 = P[i + 1][j + 1]
+			var n := (b - a).cross(d - a).normalized()
+			var i0 := B.v.size()
+			for v in [[a, i, j], [b, i, j + 1], [f, i + 1, j + 1], [d, i + 1, j]]:
+				var nn := n
+				if v[1] < N:
+					var tx: Vector3 = P[v[1]][mini(v[2] + 1, U.size() - 1)] - P[v[1]][maxi(v[2] - 1, 0)]
+					var ty: Vector3 = P[mini(v[1] + 1, N)][v[2]] - P[maxi(v[1] - 1, 0)][v[2]]
+					nn = tx.cross(ty).normalized()
+					if i == N:
+						nn = n
+				G.vert(B, v[0], nn, (b - a).normalized(), Color(.95, .95, .95), Vector2(U[v[2]] * w, v[1] * l / N))
+			B.ix.append_array([i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2])
 
 static func log_over(c: WorldGen.Ctx, s: float, x: float) -> void:
 	# fallen trunk spanning the channel: duck below it
@@ -195,7 +257,7 @@ static func rocks(c: WorldGen.Ctx) -> void:
 			2:
 				# sloping slab, the river's own ramp
 				var x := -m * hw * .3
-				c.o.wedge("rock", c.at(s, x), Vector2(4.2, 5.4), -.1, 1.25, Color(.8, .8, .8))
+				ledge(c, s, x, 4.2, 5.4, -.1, 1.25)
 				c.solid(s - 2.7, s + 2.7, x - 2.1, x + 2.1, -.1, 1.25, WorldGen.KICK)
 				Zones.arc(c, s + 2.4, x, 6, 1.6, 13., true)
 				rock(c, s + 5., x + .3, 1.3)
@@ -221,13 +283,16 @@ static func gorge(c: WorldGen.Ctx) -> void:
 		if s > q.s1 - 6.:
 			break
 		var e := 1. if (i + q.sd) % 2 else -1.
-		Zones.jet(c, c.at(s, e * (q.hw(s) + 1.2), 9., -e * PI * .5), 2.4, 9.4, 1.4)
+		Zones.jet(c, c.at(s, e * (q.hw(s) + 1.2), 9., -e * PI * .5), 2.4, 9.4, 1.4, "lava" if q.zone == 8 else "fall")
 		q.falls.append(s)
 	if q.zone == 2:
 		for i in 1 + int(q.dif * 2.):
 			var s := q.s0 + 34. + i * 17.
 			var x := c.r.randf_range(-3.5, 3.5)
 			Zones.faller(c, "mossrock%d" % (1 + i), s, x, .8, .85, 1.2, 15.)
+	if q.zone in [5, 7, 8]:
+		ZoneFar.arch(c, q.s0 + 50.)
+		return
 	# rope bridge high above
 	var s := q.s0 + 48.
 	for i in 24:
@@ -250,7 +315,7 @@ static func falls(c: WorldGen.Ctx) -> void:
 	for i in 9:
 		var x := lerpf(-hw - 2., hw + 2., i / 8.)
 		var T := c.at(q.g0 - .9 + sin(i * 2.7) * .5, x, -H - 1.)
-		c.o.box("mrock", T, Vector3(3.4, H + .75 - absf(sin(i * 1.9)) * .3, 1.6 + sin(i * 4.) * .3), Color(.7, .7, .7), .6)
+		c.o.box(ZoneFar.BK[q.zone].low, T, Vector3(3.4, H + .75 - absf(sin(i * 1.9)) * .3, 1.6 + sin(i * 4.) * .3), Color(.7, .7, .7), .6)
 	Zones.arc(c, q.g0 - 2., 0., 8, 1.4, 20., true)
 	for i in 3:
 		var s := q.g1 + 19. + i * 6.

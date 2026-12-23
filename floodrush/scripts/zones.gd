@@ -13,15 +13,27 @@ static func build(c: WorldGen.Ctx) -> void:
 ## the running surface itself
 static func surface(c: WorldGen.Ctx) -> void:
 	var q := c.sec
-	var ds := 1. if q.depth > .3 or q.shape != "flat" else 2.
-	if c.lod == 0:
+	var ds: float = ([1.4, 1., .75][c.lod] if q.depth > .3 else 1.) if q.depth > .3 or q.shape != "flat" else 2.
+	if c.lod == 0 and q.depth <= .3:
 		ds *= 2. if q.shape == "flat" else 1.
 	var spans := [[float(q.s0), minf(q.g0, q.s1)], [q.g1, float(q.s1)]] if q.g0 < INF else [[float(q.s0), float(q.s1)]]
 	for sp in spans:
 		if sp[1] - sp[0] < .1:
 			continue
 		var n := maxi(1, int(ceilf((sp[1] - sp[0]) / ds)))
-		var m := 16 if q.shape != "flat" else (12 if q.depth < .3 else 14)
+		var m: int = 16 if q.shape != "flat" else (12 if q.depth < .3 else [12, 16, 22][c.lod])
+		var XS := []
+		if q.opt.get("sea", false):
+			for o: float in [130., 90., 62., 42., 28., 18., 11., 6., 2.5]:
+				XS.append(-q.hw0 - o)
+		for j in m + 1:
+			XS.append(NAN if j < 0 else float(j) / m * 2. - 1.)
+		if q.opt.get("sea", false):
+			for o: float in [2.5, 6., 11., 18., 28., 42., 62., 90., 130.]:
+				XS.append(q.hw0 + o)
+		var ins := 9 if q.opt.get("sea", false) else 0
+		var m0 := m
+		m = XS.size() - 1
 		var B := c.f.buf("~" + q.flow)
 		var base := B.v.size()
 		for i in n + 1:
@@ -40,9 +52,12 @@ static func surface(c: WorldGen.Ctx) -> void:
 			if q.dark > 0.:
 				sk = maxf(lerpf(q.sky0, q.sky1, u / (q.s1 - q.s0)), .9 * exp(-minf(u, e) / 6.)) if not q.zone == 1 else q.sky0
 			for j in m + 1:
-				var x := lerpf(-hw, hw, float(j) / m)
-				var o := q.off(es, x)
-				var ox := (q.off(es, minf(x + .2, hw)) - q.off(es, maxf(x - .2, -hw))) / .4
+				var out: bool = j < ins or j > ins + m0
+				var x: float = XS[j] if out else XS[j] * hw
+				var o := 0. if out else q.off(es, x)
+				if out and c.tr.curv(s) * x > .0:
+					x = signf(x) * minf(absf(x), .85 / maxf(absf(c.tr.curv(s)), .0001))
+				var ox := (q.off(es, minf(x + .2, hw)) - q.off(es, maxf(x - .2, -hw))) / .4 if not out else 0.
 				var oz := (q.off(minf(es + .3, q.s1 - .001) if q.g0 == INF else es, x) - q.off(maxf(es - .3, q.s0 + .001) if q.g0 == INF else es, x)) / .6 + sl
 				var nn := (F.basis.x * -ox + Vector3.UP + F.basis.z * oz).normalized()
 				var foam := .0
@@ -50,7 +65,7 @@ static func surface(c: WorldGen.Ctx) -> void:
 					foam = .75 * exp(-absf(s - q.g0) / 2.) if s <= q.g0 else .95 * exp(-(s - q.g1) / 7.)
 				foam = maxf(foam, clampf(-sl * 1.3 - .10, 0., .55))
 				if q.depth > .3:
-					foam = maxf(foam, .35 * smoothstep(hw - 1.2, hw, absf(x)))
+					foam = maxf(foam, .35 * smoothstep(hw - 1.2, hw, absf(x))) if ins == 0 else foam
 				var vv := v
 				for l in q.lanes:
 					var k := smoothstep(l[0] - 2., l[0] + 2., s) * smoothstep(l[1] + 2., l[1] - 2., s) * smoothstep(l[2] - .6, l[2] + .6, x) * smoothstep(l[3] + .6, l[3] - .6, x)
@@ -84,19 +99,23 @@ static func curtain(c: WorldGen.Ctx, s: float, hw: float, drop: float, v := 5.) 
 			B.ix.append_array([a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1])
 
 ## straight falling jet from an outlet
-static func jet(c: WorldGen.Ctx, T: Transform3D, w: float, drop: float, v := 2.) -> void:
-	var B := c.fall.buf("fall")
+static func jet(c: WorldGen.Ctx, T: Transform3D, w: float, drop: float, v := 2., mt := "fall") -> void:
+	var B := c.fall.buf(mt)
 	var base := B.v.size()
-	for i in 8:
-		var t := sqrt(2. * drop / 9.8) * i / 7.
-		for j in 4:
-			var a := PI * j / 3.
-			var ww := w * (1. + i * .05)
-			c.fall.vert(B, T * Vector3(-cos(a) * ww * .5, -4.9 * t * t, sin(a) * ww * .3 + v * t), T.basis * Vector3(-cos(a), 0, sin(a)), T.basis.x, Color(.9, 1. if i > 0 else .3, 0, maxf(c.sec.sky0, .12)), Vector2(j * w * .4, 4.9 * t * t))
-	for i in 7:
-		for j in 3:
-			var a := base + i * 4 + j
-			B.ix.append_array([a, a + 4, a + 1, a + 1, a + 4, a + 5])
+	const NJ := 11
+	const MJ := 9
+	for i in NJ:
+		var t := sqrt(2. * drop / 9.8) * i / (NJ - 1.)
+		for j in MJ:
+			var u := j / (MJ - 1.) * 2. - 1.
+			var a := PI * j / (MJ - 1.)
+			var ww := w * (1. + i * .045) * (1. + .10 * sin(i * 1.3 + j * 2.1))
+			var e := 1. if mt == "lava" else smoothstep(1., .55, absf(u))
+			c.fall.vert(B, T * Vector3(-cos(a) * ww * .5, -4.9 * t * t, sin(a) * ww * (.26 + .05 * sin(j * 2.7 + i)) + v * t), T.basis * Vector3(-cos(a), .1, sin(a)), T.basis.x, Color(.8 + .15 * sin(j * 1.9), e, 0, maxf(c.sec.sky0, .12)), Vector2(u * w * .7, 4.9 * t * t))
+	for i in NJ - 1:
+		for j in MJ - 1:
+			var a := base + i * MJ + j
+			B.ix.append_array([a, a + MJ, a + 1, a + 1, a + MJ, a + MJ + 1])
 
 # ---- shared placement helpers
 static func ducks(c: WorldGen.Ctx, s: float, x: float, n := 5, dx := 0., gap := 3.2, h := .30) -> void:
