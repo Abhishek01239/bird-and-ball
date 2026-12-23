@@ -81,6 +81,16 @@ func _ready() -> void:
 	new_world()
 	M.build(int(qa.get("char", str(Save.d.char))), int(qa.get("tube", str(Save.d.tube))))
 	U.menu_open()
+	if qa.has("ui"):
+		match qa.ui:
+			"rider":
+				U.locker(0)
+				U.pick_c = int(qa.get("char", "0"))
+				U._locker(0)
+			"tube":
+				U.locker(1)
+			"settings":
+				U.settings()
 	if qa.has("god"):
 		P.god = true
 	if qa.has("bot"):

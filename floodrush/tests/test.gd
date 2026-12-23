@@ -55,7 +55,7 @@ func route(sd: int, L: float) -> void:
 			var hit := false
 			for sec in [q, W.sec_at(s + 3.)]:
 				for b: WorldGen.Box in sec.boxes:
-					if b.kind == WorldGen.SOLID and b.amp == 0. and b.fall == 0. and maxf(b.hf, b.hb) > .55 and s > b.s0 - .62 and s < b.s1 + .4 and x > b.x0 - .62 and x < b.x1 + .62 and b.bot < 1.28:
+					if b.kind == WorldGen.SOLID and b.amp == 0. and b.fall == 0. and b.hf > .5 and s > b.s0 - .62 and s < b.s1 + .4 and x > b.x0 - .62 and x < b.x1 + .62 and b.bot < 1.28:
 						hit = true
 						break
 				if hit:
@@ -65,6 +65,10 @@ func route(sd: int, L: float) -> void:
 				cnt += 1
 		if cnt == 0:
 			ok(false, "seed %d blocked at s=%.1f %s sec+%.1f" % [sd, s, q.kind, s - q.s0])
+			for b: WorldGen.Box in q.boxes:
+				if b.kind == WorldGen.SOLID and absf(b.s0 - s) < 14.:
+					print("   box s+%.1f..%.1f x %.1f..%.1f h %.1f" % [b.s0 - q.s0, b.s1 - q.s0, b.x0, b.x1, b.hf])
+			print("   tpl ", q.opt, " hw ", hw)
 			nx.fill(1)
 		elif cnt * .2 < tight:
 			tight = cnt * .2

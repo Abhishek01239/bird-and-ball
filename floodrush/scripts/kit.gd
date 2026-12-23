@@ -268,8 +268,8 @@ static func wheelie(g: Geo, c := Color(.022, .026, .028)) -> void:
 		g.lathe("rubber", Transform3D(Basis(Vector3.BACK, PI * .5), Vector3(s * .27 + .03, .11, -.25)), [Vector2(.02, -.0), Vector2(.11, 0), Vector2(.11, .06), Vector2(.02, .06)], 12, Color(.02, .02, .02))
 
 static func grit(g: Geo) -> void:
-	g.hexa("plastic", [Vector3(-.6, 0, .38), Vector3(.6, 0, .38), Vector3(.6, 0, -.38), Vector3(-.6, 0, -.38), Vector3(-.68, .62, .46), Vector3(.68, .62, .46), Vector3(.68, .78, -.46), Vector3(-.68, .78, -.46)], Color(.72, .42, .03), .75)
-	g.hexa("plastic", [Vector3(-.72, .61, .52), Vector3(.72, .61, .52), Vector3(.72, .79, -.5), Vector3(-.72, .79, -.5), Vector3(-.6, .74, .4), Vector3(.6, .74, .4), Vector3(.6, .90, -.4), Vector3(-.6, .90, -.4)], Color(.80, .50, .05), .9)
+	g.hexa("plastic", [Vector3(-.6, 0, .38), Vector3(.6, 0, .38), Vector3(.6, 0, -.38), Vector3(-.6, 0, -.38), Vector3(-.68, .62, .46), Vector3(.68, .62, .46), Vector3(.68, .78, -.46), Vector3(-.68, .78, -.46)], Color(.36, .17, .008), .75)
+	g.hexa("plastic", [Vector3(-.72, .61, .52), Vector3(.72, .61, .52), Vector3(.72, .79, -.5), Vector3(-.72, .79, -.5), Vector3(-.6, .74, .4), Vector3(.6, .74, .4), Vector3(.6, .90, -.4), Vector3(-.6, .90, -.4)], Color(.42, .20, .010), .9)
 
 static func cone(g: Geo) -> void:
 	g.box("rubber", O(), Vector3(.38, .04, .38), Color(.05, .05, .05))

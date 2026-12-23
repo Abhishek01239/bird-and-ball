@@ -208,7 +208,7 @@ func menu_open() -> void:
 	v.add_child(top)
 	var t := col(-34)
 	t.add_child(over("FROSTLINE DASH", 58, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
-	t.add_child(over("FLOOD RUSH", 172, YEL, HORIZONTAL_ALIGNMENT_CENTER))
+	t.add_child(over("FLOOD RUSH", 148, YEL, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(gap(6))
 	v.add_child(t)
 	v.add_child(gap())
@@ -486,7 +486,7 @@ func hud_open() -> void:
 	L.pop.text = ""
 	for d in [-1, 1]:
 		L["steer%d" % d].visible = Save.d.buttons
-	tut = 0 if not Save.d.seen else -1
+	tut = 0 if not Save.d.seen and not G.qa.has("bot") else -1
 	tut_t = 0.
 	flash_t = 0.
 

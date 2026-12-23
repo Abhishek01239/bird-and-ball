@@ -59,7 +59,7 @@ void fragment(){
 	// foam where something stands in the water: look for solids just above the surface around this point
 	if(dist<45.0){ vec3 up = (VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz; float c = 0.0; float rd = mix(0.16,0.42,dp)*(0.7+0.6*web);
 		for(int i=0;i<4;i++){ float an = float(i)*1.5708+0.6; vec3 q = VERTEX+(VIEW_MATRIX*vec4(cos(an)*rd,0.0,sin(an)*rd,0.0)).xyz+up*0.16; vec4 cl = PROJECTION_MATRIX*vec4(q,1.0); vec2 u = cl.xy/cl.w*0.5+0.5; float dz = zat(u,INV_PROJECTION_MATRIX)-q.z; c += step(0.07,dz)*step(dz,1.6); }
-		fo = max(fo,min(c*0.34,0.85)*(0.35+0.65*min(COLOR.g*1.6,1.0))*smoothstep(45.0,30.0,dist)); }
+		fo = max(fo,min(c*0.34,0.85)*(0.35+0.65*min(COLOR.g*1.6,1.0))*smoothstep(45.0,30.0,dist)*smoothstep(3.0,5.5,dist)); }
 #endif
 	float cap = smoothstep(0.60,0.98,texture(foam_t,(UV+o0*0.4)*0.053).g*0.75+fb*0.45)*smoothstep(0.35,0.9,dp)*min(COLOR.g*1.1,1.0)*0.62; fo = clamp(max(fo,cap),0.0,1.0);
 	float foam = smoothstep(1.0-fo*0.95,1.25-fo*0.75,web*0.75+fb*0.55)*step(0.004,fo); foam *= mix(1.0,0.75,smoothstep(20.0,90.0,dist))*(1.0-ice*0.6);

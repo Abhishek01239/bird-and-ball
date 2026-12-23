@@ -719,6 +719,8 @@ static func fork(c: WorldGen.Ctx) -> void:
 	Zones.kick(c, a + 22., -m * 4.9, 3., 1.)
 	Zones.arc(c, a + 23.5, -m * 4.9, 5, 1.2, 12., true)
 	c.sec.loot.append([b - 3., -m * 4.9, .5, 1, null])
+	for e in [-4.9, 4.9]:
+		q.lamps.append([c.at(a - 3.5, e, 4.6).origin, Color(1., .72, .45), 6., 11.])
 	# sign over the split
 	c.i.box("paint", c.at(a, -m * 4.9, 3.6), Vector3(2.6, .7, .08), YEL_, 1., "", 63)
 

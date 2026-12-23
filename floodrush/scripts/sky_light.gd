@@ -51,7 +51,7 @@ func _ready() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = .4
 	env.glow_bloom = .02
-	env.glow_hdr_threshold = 1.2
+	env.glow_hdr_threshold = 1.7
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	var we := WorldEnvironment.new()
 	we.environment = env
