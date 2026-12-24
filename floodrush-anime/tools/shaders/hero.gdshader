@@ -1,0 +1,19 @@
+shader_type spatial;
+render_mode specular_disabled, ambient_light_disabled;
+#include "res://shaders/toon.gdshaderinc"
+// Riders, tubes and cars. kind: 0 cloth, 1 lacquer, 2 mirrored lens, 3 wet eye, 4 vinyl, 5 car paint, 6 window, 7 dark trim, 8 chrome, 9 lamp, 10 skin or fur. COLOR.a = open sky.
+uniform int kind = 0; uniform float dim = 1.0;
+void fragment(){
+	vec3 c = pow(max(COLOR.rgb,vec3(0.0)),vec3(kind==10||kind==0?1.0:0.88)); vec3 n = NORMAL; vec3 sv = normalize((VIEW_MATRIX*vec4(sun_dir,0.0)).xyz); vec3 H = normalize(sv+VIEW); float nh = dot(n,H); float hi = 0.0; float rim = 0.55; float f = 1.0-clamp(dot(n,VIEW),0.0,1.0);
+	c *= mix(vec3(0.70,0.66,0.80),vec3(1.0),band(0.52,COLOR.a,0.10)); // painted folds and creases
+	vec3 up = normalize((VIEW_MATRIX*vec4(-0.25,0.9,0.35,0.0)).xyz);
+	if(kind==1||kind==8){ hi = band(0.965,nh,0.006); if(kind==8) c = mix(c,vec3(0.85,0.92,1.0),band(0.1,dot(n,up),0.05)*0.5); }
+	else if(kind==2){ c = mix(c*0.45,c*1.25+0.05,band(0.0,n.y+n.x*0.35,0.04)); hi = band(0.55,n.y-n.x*0.4,0.03)*(1.0-band(0.68,n.y-n.x*0.4,0.03)); rim = 0.3; }
+	else if(kind==3){ hi = band(0.975,nh,0.01); rim = 0.2; }
+	else if(kind==4){ c = mix(c,c*1.18+0.02,band(0.35,dot(n,up),0.04)); hi = band(0.968,dot(n,normalize(up+VIEW*0.8)),0.004); rim = 0.45; }
+	else if(kind==5){ hi = band(0.93,dot(n,up),0.02)*0.45; rim = 0.4; }
+	else if(kind==6){ vec3 wr = (INV_VIEW_MATRIX*vec4(reflect(-VIEW,n),0.0)).xyz; c = mix(vec3(0.04,0.10,0.20),sky_hor.rgb,band(0.22,wr.y,0.05)*0.55+0.15); }
+	ALBEDO = c; float o = COLOR.a*COLOR.a;
+	vec3 sh = shade(c,1.0); if(kind==10) sh = mix(sh,c*vec3(0.74,0.44,0.44),0.45);
+	EMISSION = (kind==9 ? c*1.2 : vec3(0.0))+dim*(sh+hi*vec3(0.85)*step(0.02,sun_e)+(sky_hor.rgb*0.30+sun_col.rgb*sun_e*0.55)*rimlight(n,VIEW,kind==4?0.24:0.40)*rim*o*band(-0.1,dot(n,sv)+0.25,0.1));
+}

@@ -1,0 +1,13 @@
+.godot/
+*.apk
+*.aab
+android/
+export_presets.cfg.bak
+*.keystore
+build/
+android_plugin/.gradle/
+android_plugin/build/
+android_plugin/local.properties
+*.jks
+*.idsig
+__pycache__/
