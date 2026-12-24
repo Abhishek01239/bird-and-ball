@@ -23,6 +23,7 @@ var vy := 0.
 var air := false
 var air_t := 0.
 var duck := 0.
+var swell := 0. ## how far the tube has settled into the waves: 0 in the air, 1 afloat
 var boost := 0. ## meter 0..1
 var boosting := false
 var want_boost := false
@@ -482,9 +483,11 @@ func _place(dt: float) -> void:
 		pass
 	elif not air and q.depth > .3:
 		fl = 1.
-		y += WorldGen.wave(s, x, W.time) * .85 - .10
 	elif not air:
 		y += sin(W.time * 9. + s) * .012
+	swell = move_toward(swell, fl, dt * (4. if fl > 0. else 6.))
+	if swell > 0. and not ride:
+		y += (WorldGen.wave(s, x, W.time) * .85 - .10) * smoothstep(0., 1., swell)
 	squash_v += (-squash * 190. - squash_v * 13.) * dt
 	squash = clampf(squash + squash_v * dt, -.4, .3)
 	var e := .5

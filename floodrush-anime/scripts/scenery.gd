@@ -509,13 +509,14 @@ static func under(c: WorldGen.Ctx) -> void:
 					if (i + int(x > 0) + q.sd) % 3 == 0 and absf(x) < 4. and i < 5:
 						continue
 					c.i.lathe("fabric", c.at(s, x, 2.6), [Vector2(.62, 0), Vector2(.78, .08), Vector2(.78, .20), Vector2(.62, .28)], 12, Japan.lin(Color("e8cf92")))
+					# glowing caps on the foot of the column
+					for j in 2:
+						var b := r.randf() * TAU
+						var T := c.at(s + sin(b) * .55, x + cos(b) * .55, .48, b)
+						T.basis = T.basis * Basis.from_scale(Vector3.ONE * r.randf_range(.10, .17))
+						c.inst(["m_shroom", "m_shroom1"][j], T)
 					for j in 3:
 						c.i.box("fabric", c.at(s, x + (j - 1) * .42, 2.12) * Kit.O(0, 0, .70 - .10 * absf(j - 1)), Vector3(.20, .46, .02), Color.WHITE, 1., "", 63)
-			for i in int(L / 5.):
-				for e in [-1., 1.]:
-					var T := c.at(q.s0 + (i + r.randf()) * 5., e * (q.hw0 - .5), -.35, r.randf() * TAU)
-					T.basis = T.basis * Basis.from_scale(Vector3.ONE * r.randf_range(.30, .55))
-					c.inst(["m_shroom", "m_shroom1"][i % 2], T)
 	if q.kind in ["tunnel", "fork"]:
 		for i in int(L / 3.5):
 			var e := 1. if i % 2 else -1.

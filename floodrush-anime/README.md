@@ -134,7 +134,7 @@ The section data a builder writes is the same data the physics reads, so what yo
 | Kai and Suzu | `tools/make_kids.py`, then `tools/import_riders.gd` |
 | Speed lines, impact star, petals | `scripts/speed_lines.gd`, `scripts/water_fx.gd` |
 
-The Rooftops place has the full treatment. The other places have the new light, sky and water, with their earlier scenery.
+All twelve places have the full treatment: `scripts/scenery.gd` builds the trees, plants, farmhouses, shrines, gates, lanterns and floating islands for every place after the Rooftops, and `ON` in that file says what stands where.
 
 ## Test
 

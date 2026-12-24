@@ -15,24 +15,19 @@ const BK := {
 ## styled copies of scanned models: key -> [source mesh keys, scan shader values, foliage shader values, scale]
 const ST := {
 	r_sand = [["nboulder", "nboulder1", "nboulder2"], {gain = 1.25, tint = Color(1., .82, .68)}, {}, 1.],
-	r_quiver = [["quiver2"], {gain = 1.3}, {}, 1.3], r_searsia = [["searsia"], {gain = 1.1}, {gain = 1.2}, 1.1], r_snag = [["snag"], {gain = 1.2}, {}, 1.],
-	r_shore = [["crocks"], {gain = 1.35}, {}, .26], r_palm = [["isl_a", "isl_b"], {gain = 1.1}, {gain = 1.35}, 1.],
+	r_shore = [["crocks"], {gain = 1.35}, {}, .26],
 	r_stack = [["mount"], {gain = 1.4, tint = Color(1., .95, .86), top_amt = .55, top_col = Color(.20, .30, .08)}, {}, .8], r_scliff = [["ccliff", "ccliff1"], {gain = 1.3}, {}, 1.],
 	r_mesa = [["mount"], {gain = 1.45, tint = Color(1., .62, .44), gray = .5}, {}, 1.2],
 	r_x = [["moonrock", "nboulder", "nboulder1", "moonrock1"], {gray = .7, tint = Color(.86, .70, 1.), gain = 1.1, glow_col = Color(.10, .8, .7), glow = 1.1}, {}, 1.],
 	r_xstack = [["mount"], {gray = .7, tint = Color(.86, .64, .95), gain = 1.3, glow_col = Color(.10, .8, .7), glow = .9}, {}, .9],
-	r_glow = [["isl_b", "isl_a"], {gray = .8, tint = Color(.8, .7, .9), gain = 1.}, {gray = .8, tint = Color(.50, 1., .92), gain = 1.25, glow_col = Color(.10, .75, .66), glow = .75}, 1.],
-	xfern = [["fern", "fern1"], {}, {gray = .8, tint = Color(.85, .55, 1.), gain = 1.5, glow_col = Color(.45, .12, .75), glow = 1.1}, 1.5],
-	xgrass = [["grass1", "grass2"], {}, {gray = .8, tint = Color(.55, .95, .95), gain = 1.4, glow_col = Color(.05, .6, .55), glow = .8}, 1.6],
 	r_e = [["boulder", "nboulder", "nboulder2"], {gray = .9, tint = Color(.52, .47, .47), gain = 1.0, glow_col = Color(1., .24, .03), glow = 3.2}, {}, 1.],
-	r_estack = [["mount"], {gray = .9, tint = Color(.50, .45, .45), gain = 1.1, glow_col = Color(1., .24, .03), glow = 2.4}, {}, 1.1],
-	r_dead = [["snag"], {gray = .8, tint = Color(.35, .30, .30), glow_col = Color(1., .3, .05), glow = 1.4}, {}, 1.2]}
+	r_estack = [["mount"], {gray = .9, tint = Color(.50, .45, .45), gain = 1.1, glow_col = Color(1., .24, .03), glow = 2.4}, {}, 1.1]}
 static var box := {} ## stone key -> bounds, so scenery and collision agree
 
 static func library(L: Dictionary) -> void:
 	for k: String in ST:
 		var a: Array = ST[k]
-		var many: bool = (a[0] as Array).size() > 1 or k in ["r_palm", "r_glow"]
+		var many: bool = (a[0] as Array).size() > 1
 		for i in (a[0] as Array).size():
 			var src: Array = L[a[0][i]]
 			var out := []
