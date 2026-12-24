@@ -102,7 +102,7 @@ func update(dt: float, menu: bool) -> void:
 		var a := .55 + sin(orbit * .22) * .55 + PI
 		var o := P.position + Vector3(0, .55, 0)
 		position = o + Basis(Vector3.UP, -W.T.yaw(P.s)) * Vector3(sin(a) * 2.9, .85 + sin(orbit * .31) * .15, cos(a) * 2.9)
-		look_at(o + Vector3(0, -.10, 0))
+		look_at(o + Vector3(0, -.30, 0))
 		fov = 52.
 		intro = 1.
 		return
