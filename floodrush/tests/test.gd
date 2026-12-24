@@ -22,7 +22,7 @@ func _ready() -> void:
 	elif a.part == "storm":
 		await storm(int(a.get("seed", "1")))
 	elif a.part == "power":
-		await power(int(a.get("seed", "1")))
+		await power(int(a.get("seed", "1")), int(a.get("half", "0")))
 	elif a.part == "boss":
 		await boss(String(a.get("only", "8,6")), int(a.get("seed", "1")))
 	elif a.part == "wild":
@@ -33,7 +33,7 @@ func _ready() -> void:
 	get_tree().quit(1 if bad else 0)
 
 ## Power-ups do what they say, lie where they can be reached, and end; goals and gifts pay once and survive a reload.
-func power(sd: int) -> void:
+func power(sd: int, half: int) -> void:
 	var before := Save.d.duplicate(true)
 	Save.d.seen = true
 	var G: Node3D = load("res://scenes/main.tscn").instantiate()
@@ -44,9 +44,9 @@ func power(sd: int) -> void:
 	# placement over a long ride through every world
 	var seen := {}
 	var bad_ := 0
-	for z in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
+	for z: int in [0, 6] if half == 0 else [2, 9]: # long rides that tour on through the other worlds
 		_world(G, z, sd + z)
-		for i in 60 * 22:
+		for i in 60 * 120:
 			await get_tree().process_frame
 			for q in G.W.secs:
 				for l in q.loot:
@@ -54,14 +54,18 @@ func power(sd: int) -> void:
 						seen[l[4]] = [z, l[3]]
 						if absf(l[1]) > q.hw(l[0]) - 1. or not Guard.open(G.W, l[0] - 5., l[0] + 2., l[1] - .5, l[1] + .5, .1):
 							bad_ += 1
-		if z == 5:
-			ok(seen.size() >= 6, "power-ups turn up regularly (%d in six rides)" % seen.size())
+	ok(seen.size() >= 8, "power-ups turn up regularly (%d in four minutes)" % seen.size())
 	var kinds := {}
 	for k in seen:
 		kinds[seen[k][1]] = true
 	ok(bad_ == 0, "power-ups lie on open water (%d of %d do not)" % [bad_, seen.size()])
 	ok(kinds.size() == 4, "all four kinds appear (%s)" % [kinds.keys()])
-	print("seed %d: %d power-ups in 12 rides" % [sd, seen.size()])
+	print("seed %d: %d power-ups in 4 minutes" % [sd, seen.size()])
+	if half == 1:
+		Save.d = before
+		G.queue_free()
+		await wait(.1)
+		return
 	# shield: takes one blow, not two
 	_world(G, 0, sd, false)
 	P.god = false

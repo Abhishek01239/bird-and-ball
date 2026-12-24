@@ -999,8 +999,9 @@ func _meteors(_dt: float) -> void:
 	if t > 1. and t < 9. and pt > lerpf(.95, .6, diff()):
 		pt = 0.
 		n += 1
-		var hw := W.sec_at(P.s + 25.).hw(P.s + 25.) - 1.6
-		_drop(P.s + P.vs * 1.5, clampf(P.x + [0., 3.4, -3.4, 0., 5.][n % 5] * side, -hw, hw))
+		var x := B._pick(P.s + P.vs * 1.5, 1.7)
+		if not is_nan(x):
+			_drop(P.s + P.vs * 1.5, x)
 	if t > 11.3:
 		_end()
 

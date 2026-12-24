@@ -115,6 +115,15 @@ func drop(s: float, kind := -1) -> bool:
 	W.hang(at.x, at.y, W.sec_at(at.x).off(at.x, at.y) + .62, pick() if kind < 0 else kind)
 	return true
 
+## no bait where a creature or a disaster is at work, or about to be
+func _busy(s: float) -> bool:
+	if G.E.ev != "" and G.E.ev != "boss":
+		return true
+	for e in W.planner.events:
+		if e[0] < s + 8. and e[1] != "boss":
+			return true
+	return false
+
 func tick(dt: float) -> void:
 	var run: bool = G.st == G.RUN
 	if run:
@@ -124,7 +133,7 @@ func tick(dt: float) -> void:
 			if was > 0. and left[k] <= 0.:
 				Sfx.play("click", -6., .7)
 		if P.s > next_s - 100. and not P.ride:
-			if drop(maxf(next_s, P.s + 90.)):
+			if not _busy(maxf(next_s, P.s + 90.)) and drop(maxf(next_s, P.s + 90.)):
 				next_s = maxf(next_s, P.s + 90.) + (rng.randf_range(210., 300.) if force == 0 else 24.)
 			else:
 				next_s = maxf(next_s, P.s + 90.) + 6.

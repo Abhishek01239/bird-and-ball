@@ -97,14 +97,19 @@ func bone_petal(B: MB, q: int, R: float, C: Color) -> void:
 
 ## f(u) returns local position for u in 0 (head) .. 1 (tail)
 func follow(f: Callable) -> void:
+	var side := Vector3.RIGHT
 	for i in N:
 		var u := float(i) / (N - 1)
 		var p: Vector3 = f.call(u)
 		var a: Vector3 = f.call(u - .02)
 		var b: Vector3 = f.call(u + .02)
 		var d := (b - a).normalized()
-		var up := Vector3.UP if absf(d.y) < .97 else Vector3.BACK
-		var x := up.cross(d).normalized()
+		# the side axis is carried along from the head, so that a steep neck never twists between two neighbours
+		var x := side - d * side.dot(d)
+		if i == 0 or x.length() < .05:
+			x = (Vector3.UP if absf(d.y) < .97 else Vector3.BACK).cross(d)
+		x = x.normalized()
+		side = x
 		var y := d.cross(x)
 		sk.set_bone_pose_position(i, p)
 		sk.set_bone_pose_rotation(i, Basis(x, y, d).get_rotation_quaternion())

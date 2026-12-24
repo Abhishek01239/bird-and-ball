@@ -54,6 +54,25 @@ The menu's place picker sets where a run starts; the route then tours the others
 
 Four older places have a hazard of their own between encounters: breaking waves (Tide Isles), lava bombs (Ember Fields), boulders (Red Canyon) and drums (Spring Melt). `scripts/guard.gd` checks every spawn: nothing starts in or directly ahead of the player, and a way past must stay open.
 
+## Power-ups (`scripts/powers.gd`)
+
+| Pick-up | Effect |
+|---|---|
+| Duck magnet | Pulls in ducks from up to 8 m for 11 s |
+| Bubble shield | Takes the next blow instead of an air chamber |
+| Slow time | The world runs at about 60% speed for 6 s |
+| Double score | All points count twice for 13 s |
+
+They float every 210 to 300 m, only over water with nothing in the way.
+
+## Boss chases (`scripts/boss.gd`)
+
+The first comes after about 1.5 km, the next about 2.6 km after the last one ends, in Spring Melt, Red Canyon, Alien Reach and Ember Fields (Storm Tyrant) or Tide Isles (Leviathan). Collect the drifting sparks: each one strikes the boss, nine bring it down. Every third hit starts a harder stage. Win for 5,000 points, a trail of ducks and a power-up. After 72 seconds it gives up and leaves.
+
+## Daily goals (`scripts/goals.gd`)
+
+Three goals a day pay 80, 180 and 350 ducks, and 200 more for all three. A daily gift grows from 50 to 500 ducks over seven days in a row. Everything works offline and uses the date of the device.
+
 ## Code map (`scripts/`)
 
 | File | Responsibility |
@@ -71,6 +90,7 @@ Four older places have a hazard of their own between encounters: breaking waves 
 | `quality.gd` | Low / Medium / High and automatic resolution |
 | `audio_manager.gd`, `save_system.gd`, `game_ui.gd` | Sound, profile, screens |
 | `disaster.gd`, `guard.gd` | Disasters and native hazards; spawn checks |
+| `powers.gd`, `goals.gd`, `boss.gd` | Power-ups, daily goals and gifts, boss chases |
 | `zone_storm.gd` | Sections of the pass, the railway and the dunes |
 | `wild.gd` | Creature encounters, rides, telegraphs, distant life |
 | `creature.gd`, `dragon.gd`, `beasts.gd`, `serpents.gd`, `drifters.gd` | Creature bodies and animation |

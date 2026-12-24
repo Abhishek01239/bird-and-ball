@@ -171,8 +171,9 @@ func build(k: String) -> Dragon:
 					B.tri(a + 1, b, b + 1)
 	finish(B, {glow_col = info.g, glow = 1.6, scale_tile = 2.2, scale_amt = .75, rough = .42, rim = .5})
 	scale = Vector3.ONE * info.s
-	breath_fx = FX.stream(info.g, k == "ice")
-	add_child(breath_fx)
+	if OS.get_thread_caller_id() == OS.get_main_thread_id(): # not needed when only the mesh is being prepared
+		breath_fx = FX.stream(info.g, k == "ice")
+		add_child(breath_fx)
 	return self
 
 func animate(dt: float) -> void:

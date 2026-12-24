@@ -13,6 +13,7 @@ var E := Wild.new()
 var B := Powers.new() ## power-ups
 var U: GameUI
 var qa := {}
+var pre := -1 ## the task that prepares the creatures
 var score := 0.
 var ducks := 0
 var chain := 0
@@ -102,7 +103,7 @@ func _ready() -> void:
 		W.planner.force_zone = clampi(int(Save.d.world), 0, Planner.ZONES.size() - 1)
 	if qa.has("ev"):
 		W.planner.force_ev = qa.ev
-	WorkerThreadPool.add_task(Creature.prebuild)
+	pre = WorkerThreadPool.add_task(Creature.prebuild)
 	seed(int(qa.get("seed", str(randi()))))
 	new_world()
 	M.build(int(qa.get("char", str(Save.d.char))), int(qa.get("tube", str(Save.d.tube))))
@@ -183,6 +184,11 @@ func start() -> void:
 	U.hud_open()
 	U.banner(Planner.ZONES[zone], Planner.SUB[zone])
 	Sfx.play("start", -4.)
+
+func _exit_tree() -> void:
+	if pre >= 0:
+		WorkerThreadPool.wait_for_task_completion(pre)
+		pre = -1
 
 func to_menu() -> void:
 	st = MENU

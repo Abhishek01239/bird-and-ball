@@ -162,6 +162,13 @@ func setup(sd: int) -> void:
 	while T.end() < 340:
 		planner.next()
 
+## leaving: builders still at work read this node, so they finish first
+func _exit_tree() -> void:
+	for q in secs:
+		if q.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(q.task)
+			q.task = -1
+
 func clear() -> void:
 	for q in secs:
 		if q.task >= 0:
