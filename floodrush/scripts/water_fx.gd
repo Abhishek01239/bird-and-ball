@@ -140,15 +140,21 @@ func update(dt: float) -> void:
 			var e: Array = S[i]
 			var age: float = (W.time - e[4]) / LIFE
 			var w := .50 + age * 1.15
-			var dep := W.sec_at(e[0]).depth > .3
+			if e.size() < 10: # the track under a point of the wake never changes
+				var sc := W.sec_at(e[0])
+				var o := W.T.pos(e[0], 0., 0.)
+				e.append_array([sc if sc.shape != "flat" or sc.g0 < INF else null, W.T.y(e[0]), o + Vector3(W.T.ox, W.T.oy, W.T.oz), W.T.pos(e[0], 1., 0.) - o, sc.depth > .3])
+			var dep: bool = e[9]
+			var at := Vector3(e[7].x - W.T.ox, -W.T.oy, e[7].z - W.T.oz)
+			var side: Vector3 = e[8]
 			for j in M + 1:
 				var a := j / float(M)
 				var xx: float = e[1] + (a * 2. - 1.) * w
-				var g := W.ground(e[0], xx)
+				var g: float = e[6] if e[5] == null else e[6] + (e[5] as WorldGen.Sec).off(e[0], xx)
 				var hy: float = g if absf(g - e[2]) < .9 else e[2]
 				if dep:
 					hy += WorldGen.wave(e[0], xx, W.time)
-				v.append(W.T.pos(e[0], xx, hy + .035))
+				v.append(Vector3(at.x + side.x * xx, at.y + hy + .035, at.z + side.z * xx))
 				n.append(Vector3.UP)
 				u.append(Vector2(a, age))
 				u2.append(Vector2(0, fmod(e[0], 1000.)))

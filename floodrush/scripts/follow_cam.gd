@@ -129,7 +129,7 @@ func update(dt: float, menu: bool) -> void:
 				wh = minf(wh, W.T.y(o[0]) + o[2] - .75 - y)
 	hh += clampf((wh - hh) * (1. - exp(-dt * (13. if wh < hh else 2.5))), -15. * dt, 15. * dt)
 	back = lerpf(back, (7.6 if c > 90. else 6.6) + pull * 1.8 + fk * 6. + big * 4. + (.9 if P.boosting else 0.), 1. - exp(-dt * 3.))
-	y = lerpf(y, P.h, 1. - exp(-dt * (6. if P.air and P.vy > -4. else 13.)))
+	y = lerpf(y, P.h, 1. - exp(-dt * (6. if P.air and P.vy > -4. else (13. if P.air or y - P.h < .5 else 5.))))
 	y = clampf(y, P.h - 2.2, P.h + 3.4)
 	fx = lerpf(fx, P.x, 1. - exp(-dt * 7.5))
 	var q := W.sec_at(P.s - back)

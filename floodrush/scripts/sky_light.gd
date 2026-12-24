@@ -23,6 +23,8 @@ var key := ""
 var dark := 0.
 var murk := 0. ## dust or powder in the air, 0..1
 var far := {}
+var far_y := {}
+var last := []
 var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 static var texs := {}
 
@@ -85,9 +87,20 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 	var A: Dictionary = Z[a]
 	var B: Dictionary = Z[b]
 	dark = lerpf(dark, d, 1. - exp(-dt * 2.6)) if dt > 0. else d
+	if absf(dark - d) < .0005:
+		dark = d
 	if k > .999:
 		A = B
 		k = 0.
+	# between two worlds nothing changes for minutes: then only the horizon has to follow
+	var sig := [a, b, k, dark, murk]
+	if sig == last:
+		dome.position = at
+		for i: int in far:
+			if far[i].visible:
+				far[i].position = Vector3(at.x, at.y + far_y[i], at.z)
+		return
+	last = sig
 	var L := func(n: String) -> Variant: return lerp(A[n], B[n], k)
 	var hz: Color = L.call("hz")
 	var suc: Color = L.call("sun")
@@ -130,7 +143,8 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 			if not far.has(i):
 				far[i] = _far(i)
 			far[i].visible = w > .02 and se > .3
-			far[i].position = Vector3(at.x, at.y - 40. - 70. * (1. - w), at.z)
+			far_y[i] = -40. - 70. * (1. - w)
+			far[i].position = Vector3(at.x, at.y + far_y[i], at.z)
 
 func warm() -> void:
 	for i in NF:
@@ -202,19 +216,29 @@ func _town(root: Node3D, i: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 8 + i
 	var lib: Dictionary = get_parent().W.lib
+	# kept in slices around the horizon, so what lies behind the view is not drawn
+	const CUT := 8
 	for v in 8:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = lib["block%d" % v][1]
-		mm.instance_count = 46
+		var part := []
+		for q in CUT:
+			part.append([])
 		for q in 46:
 			var a := r.randf() * TAU
 			var R := lerpf(130., 520., sqrt(r.randf()))
-			mm.set_instance_transform(q, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(1.6, 1. + r.randf() * .5, 1.5)), Vector3(cos(a) * R, 14. + r.randf_range(0, 8.) + R * .012, sin(a) * R)))
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
+			part[int(fposmod(a, TAU) / TAU * CUT) % CUT].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(1.6, 1. + r.randf() * .5, 1.5)), Vector3(cos(a) * R, 14. + r.randf_range(0, 8.) + R * .012, sin(a) * R)))
+		for P: Array in part:
+			if P.is_empty():
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = lib["block%d" % v][1]
+			mm.instance_count = P.size()
+			for q in P.size():
+				mm.set_instance_transform(q, P[q])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
 	if i == 0:
 		for q in [[0, -70., -330., 1.15], [1, -20., -360., 1.], [1, 210., -300., .8], [0, 260., 260., .8]]:
 			var mi := MeshInstance3D.new()

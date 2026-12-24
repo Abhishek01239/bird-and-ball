@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmvabae02w0mf"
-path="res://.godot/imported/mist.webp-7aa7009ee3ea40d9fa29102b7a677b8e.ctex"
+path.bptc="res://.godot/imported/mist.webp-7aa7009ee3ea40d9fa29102b7a677b8e.bptc.ctex"
+path.astc="res://.godot/imported/mist.webp-7aa7009ee3ea40d9fa29102b7a677b8e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/sky/mist.webp"
-dest_files=["res://.godot/imported/mist.webp-7aa7009ee3ea40d9fa29102b7a677b8e.ctex"]
+dest_files=["res://.godot/imported/mist.webp-7aa7009ee3ea40d9fa29102b7a677b8e.bptc.ctex", "res://.godot/imported/mist.webp-7aa7009ee3ea40d9fa29102b7a677b8e.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=1
 roughness/src_normal=""

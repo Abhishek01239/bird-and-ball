@@ -25,6 +25,12 @@ var glow := OmniLight3D.new()
 var wall := MeshInstance3D.new() ## burning lanes
 var beam := MeshInstance3D.new() ## breath from jaw to water
 var burn := 0.
+var span := 1.15 ## seconds from the water to the saddle: longer onto a bigger back
+var leap := Vector3.ZERO
+var eager := false ## asked to leap, waiting for the dragon to be in place
+var tap := 1.3 ## when the test pilot asks
+var off := 0. ## how far a bank carries the saddle to one side
+var landed := 0.
 var rocks: Array = []
 var amb: Creature
 var am := {}
@@ -131,6 +137,7 @@ func _retire(q: Creature) -> void:
 	var k: String = q.get_meta("k")
 	if q is Dragon:
 		q.carry = 0.
+		q.whip = 0.
 		q.breath = 0.
 		q.breath_fx.emitting = false
 	remove_child(q)
@@ -327,7 +334,7 @@ func interact() -> void:
 	prompt = ""
 	match ev:
 		"dragon":
-			next(3)
+			eager = true # it goes as soon as the dragon is in place
 		"whale", "jelly":
 			next(2)
 
@@ -463,6 +470,8 @@ func _dragon(dt: float) -> void:
 		2:
 			if once():
 				G.U.banner("It's tiring", "Tap to leap onto its back")
+				eager = false
+				leap.x = (2.9 + g.info.s * .8) * (-1. if P.x > 0. else 1.)
 				prompt = "MOUNT"
 				g.do_roar(2.)
 			wall.visible = false
@@ -472,11 +481,17 @@ func _dragon(dt: float) -> void:
 			g.look = g.look.lerp(Vector2.ZERO, minf(1., dt * 3.))
 			g.pitch = lerpf(g.pitch, 0., minf(1., dt * 3.))
 			g.tuck = 1.
+			g.whip = lerpf(g.whip, signf(leap.x) * .055, minf(1., dt * 5.)) # the tail out of the rider's way
 			g.carry = move_toward(g.carry, .6, dt)
-			d = d.lerp(Vector3(clampf(P.x, -5., 5.), 4.4 + g.info.s * .7 + 4. * (1. - smoothstep(.4, 2., pt)), 11.), minf(1., dt * 2.4))
+			# flies ahead and to one side: the way up from the water is clear of tail and wings
+			var spot := Vector3(_across(d.z) + leap.x, 4.4 + g.info.s * .7 + 4. * (1. - smoothstep(.4, 2., pt)), maxf(11., 5. + 4.4 * g.info.s))
+			d = d.lerp(spot, minf(1., dt * (5. if eager else 2.4)))
 			at(g, P.s + d.z, d.x, d.y, 0., dt * 6. if pt < 1. else 1.)
-			if P.bot and pt > 1.3:
+			if P.bot and pt > tap:
 				interact()
+			if eager:
+				if absf(d.x - spot.x) < .45 and absf(d.z - spot.z) < .9 and absf(g.whip) > .045 or pt > 5.:
+					next(3)
 			elif pt > 5. or sky_ends(130.):
 				prompt = ""
 				next(4)
@@ -489,25 +504,35 @@ func _dragon(dt: float) -> void:
 				g.do_roar(5.)
 				P.mount()
 				P.ride_k = g.info.s * g.info.wing
-				target = P.s + 34.
+				target = P.s + 50.
+				leap = d - Vector3(_across(d.z), base(P.s) - base(P.s + d.z), 0)
+				span = 1.15 * sqrt(maxf(1., g.info.s / 1.5))
+				off = 0.
 				Sfx.play("boost", 0., .7)
 				Sfx.play("wing", 2.)
 			g.tuck = 1.
-			var up := smoothstep(0., 2.4, pt)
-			var seat: float = .86 * g.info.s
-			d = d.lerp(Vector3(P.x, lerpf(4., 21., up), .35 * g.info.s * (1. - up * .4)), minf(1., dt * (3. + 9. * minf(pt, 1.))))
+			# the rider leaps first, then the dragon slides in underneath and climbs once the ring is down
+			var k := clampf(pt / span, 0., 1.)
+			var under := smoothstep(.38, .95, k)
+			var up := smoothstep(span, span + 2.4, pt)
+			if k > .5:
+				g.whip = lerpf(g.whip, 0., minf(1., dt * 4.))
+			var seat: float = 1.13 * g.info.s
+			if k < .6:
+				P.tx = P.x # in the air there is nothing to steer against
+			var dz := lerpf(leap.z, 0., under)
+			d = Vector3(lerpf(_across(dz) + leap.x, P.x - off, under), lerpf(leap.y, 21., up), dz)
 			g.turn = lerpf(g.turn, clampf(P.vx * .09, -1.2, 1.2), minf(1., dt * 6.))
-			g.pitch = lerpf(g.pitch, .30 * (1. - up), minf(1., dt * 3.))
+			g.pitch = lerpf(g.pitch, .30 * smoothstep(0., .25, up) * (1. - up), minf(1., dt * 3.))
 			g.carry = move_toward(g.carry, 1., dt * 2.)
 			g.glide = .40 + .30 * sin(t * .9)
 			g.flap_speed = 1.2
 			at(g, P.s + d.z, d.x, d.y, -g.turn * .35)
-			P.ride_h = d.y + seat + sin(g.flap) * -.35 * g.info.s * (1. - g.glide) * .6
-			P.ride_roll = -g.turn * .4
+			g.position.y += base(P.s) - base(P.s + d.z) # both measure from the same water
 			while target < P.s + 130. and pt < 7.5:
 				target += 5.
-				var k := int(target / 5.)
-				W.hang(target, sin(target * .032 + side) * 6.5, 21. + seat, 2 if k % 9 == 0 else 0)
+				var i := int(target / 5.)
+				W.hang(target, sin(target * .032 + side) * 6.5, 21. + seat, 2 if i % 9 == 0 else 0)
 			if pt > 9.5 or (pt > 2.5 and sky_ends(90.)):
 				next(5)
 		4:
@@ -523,13 +548,42 @@ func _dragon(dt: float) -> void:
 				P.dismount()
 				g.do_roar(2.)
 				G.add_score(1000, "DRAGON RIDE")
-			g.turn = side
-			d += Vector3(side * 15., 9., 24.) * dt
+			# drops away from under the ring before it turns and climbs
+			g.turn = lerpf(g.turn, side * smoothstep(.12, .4, pt), minf(1., dt * 9.))
+			g.pitch = lerpf(g.pitch, .25 * smoothstep(.45, .9, pt), minf(1., dt * 5.))
+			d += Vector3(side * 15. * maxf(1., g.info.s / 1.05) * smoothstep(0., .28, pt), lerpf(-15., 15., smoothstep(.45, 1.2, pt)), 26.) * dt
+			g.whip = lerpf(g.whip, side * .055, minf(1., dt * 5.))
 			at(g, P.s + d.z, d.x, d.y, -side * .3, dt * 4.)
 			if pt > 2.6:
 				_end()
 	if g and ev != "":
 		g.animate(dt)
+		if P.ride:
+			_seat(g, dt)
+
+## the rider's place across the way, as seen by something `dz` metres ahead: differs from P.x on a bend
+func _across(dz: float) -> float:
+	var F := W.T.frame(P.s + dz, 0., 0.)
+	return (W.T.pos(P.s, P.x, 0.) - F.origin).dot(F.basis.x)
+
+## up over the back in one arc, down onto the saddle, then carried by it
+func _seat(g: Dragon, dt: float) -> void:
+	var S := g.saddle()
+	var F := W.T.frame(P.s, 0., base(P.s))
+	var k := clampf(pt / span, 0., 1.) if ph == 3 else 1.
+	var T := S
+	if k < 1.:
+		var A := W.T.frame(P.s, P.x, base(P.s) + P.ride_from)
+		var j := smoothstep(.62, .98, k) # over the spot until the back is nearly there
+		T.origin = A.origin.lerp(S.origin, j)
+		T.origin.y = lerpf(A.origin.y, S.origin.y, smoothstep(0., .58, k)) + sin(PI * pow(k, .85)) * 1.25 * g.info.s
+		T.basis = Basis(P.basis.get_rotation_quaternion().slerp(S.basis.get_rotation_quaternion(), j))
+	elif landed != P.s and pt - dt < span:
+		landed = P.s
+		P.squash_v -= 5.
+		Sfx.play("splash", -9., 1.6)
+	off = lerpf(off, (S.origin - g.position).dot(F.basis.x), minf(1., dt * 10.))
+	P.perch(T, T.origin.y - F.origin.y)
 
 ## let the last flames die before the next lane is marked
 func _dragon_end(g: Dragon, dt: float) -> void:

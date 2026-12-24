@@ -285,37 +285,65 @@ func _build(c: Ctx) -> void:
 	for k in [["o", c.o], ["i", c.i], ["f", c.f], ["fall", c.fall]]:
 		c.mesh[k[0]] = (k[1] as Geo).commit() if not (k[1] as Geo).b.is_empty() else null
 	var mm := {}
+	var way := []
+	for i in range(c.sec.s0, c.sec.s1 + 4, 4):
+		way.append(c.tr.frame(minf(i, c.sec.s1), 0., 0.).origin)
 	for key: String in c.items:
 		var L: Array = c.items[key]
 		var ms: Array = lib.get(key, [])
 		if ms.is_empty():
 			push_error("no mesh " + key)
 			continue
-		var buf := PackedFloat32Array()
-		buf.resize(L.size() * 16)
-		var n := 0
+		if ms.size() < 2:
+			mm[key] = [[_many(L, ms[0]), 0]]
+			continue
+		# only what stands beside the route is ever seen from close by: the rest never needs the detailed model
+		var reach: float = ([0., 13., 30.] if _tree(key) else [7., 10., 24.])[c.lod]
+		var near := []
+		var away := []
 		for e in L:
-			var t: Transform3D = e[0]
-			var b := t.basis
-			var p := t.origin
-			var q: Color = e[1]
-			for v in [b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, q.r, q.g, q.b, q.a]:
-				buf[n] = v
-				n += 1
+			var o: Vector3 = e[0].origin
+			var b := INF
+			for w in way:
+				b = minf(b, Vector2(o.x - w.x, o.z - w.z).length_squared())
+			(near if b < reach * reach else away).append(e)
 		var out := []
-		for l in ms.size():
-			var M := MultiMesh.new()
-			M.transform_format = MultiMesh.TRANSFORM_3D
-			M.use_colors = true
-			M.mesh = ms[l]
-			M.instance_count = L.size()
-			M.buffer = buf
-			out.append(M)
+		if not near.is_empty():
+			out.append([_many(near, ms[0]), 1])
+			out.append([_many(near, ms[1]), 2])
+		if not away.is_empty():
+			out.append([_many(away, ms[1]), 3])
 		mm[key] = out
 	c.mesh["mm"] = mm
 	for e in c.dyn:
 		if e[1] is Geo:
 			e[1] = (e[1] as Geo).commit()
+
+static func _tree(k: String) -> bool:
+	for q in ["fir", "pine", "r_palm", "r_glow", "r_searsia"]:
+		if k.begins_with(q):
+			return true
+	return false
+
+func _many(L: Array, mesh: Mesh) -> MultiMesh:
+	var buf := PackedFloat32Array()
+	buf.resize(L.size() * 16)
+	var n := 0
+	for e in L:
+		var t: Transform3D = e[0]
+		var b := t.basis
+		var p := t.origin
+		var q: Color = e[1]
+		for v in [b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, q.r, q.g, q.b, q.a]:
+			buf[n] = v
+			n += 1
+	var M := MultiMesh.new()
+	M.transform_format = MultiMesh.TRANSFORM_3D
+	M.use_colors = true
+	M.mesh = mesh
+	M.instance_count = L.size()
+	M.buffer = buf
+	return M
 
 func _attach(q: Sec) -> void:
 	var c := q.ctx
@@ -355,21 +383,21 @@ func _a_multi(q: Sec, c: Ctx, root: Node3D, key: String) -> void:
 	if not is_instance_valid(root) or root.is_queued_for_deletion():
 		return
 	var out: Array = c.mesh.mm[key]
-	for l in out.size():
+	for e in out:
+		var l: int = e[1]
 		var m := MultiMeshInstance3D.new()
-		m.multimesh = out[l]
+		m.multimesh = e[0]
 		if q.dark > .5:
 			m.layers = 2
-		if out.size() > 1:
-			var tree := key.begins_with("fir") or key.begins_with("pine") or key.begins_with("r_palm") or key.begins_with("r_glow") or key.begins_with("r_searsia")
-			var d: float = [22., 40., 62.][lod] if not tree else [0.1, 28., 46.][lod]
-			if key.begins_with("grass") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig"):
+		if l:
+			var d: float = [22., 30., 62.][lod] if not _tree(key) else [.1, 28., 46.][lod]
+			if key.begins_with("grass") or key.begins_with("xgrass") or key.begins_with("xfern") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig"):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if l == 1:
+				if l > 1:
 					m.visibility_range_end = d + 55.
-			if l == 0:
+			if l == 1:
 				m.visibility_range_end = d
-			else:
+			elif l == 2:
 				m.visibility_range_begin = d
 		root.add_child(m)
 

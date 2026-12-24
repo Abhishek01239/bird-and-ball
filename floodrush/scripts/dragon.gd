@@ -16,6 +16,7 @@ var breath := 0.0
 var roar := 0.0
 var look := Vector2.ZERO
 var turn := 0.0
+var whip := 0. ## curls the tail to one side
 var tuck := 1.0
 var carry := 0. ## 1 with a rider: neck low, wings beating below the shoulder, so the way ahead stays in view
 var pitch := 0.0
@@ -207,7 +208,7 @@ func animate(dt: float) -> void:
 	pose("head", Vector3(.12 + look.y * .2 + roar * .18, look.x * .25, 0))
 	pose("jaw", Vector3(-maxf(breath * .55, roar * .75) - .03, 0, 0))
 	for i in 9:
-		pose("t%d" % i, Vector3(sin(t * 1.7 - i * .55) * .06 - f * .03 * g + pitch * -.05, sin(t * 1.25 - i * .6) * .10 - turn * .08, 0))
+		pose("t%d" % i, Vector3(sin(t * 1.7 - i * .55) * .06 - f * .03 * g + pitch * -.05, sin(t * 1.25 - i * .6) * .10 * (1. - carry * .55) - turn * .08 + whip, 0))
 	apply(dt)
 	roar = move_toward(roar, 0, dt * .7)
 	param("charge", breath)
@@ -218,6 +219,18 @@ func animate(dt: float) -> void:
 func do_roar(vol := 6.) -> void:
 	roar = 1.6
 	Sfx.play3d("roar_dragon", global_position, vol, randf_range(.85, 1.1) * (1.5 / info.s))
+
+## where the ring sits: the bare patch of the back between the crests, followed through every beat, bank and climb
+const SEAT := Vector3(0, 1.13, .35)
+func saddle() -> Transform3D:
+	var a := sk.get_bone_global_pose(ids.chest)
+	var b := sk.get_bone_global_pose(ids.hip)
+	var p: Vector3 = (a * (SEAT - rest.chest)).lerp(b * (SEAT - rest.hip), .5)
+	var u := (a.basis.y + b.basis.y).normalized()
+	var x := (a.basis.x + b.basis.x).normalized()
+	var G := sk.global_transform
+	var B := Basis(x, u, x.cross(u))
+	return Transform3D((G.basis.orthonormalized() * B).orthonormalized(), G * p + G.basis.y.normalized() * .03)
 
 func shape() -> Array:
 	var k := scale.x

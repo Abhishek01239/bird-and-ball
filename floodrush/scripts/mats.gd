@@ -3,6 +3,7 @@ class_name Mats
 static var m := {}
 static var flows := {}
 static var level := 2
+static var water := {} ## one compiled water shader per kind of reflection, so changing the level back and forth is quick
 const PBR := { # texture, repeats per metre, tint, gray, metal, roughness x, normal x
 	brick = ["brick", .42, Color(1.12, .92, .80), .0, 0., 1., 1.15], brick2 = ["brick2", .42, Color(1.05, .80, .70), 0., 0., 1., 1.1], stone = ["stone", .40, Color(.92, .86, .76), .1, 0., 1., .8],
 	coping = ["conc2", .5, Color(1.25, 1.14, .98), .2, 0., .9, .7], slate = ["slate", .45, Color(.62, .68, .78), .5, 0., .75, 1.], lead = ["plate", .33, Color(1.55, 1.5, 1.5), .85, .25, 1.15, .6],
@@ -105,9 +106,12 @@ static func warm(lv: int) -> void:
 		g.emission = Color(.50, .58, .60)
 		g.emission_energy_multiplier = .35
 		m["frosted"] = g
-	var code: String = (load("res://shaders/flow.gdshader") as Shader).code
-	var fs := Shader.new()
-	fs.code = code.replace("#define Q 2", "#define Q %d" % (0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else level))
+	# reading the finished picture back for mirror images breaks a phone's rendering into several passes: only the top level pays for it
+	var kind: int = 0 if level < 2 or RenderingServer.get_current_rendering_method() == "gl_compatibility" else (1 if OS.has_feature("mobile") else 2)
+	if not water.has(kind):
+		water[kind] = Shader.new()
+		water[kind].code = (load("res://shaders/flow.gdshader") as Shader).code.replace("#define Q 2", "#define Q %d" % kind)
+	var fs: Shader = water[kind]
 	for k: String in FLOW:
 		var a: Array = FLOW[k]
 		if not flows.has(k):

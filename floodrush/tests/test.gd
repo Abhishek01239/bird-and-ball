@@ -31,6 +31,10 @@ func _ready() -> void:
 		await boss(String(a.get("only", "8,6")), int(a.get("seed", "1")))
 	elif a.part == "wild":
 		await wild()
+	elif a.part == "speed":
+		await speed()
+	elif a.part == "seat":
+		await seat(String(a.get("only", "fire")), float(a.get("tap", "0")))
 	else:
 		await flow()
 	print("%s: %d checks, %d failed" % [a.get("part", "route"), n, bad])
@@ -768,6 +772,7 @@ func view(only: String, sd: int) -> void:
 		var low := 0
 		var jump := 0.
 		var jat := 0.
+		var jwhat := ""
 		var cov := {}
 		var worst := {}
 		var o0 := Vector3.INF
@@ -794,6 +799,7 @@ func view(only: String, sd: int) -> void:
 			if step > jump and P.safe <= 0.:
 				jump = step
 				jat = P.s
+				jwhat = "%s:%d %.2f s, %s" % [G.E.ev, G.E.ph, G.E.pt, o - ol]
 				if jump > .45:
 					print("   step %.2f at %.0f d %s air %s ride %s h %.1f vy %.1f" % [step, P.s, o - ol, P.air, P.ride, P.h - G.W.T.y(P.s), P.vy])
 			var ct: Vector2 = G.E.track(C.position)
@@ -828,7 +834,7 @@ func view(only: String, sd: int) -> void:
 		ok(hid < f * .02 and longest <= 15, z + "longest %d, " % longest + "rider hidden by a wall %d of %d frames %s at %s" % [hid, f, hids, hidat])
 		ok(clip == 0, z + "camera inside a wall %d frames" % clip)
 		ok(low == 0, z + "camera at ground level %d frames" % low)
-		ok(jump < .45, z + "camera moves smoothly (%.2f m in one frame at %d)" % [jump, int(jat)])
+		ok(jump < .45, z + "camera moves smoothly (%.2f m in one frame at %d, %s)" % [jump, int(jat), jwhat])
 		var rep := ""
 		for k in cov:
 			var a: Array = cov[k]
@@ -842,7 +848,7 @@ func view(only: String, sd: int) -> void:
 			rep += " %s avg %.2f >35%%: %.0f%%" % [k, sum / a.size(), 100. * bad_ / a.size()]
 			ok(sum / a.size() < .22 and bad_ < a.size() * (.25 if k == "strike/1" else .15), # the strike itself lands on the marked spot; everything else has to stay clear
 				 z + "%s keeps the route visible (avg %.2f, blocked %.0f%% of the time)" % [k, sum / a.size(), 100. * bad_ / a.size()])
-		print("view %s hidden %d clip %d low %d jump %.2f |%s %s" % [e, hid, clip, low, jump, rep, worst])
+		print("view %s hidden %d clip %d low %d jump %.2f (%s) |%s %s" % [e, hid, clip, low, jump, jwhat, rep, worst])
 		G.to_menu()
 		await wait(.1)
 	Save.d = before
@@ -850,6 +856,161 @@ func view(only: String, sd: int) -> void:
 	await wait(.1)
 
 ## Every encounter from start to finish: the marked spots hurt, moving out of them does not, rides start on a tap and end safely.
+## Graphics chips get a level they can hold; a slow phone gets lighter pictures quickly, a fast one is left alone, a chosen level stays.
+func speed() -> void:
+	var before := Save.d.duplicate(true)
+	for q in [["Adreno (TM) 610", 8000, 0], ["Adreno (TM) 619", 8000, 0], ["Adreno (TM) 642L", 8000, 1], ["Adreno (TM) 660", 8000, 1], ["Adreno (TM) 710", 8000, 1], ["Adreno (TM) 740", 12000, 2], ["Adreno (TM) 810", 8000, 1], ["Adreno (TM) 830", 12000, 2],
+			["Mali-G52 MC2", 6000, 0], ["Mali-G57 MC2", 8000, 0], ["Mali-G57", 12000, 0], ["Mali-G68 MC4", 8000, 0], ["Mali-G76", 8000, 1], ["Mali-G610 MC4", 8000, 1], ["Mali-G615 MC2", 8000, 1], ["Mali-G715", 12000, 2], ["Immortalis-G720 MC12", 16000, 2], ["Mali-T880", 4000, 0],
+			["PowerVR Rogue GE8320", 4000, 0], ["Samsung Xclipse 540", 8000, 1], ["Samsung Xclipse 940", 12000, 2], ["Something New", 8000, 1], ["Adreno (TM) 740", 3000, 0]]:
+		ok(Perf.rate(q[0], q[1], 8) == q[2], "%s with %d MB gets %d (got %d)" % [q[0], q[1], q[2], Perf.rate(q[0], q[1], 8)])
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	Perf.force = true
+	Perf.auto = true
+	Perf.level = 2
+	Perf.apply(G.W, G.A)
+	var s0: float = Perf.scale3d
+	for i in 30:
+		Perf.judge(60.)
+	ok(Perf.level == 2 and Perf.scale3d >= s0, "a fast phone keeps its picture")
+	Perf.judge(35.)
+	ok(Perf.scale3d < s0 * .85, "one slow second is enough to lighten the picture")
+	var n1 := 0
+	while Perf.level == 2 and n1 < 20:
+		Perf.judge(35.)
+		n1 += 1
+	ok(n1 <= 6 and Perf.level == 1 and int(Save.d.learned) == 1, "still slow: a lower level after %d more seconds, remembered" % n1)
+	for i in 40:
+		Perf.judge(30.)
+	ok(Perf.level == 0 and Perf.scale3d >= .36 and Perf.scale3d <= Perf.floor3d + .01, "the lowest level is the end of it")
+	# hovering at the edge must not swing up and down for ever
+	Perf.level = 1
+	Perf.apply(G.W, G.A)
+	var edge: float = Perf.scale3d - .05
+	var swings := 0
+	for i in 300:
+		var was: float = Perf.scale3d
+		Perf.judge(60. if Perf.scale3d <= edge else 50.)
+		if Perf.scale3d > was:
+			swings += 1
+	ok(Perf.level == 1 and swings <= 4, "settles instead of swinging (%d rises in 5 minutes)" % swings)
+	Perf.auto = false
+	Perf.level = 2
+	Perf.apply(G.W, G.A)
+	for i in 40:
+		Perf.judge(30.)
+	ok(Perf.level == 2 and Perf.scale3d >= .36, "a level the player chose stays")
+	Save.d = before
+	Save.save()
+
+## From the leap to the landing no part of the dragon may be inside the ring or its rider, and the ring must sit on the back, not above it.
+## Bends the real mesh with the real bones and looks at every corner, edge and middle of its triangles.
+func seat(kind: String, tap: float) -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	G.E.tap = tap
+	G.W.planner.force_ev = "dragon:" + kind
+	G.W.planner.force_zone = {fire = 8, ice = 4, storm = 0, elder = 2, aurora = 7}[kind]
+	G.new_world()
+	G.start()
+	G.P.god = true
+	G.P.bot = true
+	var g := 0.
+	while not G.P.ride and g < 60.:
+		await get_tree().process_frame
+		g += 1 / 60.
+	ok(G.P.ride, kind + " is mounted")
+	var D: Creature = G.E.c
+	var A: Array = D.mi.mesh.surface_get_arrays(0)
+	var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]
+	var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]
+	var BI: PackedInt32Array = A[Mesh.ARRAY_BONES]
+	var BW: PackedFloat32Array = A[Mesh.ARRAY_WEIGHTS]
+	if I.is_empty():
+		I = PackedInt32Array(range(V.size()))
+	var R := []
+	for i in D.sk.get_bone_count():
+		R.append(D.sk.get_bone_global_rest(i).affine_inverse())
+	var bx: AABB = G.M.ring.mesh.get_aabb()
+	var rad := maxf(bx.end.x, bx.end.z) - .02
+	print("%s: %d corners, ring radius %.2f, bottom %.2f" % [kind, V.size(), rad, bx.position.y])
+	var inside := {}
+	var worst := 0.
+	var frames := 0
+	var gaps := []
+	var jump := 0.
+	var was := Vector3.INF
+	var pace := Vector3.INF
+	var jt := 0.
+	var part := 0
+	var t := 0.
+	var off := 0.
+	while off < 1.6 and t < 14. and G.E.c == D:
+		await get_tree().process_frame
+		t += 1 / 60.
+		if not G.P.ride:
+			off += 1 / 60.
+		var T: Transform3D = G.P.transform
+		if G.P.ride:
+			var rel: Vector3 = T.origin - D.position
+			if was != Vector3.INF:
+				var step := rel - was
+				if pace != Vector3.INF:
+					if (step - pace).length() > jump:
+						jump = (step - pace).length()
+						jt = t
+				pace = step
+			was = rel
+		if Engine.get_process_frames() % (6 if G.P.ride and t > 1.7 and t < 8.5 else 2):
+			continue
+		frames += 1
+		var inv: Transform3D = T.affine_inverse() * D.sk.global_transform
+		var M := []
+		for i in R.size():
+			M.append(inv * D.sk.get_bone_global_pose(i) * R[i])
+		var Q := PackedVector3Array()
+		Q.resize(V.size())
+		for i in V.size():
+			var p := Vector3.ZERO
+			for k in 4:
+				var w := BW[i * 4 + k]
+				if w > 0.:
+					p += (M[BI[i * 4 + k]] * V[i]) * w
+			Q[i] = p
+		var top := -9.
+		var n0 := 0
+		for i in range(0, I.size(), 3):
+			var a := Q[I[i]]
+			var b := Q[I[i + 1]]
+			var c := Q[I[i + 2]]
+			if minf(a.length_squared(), minf(b.length_squared(), c.length_squared())) > 40.:
+				continue
+			for q: Vector3 in [a, b, c, (a + b) * .5, (b + c) * .5, (a + c) * .5, (a + b + c) / 3.]:
+				if q.x * q.x + q.z * q.z < rad * rad and q.y < 1.35 and q.y > -3.:
+					if q.y > .04:
+						n0 += 1
+						worst = maxf(worst, q.y)
+						part = BI[I[i] * 4]
+					if q.y < .8:
+						top = maxf(top, q.y)
+		if n0:
+			var at: String = "leap" if G.P.ride and t < G.E.span + .05 else ("ride" if G.P.ride else "leave")
+			inside[at] = inside.get(at, 0) + 1
+			if inside[at] == 1:
+				print("   first overlap: %s at %.2f s, %s" % [at, t, D.sk.get_bone_name(part)])
+		if G.P.ride and t > G.E.span + .2:
+			gaps.append(-top)
+	gaps.sort()
+	print("%s: %d frames looked at, overlaps %s, deepest %.2f m, gap under the ring %.2f..%.2f m, largest jerk against the dragon %.2f m at %.2f s" % [kind, frames, inside, worst, gaps[0], gaps[-1], jump, jt])
+	ok(inside.is_empty(), kind + " stays out of the ring and its rider")
+	ok(gaps[0] > -.05 and gaps[-1] < .30, kind + " carries the ring on its back")
+	ok(jump < .15, kind + " goes up and rides without a jerk (%.2f m)" % jump)
+	Save.d = before
+
 func wild() -> void:
 	var before := Save.d.duplicate(true)
 	Save.d.seen = true

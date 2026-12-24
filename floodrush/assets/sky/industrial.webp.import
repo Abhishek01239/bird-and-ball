@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2ydqdaj0ac70"
-path="res://.godot/imported/industrial.webp-ef303c95e69270674e3bd503b013b455.ctex"
+path.bptc="res://.godot/imported/industrial.webp-ef303c95e69270674e3bd503b013b455.bptc.ctex"
+path.astc="res://.godot/imported/industrial.webp-ef303c95e69270674e3bd503b013b455.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/sky/industrial.webp"
-dest_files=["res://.godot/imported/industrial.webp-ef303c95e69270674e3bd503b013b455.ctex"]
+dest_files=["res://.godot/imported/industrial.webp-ef303c95e69270674e3bd503b013b455.bptc.ctex", "res://.godot/imported/industrial.webp-ef303c95e69270674e3bd503b013b455.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=1
 roughness/src_normal=""

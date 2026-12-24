@@ -59,6 +59,7 @@ var trick := 0
 var bump_cd := 0.
 var ride := false ## carried by a creature or its wave: no obstacles, height comes from the mount
 var ride_h := 0. ## metres above the base line
+var perched := false
 var ride_roll := 0.
 var ride_wet := false
 var ride_t := 0. ## since mounting: the leap onto its back
@@ -113,8 +114,19 @@ func dive() -> void:
 		slid.emit()
 	duck = .75
 
+## held by a creature: exactly where its back is, not where the water would be
+func perch(T: Transform3D, lift: float) -> void:
+	perched = true
+	ride_h = lift
+	h = W.T.y(s) + lift
+	up = T.basis.y
+	lag = Vector2.ZERO
+	seen = Vector3(s, x, h)
+	transform = T
+
 func mount() -> void:
 	ride = true
+	perched = false
 	ride_wet = false
 	ride_h = h - W.T.y(s)
 	ride_from = ride_h
@@ -129,6 +141,7 @@ func mount() -> void:
 
 func dismount(kick := 5.) -> void:
 	ride = false
+	perched = false
 	air = true
 	air_t = 0.
 	vy = kick
@@ -201,7 +214,7 @@ func _carried(dt: float) -> void:
 	s += vs * dt
 	ride_t += dt
 	var k := smoothstep(0., .6, ride_t)
-	h = W.T.y(s) + lerpf(ride_from, ride_h, k) + sin(k * PI) * .9
+	h = W.T.y(s) + (ride_h if perched else lerpf(ride_from, ride_h, k) + sin(k * PI) * .9)
 	vy = 0.
 	_grab(dt)
 	_place(dt)

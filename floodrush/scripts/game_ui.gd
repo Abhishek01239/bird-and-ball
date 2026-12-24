@@ -20,6 +20,7 @@ var shown := 0. ## score as displayed
 var ban_t := 0.
 var pop_t := 0.
 var duck_t := 0.
+var duck_was := -1.
 var flash_t := 0.
 var cd := 0.
 var cd_cb: Callable
@@ -494,9 +495,11 @@ func settings() -> void:
 	_slider(v, "Music", "music", 0., 1.)
 	_slider(v, "Sound", "sfx", 0., 1.)
 	_slider(v, "Steering", "sens", .5, 1.8)
-	_choice(v, "Graphics", ["Low", "Medium", "High"], Perf.level, func(i: int) -> void:
-		Save.d.quality = i
-		Perf.level = i
+	_choice(v, "Graphics", ["Auto", "Low", "Medium", "High"], 0 if Perf.auto else Perf.level + 1, func(i: int) -> void:
+		Save.d.quality = i - 1
+		if i == 0:
+			Save.d.learned = -1
+		Perf.pick(i - 1)
 		Perf.apply(G.W, G.A))
 	for q in [["Buttons", "buttons"], ["Camera shake", "shake"], ["Vibration", "haptic"], ["High refresh", "fast"]]:
 		_choice(v, q[0], ["Off", "On"], int(Save.d[q[1]]), func(i: int) -> void:
@@ -609,6 +612,7 @@ class Threat extends Control:
 	var t := ""
 	var foe := false ## a boss: the bar is its strength
 	var tm := 0.
+	var was := false
 	func _init() -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
 	func _draw() -> void:
@@ -841,8 +845,9 @@ func tick(dt: float) -> void:
 	for k in G.B.left:
 		if G.B.left[k] > 0.:
 			on.append([k, G.B.left[k] / G.B.full[k]])
-	L.pows.on = on
-	L.pows.queue_redraw()
+	if not on.is_empty() or not L.pows.on.is_empty():
+		L.pows.on = on
+		L.pows.queue_redraw()
 	L.ducks.text = "%s ducks" % num(G.ducks)
 	duck_t = move_toward(duck_t, 0., dt * 5.)
 	L.ducks.pivot_offset = L.ducks.size * Vector2(1., .5)
@@ -864,8 +869,12 @@ func tick(dt: float) -> void:
 	th.v = lerpf(th.v, D.level, 1. - exp(-dt * 6.)) if not th.foe else G.E.B.shown
 	th.t = G.E.B.title() if th.foe else "TRAIN" if G.E.ev == "train" else D.threat
 	th.tm += dt
-	th.queue_redraw()
-	L.ducks.add_theme_color_override("font_color", YEL.lerp(Color.WHITE, duck_t))
+	if th.a > 0. or th.was:
+		th.queue_redraw()
+	th.was = th.a > 0.
+	if duck_t != duck_was: # restyling text is slow: only while it flashes
+		duck_was = duck_t
+		L.ducks.add_theme_color_override("font_color", YEL.lerp(Color.WHITE, duck_t))
 	var g: Gauge = L.gauge
 	g.n = G.P.chambers
 	g.m = G.P.full

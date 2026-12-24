@@ -42,7 +42,7 @@ func _ready() -> void:
 		qa[p[0]] = p[1] if p.size() > 1 else "1"
 	RenderingServer.global_shader_parameter_set("wind", 1.)
 	Mats.warm(Perf.level)
-	W.lib = Kit.library(Perf.level == 0)
+	W.lib = Kit.library(Perf.level < 2)
 	add_child(W)
 	add_child(A)
 	add_child(P)

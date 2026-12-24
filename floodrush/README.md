@@ -106,7 +106,7 @@ Once per run, after a pop or a fall, the ride can go on for 100 ducks plus 50 pe
 | `follow_cam.gd`, `touch_input.gd` | Camera, gestures |
 | `water_fx.gd`, `fx.gd` | Wake, spray, splashes, glass, debris |
 | `sky_light.gd` | Skies, sun, fog, exposure per zone |
-| `quality.gd` | Low / Medium / High and automatic resolution |
+| `quality.gd` | Auto / Low / Medium / High: Auto picks a level from the graphics chip, checks the frame rate every second, lowers the 3D resolution first and then the level, and remembers what the phone could hold |
 | `audio_manager.gd`, `save_system.gd`, `game_ui.gd` | Sound, profile, screens |
 | `disaster.gd`, `guard.gd` | Disasters and native hazards; spawn checks |
 | `powers.gd`, `goals.gd`, `boss.gd` | Power-ups, daily goals and gifts, boss chases |

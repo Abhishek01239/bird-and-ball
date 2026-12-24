@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgg5lqd2btfre"
-path="res://.godot/imported/dusk.webp-9e6c8148f409fb4461a9cbf97c35913e.ctex"
+path.bptc="res://.godot/imported/dusk.webp-9e6c8148f409fb4461a9cbf97c35913e.bptc.ctex"
+path.astc="res://.godot/imported/dusk.webp-9e6c8148f409fb4461a9cbf97c35913e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/sky/dusk.webp"
-dest_files=["res://.godot/imported/dusk.webp-9e6c8148f409fb4461a9cbf97c35913e.ctex"]
+dest_files=["res://.godot/imported/dusk.webp-9e6c8148f409fb4461a9cbf97c35913e.bptc.ctex", "res://.godot/imported/dusk.webp-9e6c8148f409fb4461a9cbf97c35913e.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=1
 roughness/src_normal=""

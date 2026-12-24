@@ -143,14 +143,14 @@ func tick(dt: float) -> void:
 	if left.magnet > 0. and run:
 		_draw_in()
 	_fly(dt)
-	bubble.visible = P.shield and P.alive or pop_k > 0.
+	bubble.visible = (P.shield and P.alive or pop_k > 0.) and not P.perched # on a back it would cut into the animal
 	if bubble.visible:
 		pop_k = maxf(0., pop_k - dt * 5.)
 		var r := 1.18 + .03 * sin(W.time * 5.) + (.9 * (1. - pop_k) if not P.shield else 0.)
 		bubble.position = P.position + P.up * .45
 		bubble.scale = Vector3.ONE * r
 		bubble.material_override.set_shader_parameter("power", .75 if P.shield else pop_k)
-	halo.visible = left.magnet > 0. and P.alive and run
+	halo.visible = left.magnet > 0. and P.alive and run and not P.perched
 	if halo.visible:
 		var u := fposmod(W.time * 1.3, 1.)
 		halo.transform = Transform3D(P.basis.orthonormalized().scaled(Vector3.ONE * lerpf(2.3, .8, u)), P.position + P.up * .12)
