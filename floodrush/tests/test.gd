@@ -302,8 +302,8 @@ func power(sd: int, half: int) -> void:
 			await get_tree().process_frame
 			for q in G.W.secs:
 				for l in q.loot:
-					if l[4] and l[3] >= Powers.FIRST and l[3] < Powers.SPARK and not seen.has(l[4]):
-						seen[l[4]] = [z, l[3]]
+					if l[4] and l[3] >= Powers.FIRST and l[3] < Powers.SPARK and not seen.has(l[4].get_instance_id()): # by id: the pick-ups themselves are freed on the way
+						seen[l[4].get_instance_id()] = [z, l[3]]
 						if absf(l[1]) > q.hw(l[0]) - 1. or not Guard.open(G.W, l[0] - 5., l[0] + 2., l[1] - .5, l[1] + .5, .1):
 							bad_ += 1
 	ok(seen.size() >= 5, "power-ups turn up regularly (%d in under three minutes)" % seen.size())
