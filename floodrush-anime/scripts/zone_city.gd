@@ -380,8 +380,16 @@ static func cliff_hole(c: WorldGen.Ctx, R: float) -> void:
 			var y: float = maxf(sin(a) * rad[k] * .72 if k > 3 else sin(a) * rad[k], -R - 2.)
 			var o: float = rad[k] - R
 			var z := (ZoneWild.ns(x * .16 + 7., y * .16) - .25) * minf(o * .8, 5.) + (ZoneWild.ns(x * .55, y * .55 + 5.) - .3) * minf(o, 1.6) - maxf(0., y - 9.) * .75
-			row.append(T * Vector3(x, y + ZoneWild.ns(x * .1, 3.) * minf(o * .3, 6.), z))
+			var crag := (ZoneWild.ns(x * .055 + 11., 4.) * 1.5 + ZoneWild.ns(x * .19, 9.) * .45 - .75) * smoothstep(8., 40., o) * maxf(y, 0.) * .75
+			row.append(T * Vector3(x, y + ZoneWild.ns(x * .1, 3.) * minf(o * .3, 6.) + crag, z - maxf(0., crag) * .5))
 		P.append(row)
+	# a wood on its ledges and a gate before the mouth
+	var r := Scenery.rng(c.sec, 4)
+	var W0: Array = {soil = ["t_sugi0", "t_sugi1", "sakura0", "t_sugi2"], snow = ["t_yuki0", "t_yuki1", "t_yuki2"], sand = ["t_acacia", "t_momiji1", "t_momiji0"], beach = ["t_palm0", "t_palm1"], xsoil = ["t_lum0", "t_lum1"], ash = ["t_burn0", "t_burn1"]}.get(c.sec.opt.portal, [])
+	for i in 46 if not W0.is_empty() else 0:
+		var p: Vector3 = P[r.randi_range(6, 10)][r.randi_range(2, 18)]
+		c.inst(W0[r.randi() % W0.size()], Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.7, 1.15)), p - Vector3(0, .5, 0)))
+	Japan.torii(c.o, c.at(c.sec.s0 - .7, 0.), R * 2. + 5.5, 9.6)
 	var B := c.o.buf(c.sec.opt.face)
 	var B2 := c.o.buf(c.sec.opt.portal)
 	for k in rad.size() - 1:
@@ -459,8 +467,8 @@ static func pipe(c: WorldGen.Ctx) -> void:
 			var a1 := TAU * (j + 1) / 20.
 			var r0 := q.R - .10
 			if sin(a0) > -.55:
-				c.i.quad(mat, T * Vector3(cos(a0) * q.R, sin(a0) * q.R, .15), T * Vector3(cos(a1) * q.R, sin(a1) * q.R, .15), T * Vector3(cos(a1) * r0, sin(a1) * r0, .15), T * Vector3(cos(a0) * r0, sin(a0) * r0, .15), Color(.5, .5, .5, .05), Color(.6, .6, .6, .05))
-				c.i.quad(mat, T * Vector3(cos(a0) * r0, sin(a0) * r0, .15), T * Vector3(cos(a1) * r0, sin(a1) * r0, .15), T * Vector3(cos(a1) * r0, sin(a1) * r0, -.15), T * Vector3(cos(a0) * r0, sin(a0) * r0, -.15), Color(.6, .6, .6, .05), Color(.6, .6, .6, .05))
+				c.i.quad("verm" if q.zone == 1 else mat, T * Vector3(cos(a0) * q.R, sin(a0) * q.R, .15), T * Vector3(cos(a1) * q.R, sin(a1) * q.R, .15), T * Vector3(cos(a1) * r0, sin(a1) * r0, .15), T * Vector3(cos(a0) * r0, sin(a0) * r0, .15), Color(.9, .9, .9, .05), Color(.9, .9, .9, .05))
+				c.i.quad("verm" if q.zone == 1 else mat, T * Vector3(cos(a0) * r0, sin(a0) * r0, .15), T * Vector3(cos(a1) * r0, sin(a1) * r0, .15), T * Vector3(cos(a1) * r0, sin(a1) * r0, -.15), T * Vector3(cos(a0) * r0, sin(a0) * r0, -.15), Color(.6, .6, .6, .05), Color(.6, .6, .6, .05))
 		if i % 2 == 0:
 			var L := c.at(s + 2., 0., q.R * 2. - .25)
 			c.i.box("glow", L, Vector3(.5, .12, .5), Color(1., .72, .42), 1., "", 63)
@@ -657,8 +665,8 @@ static func vault(c: WorldGen.Ctx, s0: float, s1: float, x0: float, x1: float, h
 			var o := Vector2(0, h * .42)
 			var ka := a + (o - a) * .055
 			var kb := b + (o - b) * .055
-			G.quad("stone", F * Vector3(a.x, a.y, .3), F * Vector3(ka.x, ka.y, .3), F * Vector3(kb.x, kb.y, .3), F * Vector3(b.x, b.y, .3), Color(.5, .5, .5, .05), Color(.5, .5, .5, .05))
-			G.quad("stone", F * Vector3(ka.x, ka.y, .3), F * Vector3(ka.x, ka.y, -.3), F * Vector3(kb.x, kb.y, -.3), F * Vector3(kb.x, kb.y, .3), Color(.6, .6, .6, .05), Color(.6, .6, .6, .05))
+			G.quad("verm", F * Vector3(a.x, a.y, .3), F * Vector3(ka.x, ka.y, .3), F * Vector3(kb.x, kb.y, .3), F * Vector3(b.x, b.y, .3), Color(.9, .9, .9, .05), Color(.9, .9, .9, .05))
+			G.quad("verm", F * Vector3(ka.x, ka.y, .3), F * Vector3(ka.x, ka.y, -.3), F * Vector3(kb.x, kb.y, -.3), F * Vector3(kb.x, kb.y, .3), Color(1, 1, 1, .05), Color(1, 1, 1, .05))
 		if lamps and i % 2 == 0:
 			var e := 1. if i % 4 == 0 else -1.
 			var L := c.at(s + 1.5, xc + e * (hw + .45), h * .52)

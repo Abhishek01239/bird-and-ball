@@ -28,12 +28,18 @@ func setup(p: PlayerTube, w: WorldGen) -> void:
 	mist = _jet(40, .8, .55, 30., 1.0, 2.6, .20)
 	streaks = _jet(46, .5, .05, 6., 0., 1., .5)
 
-## cherry petals drifting through the town
-func petals(on: bool, here: bool) -> void:
+## what drifts through the air of each place: kind, two colour pairs, width and height of a piece, speed, fall
+const AIR := {
+	0: [0, "ffb8d1", "ff6b99", "ffb8d1", "ff6b99", .13, .085, 1.6, -.45], 1: [5, "fff3a0", "9fe860", "c8fff0", "9fe860", .07, .047, .5, .05], 2: [0, "ffc4d8", "ff86ac", "9fdc5a", "5fae3f", .14, .09, 1.6, -.45],
+	3: [4, "ffe08a", "ff7a2a", "ffc060", "ff7a2a", .06, .04, 1.2, .35], 4: [3, "ffffff", "e6f0ff", "ffffff", "e6f0ff", .085, .057, 1.1, -.8], 5: [2, "ff6a3a", "d83a24", "ffb03a", "e8862a", .20, .20, 1.8, -.5],
+	6: [0, "ffffff", "e8f2ff", "ff8a9a", "ff5a6e", .11, .08, 2.2, -.25], 7: [5, "d8fffb", "3fe0d8", "f6c8ff", "3fe0d8", .10, .067, .6, .12], 8: [4, "fff0a0", "ff6a1a", "ffc050", "ff6a1a", .085, .057, 1.6, .6],
+	9: [3, "ffffff", "e6f0ff", "ffffff", "e6f0ff", .085, .057, 2.0, -.8], 10: [0, "ffb8d1", "ff6b99", "ffd9e6", "ff8fb2", .13, .085, 2.0, -.45], 11: [6, "ffe9b8", "f2c67c", "ffdf9c", "f2c67c", .045, .03, 3.2, -.1]}
+var air_z := -1
+
+func petals(on: bool, zone: int, dark: float) -> void:
 	if leaves == null:
 		leaves = FX.make(110, 5., .11, false)
 		var q := QuadMesh.new()
-		q.size = Vector2(.13, .085)
 		var pm := ShaderMaterial.new()
 		pm.shader = load("res://shaders/petal.gdshader")
 		q.material = pm
@@ -43,13 +49,27 @@ func petals(on: bool, here: bool) -> void:
 		m.emission_box_extents = Vector3(11, 4, 16)
 		m.direction = Vector3(1, -.3, .3)
 		m.spread = 25.
-		m.initial_velocity_min = .8
-		m.initial_velocity_max = 2.4
-		m.gravity = Vector3(.1, -.45, 0)
 		m.scale_min = .6
 		m.scale_max = 1.3
 		leaves.preprocess = 3.
 		add_child(leaves)
+	var here := (dark > .5) == (zone == 1)
+	if here and air_z != zone:
+		air_z = zone
+		var a: Array = AIR[zone]
+		var q: QuadMesh = leaves.draw_pass_1
+		q.size = Vector2(a[5], a[6])
+		var pm: ShaderMaterial = q.material
+		pm.set_shader_parameter("kind", a[0])
+		for i in 4:
+			pm.set_shader_parameter(["a0", "a1", "b0", "b1"][i], Color(a[1 + i] as String))
+		pm.set_shader_parameter("bright", 1.5)
+		var m: ParticleProcessMaterial = leaves.process_material
+		m.initial_velocity_min = a[7] * .5
+		m.initial_velocity_max = a[7] * 1.5
+		m.gravity = Vector3(.1, a[8], 0)
+		if on:
+			leaves.restart()
 	leaves.emitting = on and here
 	if here:
 		leaves.position = P.position + W.T.frame(P.s, 0, 0).basis * Vector3(0, 4., -13.)

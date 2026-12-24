@@ -63,9 +63,11 @@ static func bank_h(s: float, e: float, off: float, g: float) -> float:
 	var a := ns(s * .045 + k, off * .06)
 	var b := ns(s * .17 + k, off * .23 + 9.)
 	var d := ns(s * .55 + k, off * .7 + 3.)
-	var soft := -.7 + smoothstep(-1.2, 2.2, off) * 1.35 + maxf(0., off - 1.) * (.10 + .30 * a) + b * minf(maxf(off, 0.), 5.) * .45 + d * .35 * smoothstep(0., 2., off)
+	var soft := -.7 + smoothstep(-1.2, 2.2, off) * 1.35 + (maxf(0., minf(off, 30.) - 1.) + maxf(0., off - 30.) * .22) * (.10 + .30 * a) + b * minf(maxf(off, 0.), 5.) * .45 + d * .35 * smoothstep(0., 2., off)
+	soft += smoothstep(20., 60., off) * (ns(s * .07 + k, off * .02 + 5.) * 7. - 3.5) - smoothstep(60., 95., off) * 9. # rolling hills, no tableland
 	var cl := off + (b - .5) * 2.4
 	var wall := -.7 + smoothstep(-.6, 2.0, cl) * (5. + 3. * b) + smoothstep(2.2, 5.6, cl + d) * (7. + 6. * a) + smoothstep(6.5, 13., cl) * (9. * a + 4. * b) + maxf(0., off - 12.) * .22 + d * 1.1 * smoothstep(0., 1.5, off)
+	wall += smoothstep(12., 26., off) * (ns(s * .085 + k * 3., off * .05) * 17. + ns(s * .23 + k, off * .11) * 6. - 7.) - smoothstep(38., 95., off) * 30. # broken skyline, falling away behind
 	return lerpf(soft, wall, g)
 
 ## natural channel sides: one eroded height function, faces choose rock or ground cover by steepness
@@ -124,7 +126,7 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 			# shore stones keep their whole width out of the channel
 			var A: AABB = ZoneFar.box[key]
 			var o := c.r.randf_range(-.3, 1.6) + maxf(A.size.x, A.size.z) * .5 * sc - .3
-			c.inst(key, place(c, s, e, o + extra, g, sc, -.3 * sc), Color(t, t, t))
+			c.inst(key, place(c, s, e, o + extra, g, sc, -(.3 + .9 * smoothstep(.3, .9, g)) * sc), Color(t, t, t))
 		for i in int(L * (.50 if g_of(q) < .7 else .34) * dens * Q.td):
 			var s := c.r.randf_range(q.s0, q.s1)
 			var u := (s - q.s0) / L
@@ -448,14 +450,22 @@ static func library(low: bool) -> Dictionary:
 			g.box("brick2", Kit.O(e * W * .5, -3., -D * .5), Vector3(.4, 10., D), Color(.7, .7, .7))
 		for i in 4:
 			var x := -W * .5 + i * 6.
-			g.quad("corr", Vector3(x, 7.2, .4), Vector3(x + 5.6, 10., .4), Vector3(x + 5.6, 10., -D), Vector3(x, 7.2, -D), K, K)
+			var roof := Japan.lin([Color("4fb0ae"), Color("e2583c"), Color("4fb0ae"), Color("f0b84a")][i], 1.4)
+			g.quad("corr", Vector3(x, 7.2, .4), Vector3(x + 5.6, 10., .4), Vector3(x + 5.6, 10., -D), Vector3(x, 7.2, -D), roof, roof)
 			g.quad("glass", Vector3(x + 5.6, 10., .4), Vector3(x + 6., 7.2, .4), Vector3(x + 6., 7.2, -D), Vector3(x + 5.6, 10., -D), Color(.1, .12, .12), Color(.1, .12, .12))
 			g.quad("brick2", Vector3(x, 7.2, .05), Vector3(x + 6., 7.2, .05), Vector3(x + 5.6, 9.95, .05), Vector3(x, 7.2, .05), Color(.7, .7, .7), Color(.7, .7, .7))
+		g.box("verm", Kit.O(0, 7.0, .12), Vector3(W + .5, .34, .3), Color.WHITE, 1., "", 63)
+		for i in 3:
+			Japan.board(g, Kit.O(-8. + i * 8., 4.75, .5), 2.2, 2.2, [3, 8, 9][i])
+		for i in 9:
+			Japan.lantern(g, Kit.O(-10. + i * 2.5, 6.9, .75), .30, i % 2 == 0, hi)
 		if not L.has("shed"):
 			L.shed = []
 		L.shed.append(g.commit())
 		g = Geo.new()
-		g.lathe("rustp", Kit.O(0, -3.), [Vector2(4., 0), Vector2(4., 13.), Vector2(3.9, 13.2), Vector2(.4, 14.6), Vector2(0, 14.6)], 28 if hi else 14, Color(.9, .85, .8))
+		g.lathe("rustp", Kit.O(0, -3.), [Vector2(4., 0), Vector2(4., 13.), Vector2(3.9, 13.2), Vector2(.4, 14.6), Vector2(0, 14.6)], 28 if hi else 14, Japan.lin(Color("56b4bd"), 1.5))
+		g.lathe("paint", Kit.O(0, 4.2), [Vector2(4.05, 0), Vector2(4.05, 2.4)], 28 if hi else 14, Japan.lin(Color("fff1d6")))
+		Japan.word(g, Kit.O(0, 4.35, 4.12), 2., 2., 13)
 		for y in [0., 4., 8., 12.6]:
 			g.lathe("rust", Kit.O(0, -3. + y), [Vector2(4.02, 0), Vector2(4.12, .05), Vector2(4.12, .25), Vector2(4.02, .3)], 28 if hi else 14, K)
 		if hi:
@@ -469,6 +479,9 @@ static func library(low: bool) -> Dictionary:
 		L.tank.append(g.commit())
 		g = Geo.new()
 		g.lathe("brick", Kit.O(0, -3.), [Vector2(2.2, 0), Vector2(1.9, 6.), Vector2(1.35, 34.), Vector2(1.6, 34.6), Vector2(1.6, 36.), Vector2(1.2, 36.), Vector2(1., 33.)], 18 if hi else 10, Color(.8, .74, .7))
+		for i in 5:
+			var y := 18. + i * 3.
+			g.lathe("paint", Kit.O(0, -3. + y), [Vector2(lerpf(1.9, 1.35, (y - 6.) / 28.) + .05, 0), Vector2(lerpf(1.9, 1.35, (y - 3.) / 28.) + .05, 3.)], 18 if hi else 10, Japan.lin(Color("e8452f") if i % 2 == 0 else Color("fff4e2")))
 		if not L.has("chim"):
 			L.chim = []
 		L.chim.append(g.commit())

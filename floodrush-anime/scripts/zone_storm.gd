@@ -54,7 +54,7 @@ static func pines(c: WorldGen.Ctx) -> void:
 		var o := c.r.randf_range(4.5, 8.)
 		var T := ZoneWild.place(c, s, e, o, q.opt.get("g", 0.), c.r.randf_range(.5, .75), .3)
 		T.basis = c.at(s, 0., 0., c.r.randf_range(-.4, .4)).basis * Basis(Vector3.RIGHT, -1.35) * Basis.from_scale(Vector3.ONE * .6)
-		c.inst(["fir_a", "fir_b"][i % 2], T)
+		c.inst(["t_yuki0", "t_yuki1"][i % 2], T)
 
 static func narrows(c: WorldGen.Ctx) -> void:
 	var q := c.sec
@@ -286,8 +286,15 @@ static func station(c: WorldGen.Ctx) -> void:
 				bx(c.o, "paint", T * Kit.O(0, 3.4, .045), Vector3(1.7, .10, .01), Color(.92, .92, .9), 1.)
 	# the station building stands on one side
 	var e := 1. if q.sd % 2 else -1.
-	Kit.wall(c.o, c.at((a + b) * .5, e * (q.hw0 + 5.4), 0., -e * PI * .5), b - a - 6., 1.1, 9., 8, 3.8, "brick2", c.lod > 1, c.r)
-	bx(c.o, "slate", c.at((a + b) * .5, e * (q.hw0 + 8.6), 9.3), Vector3(7.4, .5, b - a - 5.), K, .8)
+	Kit.wall(c.o, c.at((a + b) * .5, e * (q.hw0 + 5.4), 0., -e * PI * .5), b - a - 6., 1.1, 9., 8, 3.8, "plaster", c.lod > 1, c.r)
+	var S := c.at((a + b) * .5, e * (q.hw0 + 5.4), 0., -e * PI * .5)
+	Japan.gable(c.o, S * Kit.O(0, 9., -3.6), b - a - 6., 7.2, 3.4, 1.5, "kawara", c.lod > 0)
+	c.o.box("koshi", S * Kit.O(0, 1.1, .04), Vector3(b - a - 6., 1.1, .10), Color.WHITE, .8, "", 63)
+	for i in 5:
+		var x := (i - 2) * (b - a - 14.) / 4.
+		Japan.board(c.o, S * Kit.O(x, 6.0, .55), 1.7, 1.7, [15, 14, 6, 0, 13][i])
+		Japan.lantern(c.o, S * Kit.O(x + 1.8, 7.6, .9), .32, true, c.lod > 0)
+		Japan.lantern(c.o, S * Kit.O(x - 1.8, 7.6, .9), .32, false, c.lod > 0)
 
 ## the line on a truss bridge, flood water spilling over both sides
 static func trestle(c: WorldGen.Ctx) -> void:
@@ -337,7 +344,7 @@ static func trestle(c: WorldGen.Ctx) -> void:
 				var y := lerpf(-27., -14., clampf((x - 26.) / 34., 0., 1.)) if x < 60. else lerpf(-14., 6., (x - 60.) / 45.)
 				var T := c.at(s + c.r.randf_range(-6., 6.), e * x, y - .5, c.r.randf() * TAU)
 				T.basis = T.basis * Basis.from_scale(Vector3.ONE * c.r.randf_range(.9, 1.3))
-				c.inst(["fir_a", "fir_b", "pine_a"][j % 3], T)
+				c.inst(["sakura0", "keyaki0", "t_sugi1"][j % 3], T)
 
 static func tunnel(c: WorldGen.Ctx) -> void:
 	var q := c.sec
@@ -374,6 +381,19 @@ static func tunnel(c: WorldGen.Ctx) -> void:
 			bx(c.o, "stone", T, Vector3(.9, 2.9, 1.3), Color(1.1, 1.06, 1.), .8)
 	var F := c.at((q.s0 + q.s1) * .5, 0., 22.)
 	bx(c.o, "rock", F, Vector3(90., 18., q.s1 - q.s0 - 1.), Color(.85, .85, .85), .7)
+	# the hill is broken up by crags and carries a wood
+	var r := Scenery.rng(q, 3)
+	for z in [[q.s0, 1.], [q.s1, -1.]]:
+		for i in 26:
+			var x := lerpf(-46., 46., (i + r.randf()) / 26.)
+			var top := 31. - absf(x) * .10
+			var R := r.randf_range(4.5, 8.)
+			var y := top - R * r.randf_range(.2, .6) if i % 2 or absf(x) < W + R + 1. else r.randf_range(1., 7.)
+			var T := c.at(z[0] + z[1] * R * .55, x, y, r.randf() * TAU)
+			c.o.ball("rock", Transform3D(T.basis * Basis(Vector3.RIGHT, r.randf() - .5) * Basis.from_scale(Vector3(R * 1.1, R * .9, R * .8)), T.origin), 9, 6, Color(.95, .95, .95))
+			var U := c.at(z[0] + z[1] * r.randf_range(3., 14.), x, top - .4, r.randf() * TAU)
+			U.basis = U.basis * Basis.from_scale(Vector3.ONE * r.randf_range(.8, 1.3))
+			c.inst(["sakura0", "t_sugi1", "sakura2", "t_sugi0", "keyaki0"][r.randi() % 5], U)
 
 ## a line crosses the route on the level; the train on it is steered by the encounter
 static func crossing(c: WorldGen.Ctx) -> void:

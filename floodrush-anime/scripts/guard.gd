@@ -278,7 +278,7 @@ static func audit(c: WorldGen.Ctx, lib: Dictionary) -> Array:
 			var x := (o - F.origin).dot(F.basis.x)
 			if s < q.s0 or s > q.s1:
 				continue
-			var r := .5 if key.begins_with("fir") or key.begins_with("pine") or key.contains("palm") or key.contains("glow") or key in ["r_quiver", "r_searsia", "r_snag", "r_dead"] else minf(w.size.x, w.size.z) * .35
+			var r := .5 if key.begins_with("t_") or key.begins_with("fir") or key.begins_with("pine") or key.contains("palm") or key.contains("glow") or key in ["r_quiver", "r_searsia", "r_snag", "r_dead"] else minf(w.size.x, w.size.z) * .35
 			var y := c.tr.y(s) - c.tr.oy
 			if w.position.y > y + 3.2 or w.end.y < y + .45 or absf(x) - r > q.hw(s) - 1.:
 				continue

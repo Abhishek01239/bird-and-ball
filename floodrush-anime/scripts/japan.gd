@@ -509,12 +509,14 @@ static func tower(v: int) -> ArrayMesh:
 
 # ---- trees
 ## tree from bent limbs and round clouds of painted leaf cards. kind: 0 cherry, 1 round green, 2 pine in flat layers, 3 bamboo
-static func tree(kind: int, seed_: int, hi: bool) -> ArrayMesh:
+static func tree(kind: int, seed_: int, hi: bool, leaf_ := "", bark_ := Color.BLACK) -> ArrayMesh:
 	var g := Geo.new()
 	var r := RandomNumberGenerator.new()
 	r.seed = 40 + seed_ * 7 + kind
 	var bark := lin([Color("6b4652"), Color("7a5440"), Color("80503c"), Color("6f9a44")][kind])
-	var leaf: String = ["leaf_p", "leaf_g", "leaf_d", "leaf_b"][kind]
+	var leaf: String = ["leaf_p", "leaf_g", "leaf_d", "leaf_b"][kind] if leaf_ == "" else leaf_
+	if bark_ != Color.BLACK:
+		bark = lin(bark_)
 	var puffs := [] # centre, radius, squash
 	if kind == 3:
 		for i in 7:

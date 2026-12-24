@@ -3,15 +3,15 @@ class_name ZoneFar
 const K := Color(1, 1, 1)
 ## per zone: ground cover, waterline, cliff face, steepness that still holds cover, waterline stones, trees, density, undergrowth, density, obstacle stones
 const BK := {
-	2: {soft = "soil", low = "mrock", rock = "rock", st = .84, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6", "mossrock7", "mossrock8"], trees = ["fir_a", "fir_b", "pine_a", "firsap", "fir_b", "firsap"], td = 1., small = ["fern", "fern1", "shrub", "shrub1", "grass1", "grass2", "grass3", "grass4"], sd = 1.},
-	4: {soft = "snow", low = "rock", rock = "rock", st = .80, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6", "mossrock7", "mossrock8"], trees = ["fir_a", "fir_b", "pine_a", "firsap", "fir_b", "firsap"], td = 1., small = ["shrub2", "grass3", "shrub", "twigs"], sd = 1.},
-	5: {soft = "sand", low = "redrock", rock = "redrock", st = .86, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["r_quiver", "r_searsia", "r_quiver", "r_snag"], td = .30, small = ["shrub2", "twigs", "grass3"], sd = .35},
-	6: {soft = "beach", low = "beach", rock = "limestone", st = .72, stones = ["r_sand1", "r_sand0", "r_sand2"], trees = ["r_palm0", "r_palm1", "r_palm0"], td = .7, small = ["shrub", "fern", "grass1", "shrub1"], sd = .7},
-	7: {soft = "xsoil", low = "xrockm", rock = "xrockm", st = .84, stones = ["r_x0", "r_x1", "r_x2", "r_x3"], trees = ["r_glow0", "r_glow1", "xtal", "xtal1"], td = .62, small = ["xfern", "xfern1", "xgrass", "xgrass1"], sd = 1.},
-	8: {soft = "ash", low = "basalt", rock = "basalt", st = .90, stones = ["r_e0", "r_e1", "r_e2"], trees = ["r_dead", "column", "column1", "r_dead"], td = .34, small = ["r_e0", "r_e1"], sd = .12},
-	9: {soft = "snow", low = "snow", rock = "rock", st = .74, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6"], trees = ["fir_a", "fir_b", "pine_a", "fir_a", "fir_b"], td = 1.05, small = ["firsap", "twigs", "shrub2"], sd = .10},
-	10: {soft = "soil", low = "rock", rock = "rock", st = .80, stones = ["mossrock1", "mossrock3", "mossrock5"], trees = ["fir_b", "pine_a", "firsap"], td = .6, small = ["grass1", "grass2", "grass3", "shrub", "fern"], sd = 1.},
-	11: {soft = "sand", low = "sand", rock = "redrock", st = .60, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["r_snag", "r_quiver", "r_snag"], td = .14, small = ["twigs", "shrub2"], sd = .16}}
+	2: {soft = "soil", low = "mrock", rock = "rock", st = .84, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6", "mossrock7", "mossrock8"], trees = ["t_sugi0", "t_sugi1", "keyaki0", "t_sugi2", "sakura0", "take"], td = 1., small = ["u_fern", "u_grass", "u_bush", "u_hydra", "u_flow", "u_grass", "u_hydra1", "u_flow1"], sd = 1.},
+	4: {soft = "snow", low = "rock", rock = "rock", st = .80, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6", "mossrock7", "mossrock8"], trees = ["t_yuki0", "t_yuki1", "matsu0", "t_yuki2", "t_yuki1", "t_bare"], td = 1., small = ["u_bush", "u_grass", "u_bush", "u_fern"], sd = 1.},
+	5: {soft = "sand", low = "redrock", rock = "redrock", st = .86, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["t_momiji1", "t_acacia", "t_momiji0", "matsu1"], td = .42, small = ["u_scrub", "u_dry", "u_dry"], sd = .55},
+	6: {soft = "beach", low = "beach", rock = "limestone", st = .72, stones = ["r_sand1", "r_sand0", "r_sand2"], trees = ["t_palm0", "t_palm1", "t_palm0"], td = .7, small = ["u_hib", "u_fern", "u_grass", "u_bush"], sd = .7},
+	7: {soft = "xsoil", low = "xrockm", rock = "xrockm", st = .84, stones = ["r_x0", "r_x1", "r_x2", "r_x3"], trees = ["t_lum0", "t_lum1", "xtal", "xtal1"], td = .62, small = ["u_xfern", "u_xflow", "u_xtuft", "u_xtuft"], sd = 1.},
+	8: {soft = "ash", low = "basalt", rock = "basalt", st = .90, stones = ["r_e0", "r_e1", "r_e2"], trees = ["t_burn0", "column", "column1", "t_burn1"], td = .42, small = ["r_e0", "u_ash"], sd = .30},
+	9: {soft = "snow", low = "snow", rock = "rock", st = .74, stones = ["mossrock", "mossrock1", "mossrock2", "mossrock3", "mossrock4", "mossrock5", "mossrock6"], trees = ["t_yuki0", "t_yuki1", "t_yuki2", "t_yuki0", "t_yuki1"], td = 1.05, small = ["u_yuki", "u_bush", "u_bush"], sd = .10},
+	10: {soft = "soil", low = "rock", rock = "rock", st = .80, stones = ["mossrock1", "mossrock3", "mossrock5"], trees = ["sakura1", "keyaki1", "sakura2"], td = .6, small = ["u_grass", "u_flow1", "u_flow", "u_hydra", "u_flow2"], sd = 1.},
+	11: {soft = "sand", low = "sand", rock = "redrock", st = .60, stones = ["r_sand0", "r_sand1", "r_sand2"], trees = ["t_date0", "t_acacia", "t_date1"], td = .20, small = ["u_dry", "u_scrub"], sd = .28}}
 ## styled copies of scanned models: key -> [source mesh keys, scan shader values, foliage shader values, scale]
 const ST := {
 	r_sand = [["nboulder", "nboulder1", "nboulder2"], {gain = 1.25, tint = Color(1., .82, .68)}, {}, 1.],
@@ -193,7 +193,7 @@ static func sea(c: WorldGen.Ctx) -> void:
 			var a := c.r.randf() * TAU
 			var U := c.at(s + sin(a) * R * .45, x + cos(a) * R * .55, R * .02, a)
 			U.basis = U.basis * Basis.from_scale(Vector3.ONE * c.r.randf_range(.5, .85))
-			c.inst("r_palm%d" % (c.r.randi() % 2), U)
+			c.inst("t_palm%d" % (c.r.randi() % 2), U)
 		for j in 4:
 			var a := c.r.randf() * TAU
 			var U := c.at(s + sin(a) * R * .95, x + cos(a) * R * 1.2, -.5, a * 3.)
@@ -201,7 +201,7 @@ static func sea(c: WorldGen.Ctx) -> void:
 			c.inst("r_shore", U)
 			var V := c.at(s + sin(a) * R * .5, x + cos(a) * R * .6, R * .05, a)
 			V.basis = V.basis * Basis.from_scale(Vector3.ONE * 1.6)
-			c.inst(["shrub", "fern", "shrub1"][j % 3], V)
+			c.inst(["u_hib", "u_fern", "u_bush"][j % 3], V)
 	for i in 2:
 		var e := -1. if (i + q.sd) % 2 else 1.
 		var x := e * (q.hw0 + c.r.randf_range(46., 100.))

@@ -556,7 +556,7 @@ func _frame(dt: float) -> void:
 	C.update(dt, st == MENU)
 	Lens.at.rush = lerpf(Lens.at.rush, 0. if st == MENU or not P.alive else clampf((P.vs - 13.) / 16., 0., .8) + (.45 if P.boosting else 0.), 1. - exp(-dt * 4.))
 	V.show_at((.95 if P.boosting else clampf((P.vs - 24.) / 14., 0., .5)) if st == RUN and P.alive else 0., real)
-	X.petals(st == MENU or P.alive, zone == 0 and W.sec_at(P.s).dark < .5)
+	X.petals(st == MENU or P.alive, zone, W.sec_at(P.s).dark)
 	var q := W.sec_at(P.s)
 	if st != PAUSE: # no duck in front of the rider behind the menu
 		for l in q.loot:

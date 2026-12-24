@@ -11,6 +11,8 @@ static func build(c: WorldGen.Ctx) -> void:
 			ZoneStorm.build(c)
 		_:
 			ZoneWild.build(c)
+	if c.sec.zone > 0:
+		Scenery.dress(c)
 
 ## the running surface itself
 static func surface(c: WorldGen.Ctx) -> void:

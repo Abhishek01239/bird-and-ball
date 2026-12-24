@@ -246,4 +246,5 @@ static func library(low: bool) -> Dictionary:
 	ZoneStorm.library(L)
 	Powers.library(L)
 	ZoneDress.library(L)
+	Scenery.library(L)
 	return L

@@ -5,7 +5,7 @@ static var flows := {}
 static var level := 2
 static var water := {} ## one compiled water shader per kind of reflection, so changing the level back and forth is quick
 const PBR := { # painted surface, repeats per metre, colour, strength of the brushwork
-	brick = ["plaster", .16, "f3e6cd", .8], brick2 = ["timber", .30, "8a5a3c", 1.], stone = ["ishi", .28, "b7b1a4", .9], plaster = ["plaster", .16, "f6eedd", .8], plasterb = ["plaster", .16, "bcd3dc", .8], plasterp = ["plaster", .16, "efc6a8", .8],
+	thatch = ["thatch", .34, "c79f58", 1.], brick = ["plaster", .16, "f3e6cd", .8], brick2 = ["timber", .30, "8a5a3c", 1.], stone = ["ishi", .28, "b7b1a4", .9], plaster = ["plaster", .16, "f6eedd", .8], plasterb = ["plaster", .16, "bcd3dc", .8], plasterp = ["plaster", .16, "efc6a8", .8],
 	timber = ["timber", .30, "6a4231", 1.], timberd = ["timber", .30, "4a3238", 1.], verm = ["timber", .5, "d8442c", .35], koshi = ["koshi", .40, "a8683c", 1.], shoji = ["shoji", .36, "ffe2a8", 1.], namako = ["namako", .5, "c9ccd6", 1.], kawara = ["kawara", .42, "4f6a8e", 1.], kawarag = ["kawara", .42, "3f8576", 1.], kawarar = ["kawara", .42, "b0573f", 1.],
 	coping = ["plaster", .3, "cfc4ae", .7], slate = ["kawara", .42, "4f6a8e", 1.], lead = ["plaster", .3, "7f93ac", .8],
 	conc = ["conc", .20, "aab3ba", .7], conc2 = ["conc2", .20, "b9bdbf", .7], tile = ["tile", .9, "d9ece8", .6], sewer = ["ishi", .24, "6d7f8c", 1.],
@@ -54,12 +54,24 @@ static func warm(lv: int) -> void:
 		for q in [["tc", tex("signs_c")], ["tile", 1.], ["full", 1.], ["grime", 0.], ["wetup", 0.], ["lum", .10]]:
 			sg.set_shader_parameter(q[0], q[1])
 		m["signs"] = sg
-		for q in [["leaf_g", "leaf_round", "6fb63c"], ["leaf_d", "leaf_round", "3f8f4a"], ["leaf_p", "leaf_blossom", "ffb3cf"], ["leaf_b", "leaf_long", "8cc04a"]]:
+		for q in [["leaf_g", "leaf_round", "6fb63c"], ["leaf_d", "leaf_round", "3f8f4a"], ["leaf_p", "leaf_blossom", "ffb3cf"], ["leaf_b", "leaf_long", "8cc04a"],
+				["leaf_f", "leaf_fir", "37a45e"], ["leaf_f2", "leaf_fir", "72bb48"], ["leaf_fs", "leaf_fir", "4a8f98"], ["leaf_r", "leaf_maple", "ee4a2c"], ["leaf_o", "leaf_maple", "ffa02e"],
+				["leaf_palm", "leaf_frond", "4fb548"], ["leaf_date", "leaf_frond", "9fae4c"], ["leaf_fern", "leaf_frond", "63b84a"], ["leaf_tuft", "leaf_tuft", "8fce4a"], ["leaf_dry", "leaf_tuft", "e8c06a"], ["leaf_olive", "leaf_round", "a3a946"],
+				["leaf_hy", "leaf_blossom", "7f8df5"], ["leaf_hv", "leaf_blossom", "c58af0"], ["leaf_w", "leaf_blossom", "fff6ea"], ["leaf_y", "leaf_blossom", "ffd84a"], ["leaf_hib", "leaf_blossom", "ff5a6e"],
+				["leaf_x", "leaf_round", "3fd9d2"], ["leaf_xm", "leaf_blossom", "d46cf5"], ["leaf_xt", "leaf_tuft", "56e0e6"], ["leaf_xf", "leaf_frond", "a86cf2"], ["leaf_e", "leaf_maple", "ff7a1e"], ["leaf_ash", "leaf_tuft", "8a4a48"]]:
 			var s := ShaderMaterial.new()
 			s.shader = load("res://shaders/foliage.gdshader")
 			for e in [["tc", load("res://assets/tex/%s.webp" % q[1])], ["tint", Color(q[2])], ["flat_col", 1.], ["sway", .18], ["flutter", .07], ["cut", .5]]:
 				s.set_shader_parameter(e[0], e[1])
 			m[q[0]] = s
+		m.leaf_fs.set_shader_parameter("top_amt", .92)
+		m.leaf_fs.set_shader_parameter("top_col", Vector3(.88, .93, 1.))
+		for q in ["leaf_f", "leaf_f2", "leaf_fs"]:
+			m[q].set_shader_parameter("flutter", .02)
+			m[q].set_shader_parameter("sway", .08)
+		for q in [["leaf_x", Color(.05, .65, .62), 1.1], ["leaf_xm", Color(.60, .12, .85), 1.], ["leaf_xt", Color(.04, .6, .62), .9], ["leaf_xf", Color(.35, .10, .75), .8], ["leaf_e", Color(1., .30, .04), 1.5]]:
+			m[q[0]].set_shader_parameter("glow_col", _c(q[1]))
+			m[q[0]].set_shader_parameter("glow", q[2])
 		m.tile.set_shader_parameter("wetup", .3)
 		m.snow.set_shader_parameter("wetup", 0.)
 		sh = load("res://shaders/plain.gdshader")
@@ -97,6 +109,11 @@ static func warm(lv: int) -> void:
 						s.set_shader_parameter("gray", .5)
 						s.set_shader_parameter("gain", .85)
 					m["s:" + n] = s
+		# mossy river stones, sea cliffs with grass on top
+		for q in [["rock_moss_set_01", Color(.84, .92, 1.06), 1.75, .56, Color(.13, .33, .045)], ["coastal_cliff_01", Color(1., .93, .80), 1.35, .60, Color(.16, .38, .06)], ["coastal_cliff_02", Color(1., .93, .80), 1.35, .60, Color(.16, .38, .06)]]:
+			if m.has("s:" + q[0]):
+				for e in [["tint", q[1]], ["gain", q[2]], ["top_amt", q[3]], ["top_col", _c(q[4])]]:
+					m["s:" + q[0]].set_shader_parameter(e[0], e[1])
 		m["fall"] = ShaderMaterial.new()
 		m.fall.shader = load("res://shaders/fall.gdshader")
 		m.fall.set_shader_parameter("foam_t", tex("foam"))
