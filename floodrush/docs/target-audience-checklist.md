@@ -1,6 +1,8 @@
 # Target audience: your decision
 
-Google asks for the age groups your game is made for. The answer changes which ads are legal. It is not filled in for you, and `mode` in `release.cfg` is empty until you decide. While it is empty, a store build shows no ads.
+Google asks for the age groups your game is made for. The answer changes which ads are legal. **Chosen by the owner on 24 December 2026: children and older players**, `mode="mixed"` in `release.cfg`. Declare the same groups in Play Console.
+
+**Open before release:** Google's [list of approved ads SDKs](https://support.google.com/googleplay/android-developer/answer/12955712) says that an app whose audience includes children and that shows ads must use a version on the list. The SDK in this game is not on it (checked 24 December 2026); `com.google.android.gms:play-services-ads` 19.0.0 or later is. The game shows no ads to children, but the wording is about the app, so do not rely on that. Move to the listed SDK, or get confirmation from Google that this one is approved, before uploading.
 
 ## What to weigh
 
