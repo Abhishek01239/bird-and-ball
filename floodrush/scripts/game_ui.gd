@@ -936,10 +936,10 @@ func finish(why: String, best: bool) -> void:
 	v.add_child(label("Run over", 64, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(label(num(G.dist) + " m", 150, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(label("A short ad, then your results", 42, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
-	var mine := sheet
+	var mine := sheet.get_instance_id()
 	# time for the fingers to leave the screen
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		if is_instance_valid(mine) and sheet == mine and G.st == G.DEAD:
+		if sheet and sheet.get_instance_id() == mine and G.st == G.DEAD:
 			Ads.interstitial(func(_seen: bool) -> void:
 				if G.st == G.DEAD:
 					over_open(why, best)))

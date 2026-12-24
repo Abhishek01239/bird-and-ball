@@ -7,10 +7,13 @@ var t := 0.0
 var i := 0
 var seen := 0
 var warm := 5
+var taps: Array = [] ## [button text, seconds it has to be on the screen first]
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	process_priority = 100
+	for q in String(G.qa.get("tap", "")).split(",", false):
+		taps.append([q.get_slice(":", 0).replace("_", " "), float(q.get_slice(":", 1))])
 	if G.qa.has("skip"):
 		_draw3d(false)
 		return
@@ -22,6 +25,14 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	if not taps.is_empty():
+		for b in G.U.find_children("*", "Button", true, false):
+			if taps[0][0] in b.text and (b.is_visible_in_tree() or not G.U.visible) and not b.disabled:
+				taps[0][1] -= dt
+				if taps[0][1] <= 0.:
+					taps.pop_front()
+					b.pressed.emit()
+				break
 	if G.qa.has("skip"):
 		if i == 0 and t >= float(G.qa.skip) - .2:
 			i = 1

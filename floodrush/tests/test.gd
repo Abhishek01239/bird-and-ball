@@ -198,6 +198,8 @@ func _count(F: Node, what: String, k := "") -> int:
 func _ads(consent := "ok", mode := "", who := "adult") -> Node:
 	Ads.forget()
 	Ads.asked = false
+	Ads.ask_at = 0.
+	Ads.tries = 0
 	Ads.starting = false
 	Ads.last = -1e9
 	Ads.born = Ads.now()
@@ -298,6 +300,15 @@ func ads() -> void:
 	F = _ads("offline")
 	await wait(1.6)
 	ok(_count(F, "start") == 0 and not Ads.can_reward(), "offline: no ads")
+	ok(_count(F, "gather") == 1, "consent is not asked for over and over")
+	Ads.skew += 61.
+	await wait(1.)
+	ok(_count(F, "gather") == 2, "but again after a minute")
+	F.consent = "ok"
+	Ads.skew += 121.
+	await wait(2.5)
+	ok(_count(F, "gather") == 2 or _count(F, "gather") == 3, "back online")
+	ok(Ads.can_reward(), "and ads work without a restart")
 	F = _ads()
 	F.net = false
 	await wait(4.)

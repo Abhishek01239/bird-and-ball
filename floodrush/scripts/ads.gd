@@ -26,6 +26,8 @@ var idle := Callable() ## true while no ride is running: loading allowed
 var on := false ## the SDK has started
 var starting := false
 var asked := false
+var ask_at := 0. ## when to look up consent
+var tries := 0
 var form := false ## Google's consent form is waiting to be shown
 var form_open := false
 var skew := 0. ## tests move the clock with this
@@ -63,11 +65,14 @@ func use(b: Object) -> void:
 	B = b
 	if b == null:
 		return
-	b.connect("consent_updated", func(e: String) -> void: _log("consent", e))
+	b.connect("consent_updated", func(e: String) -> void:
+		_log("consent", e)
+		_again(e))
 	b.connect("form_ready", func() -> void: form = true)
 	b.connect("form_closed", func(e: String) -> void:
 		form_open = false
-		_log("form", e))
+		_log("form", e)
+		_again(e))
 	b.connect("started", func(e: String) -> void:
 		starting = false
 		on = e == ""
@@ -92,6 +97,13 @@ func use(b: Object) -> void:
 		_log("show " + k, e)
 		if job.get("kind", "") == k:
 			_finish())
+
+## the lookup or the form did not get through: try again later, a few times
+func _again(e: String) -> void:
+	if e != "" and tries < 4 and not B.canRequest():
+		tries += 1
+		asked = false
+		ask_at = now() + 30. * pow(2., tries)
 
 func _log(what: String, e: String) -> void:
 	if e != "" and test:
@@ -167,7 +179,7 @@ func _process(dt: float) -> void:
 	poll = .5
 	if not allowed():
 		return
-	if not asked:
+	if not asked and now() >= ask_at:
 		asked = true
 		B.gather(age() != "adult", int(cfg.get_value("test", "geography", 0)) if test else 0, String(cfg.get_value("test", "device", "")) if test else "")
 		return
@@ -268,7 +280,7 @@ func policy_url() -> String:
 	return s if s.begins_with("https://") else ""
 
 func can_choose() -> bool:
-	return B != null and asked and not form_open and B.privacyRequired()
+	return B != null and not form_open and B.privacyRequired()
 
 func choose() -> void:
 	if can_choose():
