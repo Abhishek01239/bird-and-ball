@@ -13,6 +13,7 @@ var j := 0
 var wild: Wild
 var boss := 0. ## an encounter is running
 var heat := 0.
+var deaf := DisplayServer.get_name() == "headless" ## tests run many times faster than life, which the engine's mixer thread does not survive for long
 var rev := AudioEffectReverb.new()
 var lpf := AudioEffectLowPassFilter.new()
 
@@ -64,7 +65,8 @@ func _ready() -> void:
 		loops[n] = p
 		vol[n] = 0.
 	for n in loops:
-		loops[n].play()
+		if not deaf:
+			loops[n].play()
 	volumes()
 
 func volumes() -> void:
@@ -74,6 +76,8 @@ func volumes() -> void:
 		AudioServer.set_bus_mute(b, q[1] < .01)
 
 func play(n: String, db := 0., pitch := 1.) -> void:
+	if deaf:
+		return
 	var now := Time.get_ticks_msec()
 	if now - last.get(n, -99) < 35:
 		return
@@ -86,6 +90,8 @@ func play(n: String, db := 0., pitch := 1.) -> void:
 	p.play()
 
 func play3d(n: String, at: Vector3, db := 0., pitch := 1.) -> void:
+	if deaf:
+		return
 	j = (j + 1) % pool3.size()
 	var p := pool3[j]
 	p.stream = snd(n)
@@ -96,6 +102,8 @@ func play3d(n: String, at: Vector3, db := 0., pitch := 1.) -> void:
 
 func _to(n: String, g: float, dt: float, rate := 6.) -> void:
 	vol[n] = lerpf(vol[n], g, 1. - exp(-dt * rate))
+	if deaf:
+		return
 	# only touch the mixer when the change can be heard: every write hands the audio thread a new set of bus volumes
 	var db := linear_to_db(maxf(.0001, vol[n]))
 	if absf(db - loops[n].volume_db) > (.15 if db > -60. else 12.):

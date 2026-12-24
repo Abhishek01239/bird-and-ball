@@ -63,7 +63,7 @@ Four older places have a hazard of their own between encounters: breaking waves 
 | Slow time | The world runs at about 60% speed for 6 s |
 | Double score | All points count twice for 13 s |
 
-They float every 210 to 300 m, only over water with nothing in the way.
+They float every 150 to 230 m, only over water with nothing in the way.
 
 ## Boss chases (`scripts/boss.gd`)
 

@@ -134,7 +134,7 @@ func tick(dt: float) -> void:
 				Sfx.play("click", -6., .7)
 		if P.s > next_s - 100. and not P.ride:
 			if not _busy(maxf(next_s, P.s + 90.)) and drop(maxf(next_s, P.s + 90.)):
-				next_s = maxf(next_s, P.s + 90.) + (rng.randf_range(210., 300.) if force == 0 else 24.)
+				next_s = maxf(next_s, P.s + 90.) + (rng.randf_range(150., 230.) if force == 0 else 24.)
 			else:
 				next_s = maxf(next_s, P.s + 90.) + 6.
 	rate = move_toward(rate, .58 if left.slow > 0. and run else 1., dt * 2.2)

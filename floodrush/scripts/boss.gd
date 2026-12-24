@@ -253,10 +253,10 @@ func _spark() -> bool:
 
 ## would a way past still be open with this spot taken as well?
 func _clear_of(s: float, x: float, hw: float, hl: float) -> bool:
-	var L := [[s - hl - 1., s + hl + 1., x - hw - .4, x + hw + .4]]
+	var L := [[s - hl - 1., s + hl + 1., x - hw - 1., x + hw + 1.]]
 	for h in W.haz:
 		if not h.has("hop"):
-			L.append([h.s - h.hl - 1., h.s + h.hl + 1., h.x - h.hw - .4, h.x + h.hw + .4])
+			L.append([h.s - h.hl - 1., h.s + h.hl + 1., h.x - h.hw - 1., h.x + h.hw + 1.])
 	return Guard.escape(W, P.s + 3., P.x, 48., L)
 
 ## aims at the rider in turn with places beside, keeping a way open; NAN if there is none
