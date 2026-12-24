@@ -85,6 +85,13 @@ static func drive(P: PlayerTube, W: WorldGen) -> void:
 			aim = at
 	P.tx = P.x if aim == here else P.x + ((aim - N / 2) * DX - P.x) * 1.9
 	P.tx -= P.wind / 34.
+	for h in W.haz: # do not turn in while still beside a danger
+		if not h.has("hop") and not h.has("lane") and P.s > h.s - h.hl - 2. and P.s < h.s + h.hl + 1.:
+			var e: float = h.hw + .7
+			if P.x > h.x + e - .3:
+				P.tx = maxf(P.tx, h.x + e)
+			elif P.x < h.x - e + .3:
+				P.tx = minf(P.tx, h.x - e)
 	for h in W.haz:
 		if h.has("hop") and absf(h.x - P.x) < h.hw + 1.3 and h.s > P.s and h.s - h.hl - P.s < (P.vs + 7.) * .30 and not P.air:
 			P.jump()

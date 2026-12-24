@@ -65,6 +65,7 @@ var ride_t := 0. ## since mounting: the leap onto its back
 var ride_from := 0.
 var ride_k := 1.5 ## size of the mount, for the camera
 var wind := 0. ## sideways push of a gust
+var seam := false ## just crossed from one section into the next: a step in the bed there is glided over, not hit
 var soft := 0. ## after a ride: gentle fall and a guaranteed landing
 
 func reset(w: WorldGen) -> void:
@@ -262,7 +263,7 @@ func tick(dt: float) -> void:
 		if absf(dodge_x - x) < .25 or s > dodge.s1:
 			dodge = null
 	vx += ax * dt
-	vx = clampf(vx, -17. * agile, 17. * agile)
+	vx = clampf(vx, -17., 17.)
 	var px := x
 	var ps := s
 	x += vx * dt
@@ -274,7 +275,9 @@ func tick(dt: float) -> void:
 			hit.emit("rub")
 		vx *= -.25
 		vs -= vs * .5 * dt
-	q = W.sec_at(s)
+	var q1 := W.sec_at(s)
+	seam = q1 != q
+	q = q1
 	_solids(ps, px, dt)
 	# ---- vertical
 	var gy := support(s, x, h)
@@ -311,10 +314,11 @@ func tick(dt: float) -> void:
 				alive = false
 				popped.emit("fall")
 	else:
-		var gv := (gy - h) / maxf(dt, .0001)
+		seam = seam and absf(gy - h) > .12 and absf(gy - h) < .8
+		var gv := (gy - h) / maxf(dt, .0001) if not seam else vy
 		# leave the surface when it drops away faster than gravity can follow
 		var nexty := support(s + maxf(vs, 4.) * dt, x, h + .3)
-		if gy < h - .10 - vs * dt * .45 or (vy > 1.2 and gv < vy - G * dt * 3.):
+		if gy < h - .10 - vs * dt * .45 and not seam or (vy > 1.2 and gv < vy - G * dt * 3.):
 			air = true
 			air_t = 0.
 			peak = h
@@ -479,7 +483,7 @@ func _place(dt: float) -> void:
 		var room := .06 + maxf(vs, 6.) * dt * .8
 		if absf(jx) > .10:
 			lag.x -= jx
-		if absf(jy) > room:
+		if absf(jy) > (room if not seam or air else .04):
 			lag.y -= jy
 		lag = lag.clampf(-2.5, 2.5) * exp(-dt * 15.)
 	elif ride:
