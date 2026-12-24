@@ -28,6 +28,7 @@ var tut_t := 0.
 var pick_c := 0
 var pick_t := 0
 var steer_row: Control
+var offer := {} ## second chance on the table: time left and where to go when it runs out
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -224,11 +225,14 @@ func menu_open() -> void:
 		(w.get_child(i) as Button).custom_minimum_size.x = 150
 	v.add_child(w)
 	var w8 := Goals.waiting()
-	var gb := btn("Daily goals" + ("   %d to collect" % w8 if w8 > 0 else ""), goals, 0, 116)
+	var gb := btn("Daily goals" + (" (%d)" % w8 if w8 > 0 else ""), goals, 0, 116)
 	if w8 > 0:
 		for st in ["normal", "hover", "pressed"]:
 			gb.add_theme_stylebox_override(st, sb(PAPER, 34, 24, YEL))
-	v.add_child(gb)
+	var gr := row()
+	gr.add_child(wide(gb))
+	gr.add_child(wide(btn("Upgrades", upgrades, 0, 116)))
+	v.add_child(gr)
 	v.add_child(btn("PLAY", G.start, 1, 190))
 	var r := row()
 	r.add_child(wide(btn("Rider", func() -> void: locker(0))))
@@ -356,6 +360,10 @@ func _locker(k: int) -> void:
 	wide(n)
 	n.add_child(label(String(e[0]).capitalize(), 76, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
 	n.add_child(label("%s%d of %d" % [e[1] + ", " if k == 0 else "", i + 1, T.size()], 36, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	if k == 0:
+		n.add_child(gap(16))
+		n.add_child(label(Gear.SKILL[i][0], 46, BLUE, true, HORIZONTAL_ALIGNMENT_CENTER))
+		n.add_child(label(Gear.SKILL[i][1], 38, NAVY, false, HORIZONTAL_ALIGNMENT_CENTER))
 	r.add_child(n)
 	var b := btn(">", step.bind(1), 2, 150)
 	b.custom_minimum_size.x = 150
@@ -376,6 +384,44 @@ func _locker(k: int) -> void:
 	act.add_theme_font_size_override("font_size", 52)
 	v.add_child(act)
 	v.add_child(btn("Back", menu_open, 2))
+
+## ducks buy lasting improvements: a row each, with its level and what the next one brings
+func upgrades() -> void:
+	if menu:
+		menu.visible = false
+	var v := card(.35, false)
+	var h := row()
+	h.add_child(label("Upgrades", 72, NAVY, true))
+	h.add_child(gap())
+	h.add_child(label(num(Save.d.ducks) + " ducks", 40, NAVY, true))
+	v.add_child(h)
+	for k: String in Gear.UP:
+		var r := row(24)
+		var c := col(4)
+		wide(c)
+		c.add_child(label(Gear.UP[k][0], 46, NAVY, true))
+		c.add_child(label(Gear.text(k), 36, Color(NAVY, .72)))
+		var s := Steps.new()
+		s.n = Gear.lvl(k)
+		s.m = Gear.top(k)
+		s.custom_minimum_size = Vector2(0, 26)
+		c.add_child(s)
+		r.add_child(c)
+		var p := Gear.price(k)
+		var b := btn(num(p) if p > 0 else ("Max" if Gear.top(k) > 1 else "Owned"), func() -> void:
+			if Gear.buy(k):
+				Sfx.play("unlock", -3.)
+			upgrades(), 0, 116)
+		b.custom_minimum_size.x = 230
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.disabled = p == 0 or Save.d.ducks < p
+		if not b.disabled:
+			for st in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(st, sb(YEL if st != "pressed" else YEL.darkened(.14), 34, 24))
+		r.add_child(b)
+		v.add_child(r)
+	v.add_child(gap(4))
+	v.add_child(btn("Done", menu_open, 2))
 
 func buy(k: int, i: int) -> bool:
 	var T: Array = RiderModel.CHARS if k == 0 else RiderModel.TUBES
@@ -471,10 +517,41 @@ func back() -> bool:
 		return true
 	return false
 
+## levels bought so far
+class Steps extends Control:
+	var n := 0
+	var m := 5
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		for i in m:
+			draw_style_box(_box(BLUE if i < n else Color(.80, .85, .91)), Rect2(i * 74., 8., 62., 16.))
+	func _box(c: Color) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = c
+		s.set_corner_radius_all(8)
+		return s
+
+## time left to decide
+class Fuse extends Control:
+	var k := 1.
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var s := StyleBoxFlat.new()
+		s.set_corner_radius_all(8)
+		s.bg_color = Color(.80, .85, .91)
+		draw_style_box(s, Rect2(0, 0, size.x, 16))
+		if k > .02:
+			var f := s.duplicate()
+			f.bg_color = BLUE
+			draw_style_box(f, Rect2(0, 0, maxf(16., size.x * k), 16))
+
 # ---- HUD
 class Gauge extends Control:
-	## the tube itself is the gauge: three air chambers around, boost filling the middle; hold it to boost
+	## the tube itself is the gauge: one arc for each air chamber, boost filling the middle; hold it to boost
 	var n := 3
+	var m := 3
 	var v := 0.
 	var on := false
 	var tm := 0.
@@ -482,13 +559,14 @@ class Gauge extends Control:
 		var c := size * .5
 		var r := minf(size.x, size.y) * .5
 		draw_circle(c, r, Color(NAVY, .55), true, -1., true)
-		for i in 3:
-			var a := -PI * .5 + i * TAU / 3. + .07
+		var w1 := TAU / m
+		for i in m:
+			var a := -PI * .5 + i * w1 + .07
 			var live := i < n
-			draw_arc(c, r * .84, a, a + TAU / 3. - .14, 28, (BLUE.lightened(.18) if n > 1 or fmod(tm, .5) < .3 else Color(1, .2, .1)) if live else Color(1, 1, 1, .16), r * .26, true)
+			draw_arc(c, r * .84, a, a + w1 - .14, 28, (BLUE.lightened(.18) if n > 1 or fmod(tm, .5) < .3 else Color(1, .2, .1)) if live else Color(1, 1, 1, .16), r * .26, true)
 			if live:
-				var m := a + (TAU / 3. - .14) * .5
-				draw_arc(c, r * .84, m - .20, m + .20, 10, PAPER, r * .26, true)
+				var b := a + (w1 - .14) * .5
+				draw_arc(c, r * .84, b - .20, b + .20, 10, PAPER, r * .26, true)
 		var q := r * .60
 		draw_circle(c, q, Color(NAVY, .7), true, -1., true)
 		if v > .01:
@@ -650,11 +728,15 @@ func _hud() -> void:
 		add_child(q)
 		fly.append([q, 1., Vector2.ZERO])
 
-func hud_open() -> void:
+func hud_open(again := false) -> void:
 	_clear()
 	hud.visible = true
 	L.pop.text = ""
 	L.count.text = ""
+	flash_t = 0.
+	offer = {}
+	if again:
+		return
 	shown = 0.
 	for d in [-1, 1]:
 		L["steer%d" % d].visible = Save.d.buttons
@@ -704,7 +786,27 @@ func pause_open() -> void:
 	v.add_child(btn("Settings", settings, 2))
 	v.add_child(btn("Quit to menu", G.to_menu, 2))
 
+const DECIDE := 7.
+## once a run, for ducks: ride on from here
+func rescue_open(why: String, best: bool) -> void:
+	hud.visible = false
+	var v := card(.30)
+	var c := Gear.rescue(G.dist)
+	v.add_child(label("Ride on from here?", 72, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(label(num(G.dist) + " m", 120, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(label("One second chance per run. You have %s ducks." % num(Save.d.ducks), 38, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	var f := Fuse.new()
+	f.custom_minimum_size = Vector2(0, 16)
+	v.add_child(f)
+	var b := btn("RIDE ON  %s ducks" % num(c), G.rescue, 1, 170)
+	b.add_theme_font_size_override("font_size", 60)
+	v.add_child(b)
+	v.add_child(btn("End run", func() -> void: over_open(why, best), 2))
+	offer = {t = DECIDE, why = why, best = best, fuse = f}
+
 func over_open(why: String, best: bool) -> void:
+	offer = {}
+	G.offered = false
 	hud.visible = false
 	var v := card(.30)
 	v.add_child(label("New best!" if best else ("The tube popped" if why == "pop" else "Swept off the edge"), 64, BLUE if best else NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
@@ -738,7 +840,7 @@ func tick(dt: float) -> void:
 		on.append(["shield", 1.])
 	for k in G.B.left:
 		if G.B.left[k] > 0.:
-			on.append([k, G.B.left[k] / Powers.TIME[k]])
+			on.append([k, G.B.left[k] / G.B.full[k]])
 	L.pows.on = on
 	L.pows.queue_redraw()
 	L.ducks.text = "%s ducks" % num(G.ducks)
@@ -766,6 +868,7 @@ func tick(dt: float) -> void:
 	L.ducks.add_theme_color_override("font_color", YEL.lerp(Color.WHITE, duck_t))
 	var g: Gauge = L.gauge
 	g.n = G.P.chambers
+	g.m = G.P.full
 	g.v = lerpf(g.v, G.P.boost, 1. - exp(-dt * 12.))
 	g.on = G.P.boosting
 	g.tm += dt
@@ -786,6 +889,15 @@ func tick(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	# runs while paused
+	if not offer.is_empty():
+		if G.st != G.DEAD:
+			offer = {}
+		else:
+			offer.t -= dt
+			offer.fuse.k = clampf(offer.t / DECIDE, 0., 1.)
+			offer.fuse.queue_redraw()
+			if offer.t <= 0.:
+				over_open(offer.why, offer.best)
 	if cd > 0. and G.st == G.PAUSE:
 		cd -= dt
 		L.count.text = str(ceili(cd / .7)) if cd > 0. else ""

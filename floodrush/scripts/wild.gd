@@ -78,6 +78,14 @@ func reset() -> void:
 	amb_t = 5.
 	stat = {met = 0, rides = 0, hits = 0}
 
+## everything dangerous leaves at once
+func calm() -> void:
+	_clear()
+	if amb:
+		_retire(amb)
+		amb = null
+	amb_t = 5.
+
 func _clear() -> void:
 	D.clear()
 	B.clear()

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Headless checks: game flow and touch gestures, every creature encounter, the three disasters, power-ups, daily goals, boss chases,
+# Headless checks: game flow and touch gestures, every creature encounter, the three disasters, power-ups, daily goals, boss chases, upgrades, riders, second chance,
 # route sweeps (every static obstacle passable for 5 km per seed), placement audits (nothing overlaps) and the camera's view.
 cd "$(dirname "$0")/.."; export XDG_DATA_HOME=$(mktemp -d); F=$(mktemp)
 g() { timeout 170 godot --headless $X --path . res://tests/test.tscn -- --qa "$@" 2>&1 | grep -E "FAIL|SCRIPT ERROR|SHADER ERROR|crashed|checks,|^seed|^view|^storm" | tee -a "$F"; }
@@ -19,5 +19,7 @@ for h in 0 1; do X="--fixed-fps 60" g --part=power --half=$h & done
 for z in 8 6; do X="--fixed-fps 60" g --part=boss --only=$z & done
 wait
 for z in 5 2; do X="--fixed-fps 60" g --part=boss --only=$z & done
+X="--fixed-fps 60" g --part=gear &
+X="--fixed-fps 60" g --part=rescue &
 wait
-! grep -qE "FAIL|SCRIPT ERROR|SHADER ERROR|crashed" "$F" && [ "$(grep -c 'checks,' "$F")" -eq $((14 + 2 * $(wc -w <<< "${SEEDS:-2 3}"))) ] # every part reported back
+! grep -qE "FAIL|SCRIPT ERROR|SHADER ERROR|crashed" "$F" && [ "$(grep -c 'checks,' "$F")" -eq $((16 + 2 * $(wc -w <<< "${SEEDS:-2 3}"))) ] # every part reported back

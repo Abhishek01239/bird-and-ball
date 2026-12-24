@@ -23,6 +23,10 @@ func _ready() -> void:
 		await storm(int(a.get("seed", "1")))
 	elif a.part == "power":
 		await power(int(a.get("seed", "1")), int(a.get("half", "0")))
+	elif a.part == "gear":
+		await gear()
+	elif a.part == "rescue":
+		await rescue(int(a.get("seed", "1")))
 	elif a.part == "boss":
 		await boss(String(a.get("only", "8,6")), int(a.get("seed", "1")))
 	elif a.part == "wild":
@@ -31,6 +35,254 @@ func _ready() -> void:
 		await flow()
 	print("%s: %d checks, %d failed" % [a.get("part", "route"), n, bad])
 	get_tree().quit(1 if bad else 0)
+
+## Upgrades cost what they say and change the ride; every rider is good at something; nothing is paid twice.
+func gear() -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	Save.d.up = {}
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	var P: PlayerTube = G.P
+	Save.d.ducks = 99
+	ok(not Gear.buy("magnet") and Save.d.ducks == 99 and Gear.lvl("magnet") == 0, "too few ducks buy nothing")
+	for k in Gear.UP:
+		var sum := 0
+		for c in Gear.UP[k][1]:
+			sum += c
+		Save.d.ducks = sum
+		var steps := 0
+		while Gear.buy(k):
+			steps += 1
+		ok(steps == Gear.top(k) and Save.d.ducks == 0 and Gear.price(k) == 0, "%s: %d levels for %d ducks" % [k, steps, sum])
+		Save.d.ducks = 9999
+		ok(not Gear.buy(k) and Save.d.ducks == 9999, k + " cannot be bought past the top")
+	# the profile as it comes back from disk: numbers turn into floats
+	Save.d.up = JSON.parse_string(JSON.stringify(Save.d.up))
+	ok(Gear.lvl("magnet") == 5 and Gear.lvl("chamber") == 1, "levels survive saving")
+	Save.d.up = {magnet = 99., nonsense = 3, boost = -4}
+	ok(Gear.lvl("magnet") == 5 and Gear.lvl("boost") == 0, "odd values are kept in range")
+	# in the ride
+	Save.d.up = {}
+	Save.d.char = 1
+	await ride(G)
+	ok(P.chambers == 3 and not P.shield, "plain tube")
+	ok(is_equal_approx(P.push, 9.), "plain boost")
+	var t0 := await tank(G)
+	ok(absf(t0 - 3.) < .15, "a full boost lasts 3 s (%.2f)" % t0)
+	Save.d.up = {magnet = 5, boost = 5, shield = 1, chamber = 1}
+	await ride(G)
+	ok(P.chambers == 4 and P.shield, "fourth chamber and a bubble at the start")
+	ok(G.U.L.gauge.m == 4 and G.U.L.gauge.n == 4, "the gauge shows four chambers")
+	P.safe = 0.
+	P.strike()
+	ok(P.chambers == 4 and not P.shield, "the bubble goes first")
+	for i in 4:
+		ok(P.alive, "alive with %d chambers" % P.chambers)
+		P.safe = 0.
+		P.strike()
+	ok(not P.alive, "the fourth blow after the bubble ends it")
+	await ride(G)
+	var t1 := await tank(G)
+	ok(absf(t1 - 5.5) < .2, "a full boost lasts 5.5 s (%.2f)" % t1)
+	G.B.take(3, P.position)
+	ok(is_equal_approx(G.B.left.magnet, 18.5), "the magnet lasts 18.5 s (%.1f)" % G.B.left.magnet)
+	# riders
+	Save.d.up = {}
+	var hop := {}
+	var side := {}
+	for r in 5:
+		Save.d.char = r
+		await ride(G)
+		hop[r] = await leap(G)
+		side[r] = await swerve(G)
+	ok(hop[1] > hop[0] * 1.2 and is_equal_approx(hop[0], hop[3]), "the frog hops higher (%.2f m against %.2f m)" % [hop[1], hop[0]])
+	ok(side[0] < side[1] * .92 and absf(side[1] - side[4]) < .03, "the otter steers faster (%.2f s against %.2f s for 4 m)" % [side[0], side[1]])
+	Save.d.char = 3
+	await ride(G)
+	var t2 := await tank(G)
+	ok(absf(t2 - 4.2) < .15, "the seal boosts for 4.2 s (%.2f)" % t2)
+	Save.d.char = 2
+	await ride(G)
+	G.B.take(6, P.position)
+	ok(is_equal_approx(G.B.left.star, 13. * 1.25), "power-ups last longer with the red panda")
+	Save.d.char = 4
+	await ride(G)
+	G.ducks = 0
+	for i in 20:
+		G._took(0, P.position)
+	ok(G.ducks == 24, "20 ducks count as 24 with the raccoon (%d)" % G.ducks)
+	G._took(2, P.position)
+	ok(G.ducks == 36, "a golden one as 12 (%d)" % [G.ducks - 24])
+	# leaving from the pause screen keeps the ducks, once
+	Save.d.ducks = 0
+	var runs: int = Save.d.runs
+	G.pause(true)
+	var have: int = G.ducks
+	G.to_menu()
+	ok(Save.d.ducks == have and Save.d.runs == runs + 1, "quitting keeps the ducks (%d of %d)" % [Save.d.ducks, have])
+	G.to_menu()
+	ok(Save.d.ducks == have, "and pays them once")
+	G.U.upgrades()
+	await wait(.1)
+	ok(G.U.sheet != null and G.U.back() and G.U.sheet == null, "the back button closes the upgrades")
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
+
+## a fresh ride on empty, level water
+func ride(G: Node3D) -> void:
+	_world(G, 1, 3, false)
+	G.P.god = false
+	G.P.bot = false
+	for q in G.W.secs:
+		q.boxes.clear()
+	await wait(.1)
+
+## seconds until a full boost is empty
+func tank(G: Node3D) -> float:
+	var t := 0.
+	G.P.boost = 1.
+	G.P.dodge = null
+	while G.P.boost > .012 and t < 12.:
+		G.P.want_boost = true
+		for q in G.W.secs: # no ducks on the way: they fill the tank
+			for l in q.loot:
+				l[4] = null
+		G.P.tick(1. / 60.)
+		t += 1. / 60.
+	G.P.want_boost = false
+	return t
+
+## how high one hop rises
+func leap(G: Node3D) -> float:
+	var P: PlayerTube = G.P
+	P.air = false
+	P.vy = 0.
+	P.jump()
+	P.tick(1. / 120.)
+	return P.vy * P.vy / (2. * PlayerTube.G)
+
+## seconds to get 4 m across
+func swerve(G: Node3D) -> float:
+	var P: PlayerTube = G.P
+	P.air = false
+	P.vy = 0.
+	P.vx = 0.
+	P.wind = 0.
+	var x0 := P.x
+	var d := 4. if x0 < 0. else -4.
+	var t := 0.
+	while absf(P.x - x0) < 3.8 and t < 3.:
+		P.tx = x0 + d
+		P.air = false
+		P.h = G.W.ground(P.s, P.x)
+		P.tick(1. / 120.)
+		t += 1. / 120.
+	return t
+
+## The second chance: offered once, paid once, always on clear water, and the ride goes on.
+func rescue(sd: int) -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	Save.d.up = {}
+	Save.d.char = 0
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	var P: PlayerTube = G.P
+	var hurt := 0
+	var tried := 0
+	var none := 0
+	for z in 12:
+		_world(G, z, sd * 20 + z)
+		P.god = true
+		Save.d.ducks = 1000
+		for i in 60 * (9 + (z * 5 + sd * 3) % 12):
+			await get_tree().process_frame
+		if G.dist < 60.:
+			continue
+		while P.ride:
+			await get_tree().process_frame
+		P.god = false
+		P.safe = 0.
+		P.shield = false
+		P.chambers = 1
+		var ev: String = G.E.ev
+		P.strike()
+		ok(G.st == G.DEAD, "popped")
+		await wait(1.3)
+		if not G.can_rescue():
+			none += 1
+			continue
+		ok(G.offered and not G.U.offer.is_empty(), "world %d: the offer is on the screen" % z)
+		var c := Gear.rescue(G.dist)
+		var have: int = Save.d.ducks
+		var d0: float = G.dist
+		var k0: int = G.ducks
+		var sc: float = G.score
+		ok(G.rescue(), "world %d: rides on" % z)
+		tried += 1
+		ok(Save.d.ducks == have - c and c >= 100 and c <= 500, "it costs %d ducks" % c)
+		ok(not G.rescue(), "and cannot be paid twice")
+		ok(P.alive and P.chambers == 2 and P.safe > 2.5 and G.st == G.RUN and G.U.sheet == null and G.U.hud.visible, "back on the water")
+		ok(Guard.open(G.W, P.s - 1., P.s + 12., P.x - .6, P.x + .6, .1), "world %d: nothing in the way" % z)
+		ok(G.ducks == k0 and G.score >= sc and P.s - P.start_s - d0 < 130., "the run keeps its count (%.0f m further)" % (P.s - P.start_s - d0))
+		ok(ev != "boss" or G.E.ev in ["boss", ""], "a boss waits")
+		var ch := P.chambers
+		for i in 60 * 5:
+			await get_tree().process_frame
+		ok(P.s - P.start_s > d0 + 30. and P.h > G.W.T.y(P.s) - 3., "world %d: moving again" % z)
+		if P.chambers < ch:
+			hurt += 1
+		if not P.alive:
+			continue
+		# the second pop is final and pays only what is new
+		var bank: int = Save.d.ducks
+		var runs: int = Save.d.runs
+		var k1: int = G.ducks
+		while P.ride:
+			await get_tree().process_frame
+		k1 = G.ducks
+		P.safe = 0.
+		P.shield = false
+		P.chambers = 1
+		P.strike()
+		ok(Save.d.ducks - bank == k1 - k0 and Save.d.runs == runs, "only new ducks are added (%d, %d)" % [Save.d.ducks - bank, k1 - k0])
+		await wait(1.3)
+		ok(not G.offered and G.U.offer.is_empty() and G.U.sheet != null, "no second offer")
+	ok(tried >= 9, "a place was found in %d worlds, none in %d" % [tried, none])
+	ok(hurt <= 2, "%d of %d were hit within 5 s of riding on" % [hurt, tried])
+	print("seed %d: %d rescues, %d without a place, %d hit soon after" % [sd, tried, none, hurt])
+	# a fall, too few ducks, and letting the time run out
+	for poor: bool in [false, true]:
+		_world(G, 0, sd)
+		P.god = true
+		await wait(8.)
+		while P.ride:
+			await get_tree().process_frame
+		P.god = false
+		Save.d.ducks = 0 if poor else 1000
+		G.ducks = 0
+		G.banked = [0, 0.]
+		P.alive = false
+		P.popped.emit("fall")
+		await wait(1.3)
+		ok(G.offered != poor, "offer %s" % poor)
+		if not poor:
+			var have: int = Save.d.ducks
+			var e: float = G.E.t
+			await wait(3.)
+			ok(G.E.t == e, "creatures hold still while deciding")
+			await wait(GameUI.DECIDE)
+			ok(not G.offered and G.U.offer.is_empty() and G.st == G.DEAD and G.U.sheet != null and Save.d.ducks == have, "time runs out: results, nothing paid")
+	G.start()
+	await wait(.3)
+	ok(G.st == G.RUN and not G.rescued and P.chambers == 3 and G.dist < 40., "the next run starts afresh")
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
 
 ## Power-ups do what they say, lie where they can be reached, and end; goals and gifts pay once and survive a reload.
 func power(sd: int, half: int) -> void:

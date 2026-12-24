@@ -20,6 +20,7 @@ var bubble := MeshInstance3D.new()
 var halo := MeshInstance3D.new()
 var pop_k := 0.
 var force := 0 ## test runs: 1 drops all kinds in quick succession
+var full := {magnet = 11., slow = 6., star = 13.} ## how long each one started with
 var got := 0 ## picked up this run
 
 func setup(g: Node) -> void:
@@ -62,7 +63,8 @@ func take(kind: int, at: Vector3) -> void:
 	if k == "shield":
 		P.shield = true
 	else:
-		left[k] = TIME[k]
+		full[k] = Gear.lasts(k, G.who)
+		left[k] = full[k]
 	FX.burst(self, at + Vector3(0, .5, 0), COL[k], 34, 6.5, .22, true, .6, -3.)
 	Sfx.play("power", -2., {magnet = .9, shield = 1., slow = .8, star = 1.12}[k])
 	G.U.pop(NAMES[k])

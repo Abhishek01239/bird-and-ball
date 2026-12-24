@@ -27,6 +27,12 @@ var boost := 0. ## meter 0..1
 var boosting := false
 var want_boost := false
 var chambers := 3
+# set by the rider and the upgrades (gear.gd)
+var full := 3 ## air chambers of a fresh tube
+var agile := 1. ## steering
+var leap := 6.9 ## upward speed of a hop
+var burn := .34 ## share of the boost used per second
+var push := 9. ## extra speed while boosting
 var safe := 0.
 var tx := 0. ## steering target
 var alive := true
@@ -75,7 +81,7 @@ func reset(w: WorldGen) -> void:
 	boost = .35
 	boosting = false
 	want_boost = false
-	chambers = 3
+	chambers = full
 	safe = 0.
 	alive = true
 	ride = false
@@ -130,6 +136,36 @@ func dismount(kick := 5.) -> void:
 	flip_v = 0.
 	flip = 0.
 	peak = h
+
+## back on the water after a pop or a fall, at a place known to be clear
+func revive(ss: float, xx: float) -> void:
+	s = ss
+	x = xx
+	tx = xx
+	h = W.ground(s, x)
+	vs = 12.
+	vx = 0.
+	vy = 0.
+	air = false
+	ride = false
+	duck = 0.
+	hop_t = 0.
+	coy = 0.
+	soft = 0.
+	dodge = null
+	yaw = 0.
+	flip = 0.
+	flip_v = 0.
+	squash = 0.
+	squash_v = -4.
+	up = Vector3.UP
+	lag = Vector2.ZERO
+	seen = Vector3(s, x, h)
+	chambers = 2
+	boost = maxf(boost, .5)
+	safe = 3.
+	alive = true
+	_place(0.)
 
 ## something alive got hold of the tube
 func strike() -> bool:
@@ -203,8 +239,8 @@ func tick(dt: float) -> void:
 	var cur := W.current(s, x)
 	boosting = want_boost and boost > .01 and run
 	if boosting:
-		boost = maxf(0., boost - dt * .34)
-		cur += 9.
+		boost = maxf(0., boost - dt * burn)
+		cur += push
 	if not run:
 		cur = 5.
 	var pull := (.35 if air else 1.5) + (1.6 if boosting else 0.)
@@ -214,8 +250,8 @@ func tick(dt: float) -> void:
 	# ---- steering: spring towards the finger, momentum, centrifugal drift
 	var hw := q.hw(s) - RAD * .8
 	tx = clampf(tx, -hw - .4, hw + .4)
-	var k := 34. if not air else 15.
-	var ax := clampf((tx - x) * k, -95., 95.) - vx * (9.5 if not air else 5.)
+	var k := (34. if not air else 15.) * agile * agile
+	var ax := clampf((tx - x) * k, -95. * agile, 95. * agile) - vx * (9.5 if not air else 5.) * agile
 	ax += -W.T.curv(s) * vs * vs * .55 + wind * (1. if not air else .6)
 	if q.shape in ["half", "pipe"] and not air:
 		ax -= (q.off(s, x + .15) - q.off(s, x - .15)) / .3 * 13.
@@ -226,7 +262,7 @@ func tick(dt: float) -> void:
 		if absf(dodge_x - x) < .25 or s > dodge.s1:
 			dodge = null
 	vx += ax * dt
-	vx = clampf(vx, -17., 17.)
+	vx = clampf(vx, -17. * agile, 17. * agile)
 	var px := x
 	var ps := s
 	x += vx * dt
@@ -301,7 +337,7 @@ func tick(dt: float) -> void:
 			air_t = 0.
 			peak = h
 		air = true
-		vy = maxf(vy, 0.) * .6 + 6.9
+		vy = maxf(vy, 0.) * .6 + leap
 		h += .02
 		squash_v += 3.
 		launched.emit(6.)

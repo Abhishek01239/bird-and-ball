@@ -27,6 +27,12 @@ var zone_k := 1.
 var zone_from := 0
 var secs := -1.
 var log_t := 0.
+var who := 0 ## rider of this run
+var best_was := 0. ## best distance when the run began
+var banked := [0, 0.] ## ducks and metres of this run already in the profile
+var rescued := false ## the second chance has been used
+var offered := false ## and is being offered right now: the world waits
+var nth := 0 ## ducks seen by the raccoon
 var stat := {crash = 0, rub = 0, pop = ""}
 
 func _ready() -> void:
@@ -106,7 +112,10 @@ func _ready() -> void:
 	pre = WorkerThreadPool.add_task(Creature.prebuild)
 	seed(int(qa.get("seed", str(randi()))))
 	new_world()
-	M.build(int(qa.get("char", str(Save.d.char))), int(qa.get("tube", str(Save.d.tube))))
+	if qa.has("char"):
+		Save.d.char = int(qa.char)
+	if qa.has("tube"):
+		Save.d.tube = int(qa.tube)
 	U.menu_open()
 	if qa.has("ui"):
 		match qa.ui:
@@ -125,13 +134,22 @@ func _ready() -> void:
 				U.locker(1)
 			"settings":
 				U.settings()
+			"up":
+				Save.d.ducks = 640
+				Save.d.up = {magnet = 2, boost = 5}
+				U.upgrades()
 	if qa.has("god"):
 		P.god = true
 	if qa.has("bot"):
 		P.bot = true
-		start.call_deferred()
+		start.call_deferred() # after everything below has been set
 	if qa.has("pw"):
 		B.force = int(qa.pw)
+	if qa.has("ducks"):
+		Save.d.ducks = int(qa.ducks)
+	if qa.has("up"):
+		for k in Gear.UP:
+			Save.d.up[k] = Gear.top(k)
 	if qa.has("secs"):
 		secs = float(qa.secs)
 	if qa.has("shots") or qa.has("skip"):
@@ -179,6 +197,16 @@ func start() -> void:
 	chain = 0
 	Goals.roll()
 	dead_t = 0.
+	who = Save.d.char
+	Gear.fit(P, who)
+	P.chambers = P.full
+	if Gear.lvl("shield") > 0:
+		P.shield = true
+	best_was = Save.d.best
+	banked = [0, 0.]
+	rescued = false
+	offered = false
+	nth = 0
 	stat = {crash = 0, rub = 0, pop = ""}
 	I.active(true)
 	U.hud_open()
@@ -191,7 +219,10 @@ func _exit_tree() -> void:
 		pre = -1
 
 func to_menu() -> void:
+	if st == PAUSE: # leaving early keeps what was collected
+		_bank()
 	st = MENU
+	offered = false
 	Save.save()
 	get_tree().paused = false
 	new_world()
@@ -271,7 +302,7 @@ func _land(v: float) -> void:
 	C.shake = maxf(C.shake, clampf((v - 6.) * .07, 0., .7))
 	if v > 9.:
 		buzz(25)
-	if P.air_t > .95 and st == RUN and P.air_t < 2.2:
+	if P.air_t > .95 + (P.leap - Gear.HOP) * .125 and st == RUN and P.air_t < 2.2:
 		add_score(int(P.air_t * 100.), "BIG AIR")
 		Goals.add("air")
 
@@ -288,8 +319,7 @@ func _took(k: int, at: Vector3) -> void:
 	chain_t = 1.6
 	match k:
 		0:
-			ducks += 1
-			Goals.add("ducks")
+			_duck(1)
 			P.boost = minf(1., P.boost + .022)
 			var v := (10 + mini(chain, 20)) * B.mult()
 			score += v
@@ -300,13 +330,72 @@ func _took(k: int, at: Vector3) -> void:
 			Sfx.play("boost", -3.)
 			U.pop("BOOST FULL")
 		2:
-			ducks += 10
-			Goals.add("ducks", 10)
+			_duck(10)
 			Goals.add("golden")
 			P.boost = minf(1., P.boost + .15)
 			Sfx.play("golden", -2.)
 			add_score(200, "GOLDEN DUCK")
 	U.bump_ducks()
+
+func _duck(k: int) -> void:
+	if who == Gear.RACCOON:
+		nth += k
+		k += nth / 5
+		nth %= 5
+	ducks += k
+	Goals.add("ducks", k)
+
+## what the run has brought so far goes into the profile; safe to call more than once
+func _bank() -> void:
+	Save.d.best = maxf(Save.d.best, dist)
+	Save.d.ducks += ducks - banked[0]
+	Save.d.earned += ducks - banked[0]
+	Save.d.total += dist - banked[1]
+	if banked[1] == 0.:
+		Save.d.runs += 1
+	banked = [ducks, maxf(dist, .001)]
+	Save.save()
+
+## the nearest stretch ahead with nothing in the way
+func _landing() -> Vector2:
+	for i in 60:
+		var s := P.s + 3. + i * 2.
+		var q := W.sec_at(s)
+		if not q.ready or q.root == null or s < q.s0 or s > q.s1 or q.shape in ["pipe", "half", "ridge"] or q.kind == "drop" or (s > q.g0 - 16. and s < q.g1 + 4.):
+			continue
+		var hw := q.hw(s) - 1.4
+		for j in 13:
+			var x := clampf(P.x, -hw, hw) + ceili(j / 2.) * 1.2 * (1. if j % 2 else -1.)
+			if absf(x) <= hw and Guard.open(W, s - 3., s + 16., x - .8, x + .8, .3):
+				return Vector2(s, x)
+	return Guard.NO
+
+func can_rescue() -> bool:
+	return not rescued and dist > 60. and Save.d.ducks >= Gear.rescue(dist) and not is_nan(_landing().x)
+
+## pay and go on: a boss fight continues where it was, every other danger is gone
+func rescue() -> bool:
+	if st != DEAD or not can_rescue():
+		return false
+	var at := _landing()
+	Save.d.ducks -= Gear.rescue(dist)
+	Save.save()
+	rescued = true
+	offered = false
+	if E.ev != "boss":
+		E.calm()
+	P.revive(at.x, at.y)
+	P.run = true
+	st = RUN
+	since = 0.
+	C.reset()
+	X.reset()
+	X.splash(9.)
+	I.active(true)
+	U.hud_open(true)
+	U.pop("SECOND CHANCE")
+	Sfx.play("start", -4.)
+	return true
 
 func _pop(why: String) -> void:
 	stat.pop = why
@@ -318,17 +407,19 @@ func _pop(why: String) -> void:
 	Sfx.play("pop" if why == "pop" else "splash", 0.)
 	C.shake = 1.
 	buzz(120)
-	var best: bool = dist > float(Save.d.best)
-	Save.d.best = maxf(Save.d.best, dist)
-	Save.d.ducks += ducks
-	Save.d.earned += ducks
-	Save.d.runs += 1
-	Save.d.total += dist
-	Save.save()
+	var best := dist > best_was
+	_bank()
 	if qa.has("bot"):
 		print("DEAD %s dist=%d score=%d ducks=%d sec=%s" % [why, dist, score, ducks, W.sec_at(P.s).kind])
 	get_tree().create_timer(1.1).timeout.connect(func() -> void:
-		if st == DEAD:
+		if st != DEAD:
+			return
+		if can_rescue():
+			offered = true
+			U.rescue_open(why, best)
+			if qa.has("rescue"):
+				get_tree().create_timer(float(qa.rescue)).timeout.connect(rescue)
+		else:
 			U.over_open(why, best))
 
 var cost := PackedInt32Array()
@@ -368,6 +459,13 @@ func _frame(dt: float) -> void:
 	for i in n:
 		P.tick(dt / n)
 	W.update(P.s, qa.has("bot") and not qa.has("perf"))
+	if qa.has("pop") and st == RUN and dist > float(qa.pop): # test runs: burst the tube here
+		qa.erase("pop")
+		P.god = false
+		P.shield = false
+		P.chambers = 1
+		P.safe = 0.
+		P.strike()
 	if st == RUN:
 		var was := dist
 		dist = P.s - P.start_s
@@ -391,7 +489,8 @@ func _frame(dt: float) -> void:
 		if st == RUN:
 			U.banner(Planner.ZONES[z], Planner.SUB[z])
 	zone_k = minf(1., zone_k + dt * .8)
-	E.tick(dt)
+	if not offered:
+		E.tick(dt)
 	C.update(dt, st == MENU)
 	var q := W.sec_at(P.s)
 	Sfx.boss = move_toward(Sfx.boss, 1. if E.ev != "" else 0., dt)

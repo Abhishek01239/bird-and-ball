@@ -73,6 +73,25 @@ The first comes after about 1.5 km, the next about 2.6 km after the last one end
 
 Three goals a day pay 80, 180 and 350 ducks, and 200 more for all three. A daily gift grows from 50 to 500 ducks over seven days in a row. Everything works offline and uses the date of the device.
 
+## Upgrades, riders, second chance (`scripts/gear.gd`)
+
+| Upgrade | Levels | Ducks | Effect |
+|---|---|---|---|
+| Longer magnet | 5 | 100 to 800 | 1.5 s more pull per level, up to 18.5 s |
+| Stronger boost | 5 | 120 to 900 | 0.5 s longer and a little faster per level, up to 5.5 s |
+| Starting shield | 1 | 700 | Every run starts in a bubble |
+| Fourth air chamber | 1 | 1,500 | One more crash before the tube pops |
+
+| Rider | Good at |
+|---|---|
+| Pip, otter | Steers faster |
+| Moss, tree frog | Hops higher |
+| Ember, red panda | Power-ups last 25% longer |
+| Dot, seal pup | Boost lasts 40% longer |
+| Rascal, raccoon | Every fifth duck counts twice |
+
+Once per run, after a pop or a fall, the ride can go on for 100 ducks plus 50 per full kilometre (500 at most). The rider returns on the nearest clear water with two chambers and three safe seconds. A boss fight continues; other dangers leave. Quitting from the pause screen keeps the ducks collected so far.
+
 ## Code map (`scripts/`)
 
 | File | Responsibility |
@@ -91,6 +110,7 @@ Three goals a day pay 80, 180 and 350 ducks, and 200 more for all three. A daily
 | `audio_manager.gd`, `save_system.gd`, `game_ui.gd` | Sound, profile, screens |
 | `disaster.gd`, `guard.gd` | Disasters and native hazards; spawn checks |
 | `powers.gd`, `goals.gd`, `boss.gd` | Power-ups, daily goals and gifts, boss chases |
+| `gear.gd` | Upgrades, rider abilities, price of the second chance |
 | `zone_storm.gd` | Sections of the pass, the railway and the dunes |
 | `wild.gd` | Creature encounters, rides, telegraphs, distant life |
 | `creature.gd`, `dragon.gd`, `beasts.gd`, `serpents.gd`, `drifters.gd` | Creature bodies and animation |
