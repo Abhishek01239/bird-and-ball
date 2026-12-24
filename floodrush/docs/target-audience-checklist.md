@@ -19,7 +19,8 @@ If you are unsure, `mixed` is the cautious choice for this game.
 
 ## If children are included
 
-- [ ] **Check the ads SDK first.** Google's public list of ads SDKs approved for children names `com.google.android.gms:play-services-ads` (19.0.0 or later). It did not name the newer SDK this game uses when checked on 24 December 2026. Look up `com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk` 1.7.0 in the [Google Play SDK Index](https://play.google.com/sdks). Only if it is marked for Families, set `families_sdk_verified=true`. Until then children see no ads. If it is not marked, ask for the plugin to be changed to `play-services-ads`.
+- [x] **The ads SDK is approved for children.** The game uses `com.google.android.gms:play-services-ads` 25.5.0. On 24 December 2026 Google's [list](https://support.google.com/googleplay/android-developer/answer/12955712) named 19.0.0 or later, and the [Google Play SDK Index](https://play.google.com/sdks/details/com-google-android-gms-play-services-ads) showed the SDK in the Families Ads SDK Program and listed 25.5.0 without a warning.
+- [ ] **Check that again shortly before you upload**, and whenever the SDK version changes. If the version is no longer fine, set `families_sdk_verified=false` in `release.cfg`; children then see no ads.
 - [ ] Ads shown to children must be possible to close after 5 seconds, rewarded ads included. Check this on a phone.
 - [ ] Meet all of the [Families policies](https://support.google.com/googleplay/android-developer/answer/9893335), and the laws on children's data in the countries where you publish, such as COPPA and GDPR. Get legal advice if you are unsure.
 - [ ] Have the privacy policy say how children's information is handled. The prepared text does.

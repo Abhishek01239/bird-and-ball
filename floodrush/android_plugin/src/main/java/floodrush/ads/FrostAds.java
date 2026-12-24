@@ -8,18 +8,17 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import com.google.android.libraries.ads.mobile.sdk.MobileAds;
-import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback;
-import com.google.android.libraries.ads.mobile.sdk.common.AdRequest;
-import com.google.android.libraries.ads.mobile.sdk.common.AgeRestrictedTreatment;
-import com.google.android.libraries.ads.mobile.sdk.common.FullScreenContentError;
-import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError;
-import com.google.android.libraries.ads.mobile.sdk.common.RequestConfiguration;
-import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig;
-import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAd;
-import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAdEventCallback;
-import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAd;
-import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAdEventCallback;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AgeRestrictedTreatment;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.RequestConfiguration;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.ump.ConsentDebugSettings;
 import com.google.android.ump.ConsentForm;
 import com.google.android.ump.ConsentInformation;
@@ -34,7 +33,8 @@ import org.godotengine.godot.plugin.UsedByGodot;
 import java.util.Set;
 
 /**
- * Thin bridge: Google's consent SDK (UMP) and the GMA Next-Gen ads SDK. It holds no rules of its own except one:
+ * Thin bridge: Google's consent SDK (UMP) and the Google Mobile Ads SDK (play-services-ads), the one
+ * on Google Play's list for apps with children in the audience. It holds no rules of its own except one:
  * nothing is initialised or requested before UMP says that ads may be requested. When and how often is decided in scripts/ads.gd.
  */
 public class FrostAds extends GodotPlugin {
@@ -197,28 +197,30 @@ public class FrostAds extends GodotPlugin {
 				if (id == null || id.isEmpty()) {
 					throw new IllegalStateException("no AdMob application id in the manifest");
 				}
-				MobileAds.initialize(a.getApplicationContext(), new InitializationConfig.Builder(id).setRequestConfiguration(config(age, rating)).disableSdkCrashReporting().build());
-				started = true;
-				emitSignal("started", "");
+				MobileAds.setRequestConfiguration(config(age, rating)); // before anything else, so that no request goes out without it
+				MobileAds.initialize(a.getApplicationContext(), status -> {
+					started = true;
+					starting = false;
+					emitSignal("started", "");
+				});
 			} catch (Exception e) {
 				Log.w(TAG, "start", e);
+				starting = false;
 				emitSignal("started", String.valueOf(e));
 			}
-			starting = false;
 		}, "ads-start").start();
 	}
 
 	private static RequestConfiguration config(String age, String rating) {
-		RequestConfiguration.MaxAdContentRating r = switch (rating) {
-			case "MA" -> RequestConfiguration.MaxAdContentRating.MAX_AD_CONTENT_RATING_MA;
-			case "T" -> RequestConfiguration.MaxAdContentRating.MAX_AD_CONTENT_RATING_T;
-			case "PG" -> RequestConfiguration.MaxAdContentRating.MAX_AD_CONTENT_RATING_PG;
-			default -> RequestConfiguration.MaxAdContentRating.MAX_AD_CONTENT_RATING_G;
+		String r = switch (rating) {
+			case "MA" -> RequestConfiguration.MAX_AD_CONTENT_RATING_MA;
+			case "T" -> RequestConfiguration.MAX_AD_CONTENT_RATING_T;
+			case "PG" -> RequestConfiguration.MAX_AD_CONTENT_RATING_PG;
+			default -> RequestConfiguration.MAX_AD_CONTENT_RATING_G;
 		};
 		return new RequestConfiguration.Builder()
-				.setMaxAdContentRating("child".equals(age) ? RequestConfiguration.MaxAdContentRating.MAX_AD_CONTENT_RATING_G : r)
+				.setMaxAdContentRating("child".equals(age) ? RequestConfiguration.MAX_AD_CONTENT_RATING_G : r)
 				.setAgeRestrictedTreatment("child".equals(age) ? AgeRestrictedTreatment.CHILD : "teen".equals(age) ? AgeRestrictedTreatment.TEEN : AgeRestrictedTreatment.UNSPECIFIED)
-				.setCoarseLocationCollectionEnabled(false)
 				.build();
 	}
 
@@ -228,42 +230,49 @@ public class FrostAds extends GodotPlugin {
 			emitSignal("load_failed", kind, "not allowed yet");
 			return;
 		}
-		AdRequest q = new AdRequest.Builder(unit).build();
-		if (kind.equals(REWARDED)) {
-			RewardedAd.load(q, new AdLoadCallback<RewardedAd>() {
-				@Override
-				public void onAdLoaded(@NonNull RewardedAd ad) {
-					rewarded = ad;
-					rewardedAt = SystemClock.elapsedRealtime();
-					emitSignal("loaded", REWARDED);
-				}
+		runOnHostThread(() -> { // this SDK may only be called from Android's main thread
+			Activity a = getActivity();
+			if (a == null) {
+				emitSignal("load_failed", kind, "no activity");
+				return;
+			}
+			AdRequest q = new AdRequest.Builder().build();
+			if (kind.equals(REWARDED)) {
+				RewardedAd.load(a.getApplicationContext(), unit, q, new RewardedAdLoadCallback() {
+					@Override
+					public void onAdLoaded(@NonNull RewardedAd ad) {
+						rewarded = ad;
+						rewardedAt = SystemClock.elapsedRealtime();
+						emitSignal("loaded", REWARDED);
+					}
 
-				@Override
-				public void onAdFailedToLoad(@NonNull LoadAdError e) {
-					emitSignal("load_failed", REWARDED, e.toString());
-				}
-			});
-		} else {
-			InterstitialAd.load(q, new AdLoadCallback<InterstitialAd>() {
-				@Override
-				public void onAdLoaded(@NonNull InterstitialAd ad) {
-					interstitial = ad;
-					interstitialAt = SystemClock.elapsedRealtime();
-					emitSignal("loaded", INTERSTITIAL);
-				}
+					@Override
+					public void onAdFailedToLoad(@NonNull LoadAdError e) {
+						emitSignal("load_failed", REWARDED, e.toString());
+					}
+				});
+			} else {
+				InterstitialAd.load(a.getApplicationContext(), unit, q, new InterstitialAdLoadCallback() {
+					@Override
+					public void onAdLoaded(@NonNull InterstitialAd ad) {
+						interstitial = ad;
+						interstitialAt = SystemClock.elapsedRealtime();
+						emitSignal("loaded", INTERSTITIAL);
+					}
 
-				@Override
-				public void onAdFailedToLoad(@NonNull LoadAdError e) {
-					emitSignal("load_failed", INTERSTITIAL, e.toString());
-				}
-			});
-		}
+					@Override
+					public void onAdFailedToLoad(@NonNull LoadAdError e) {
+						emitSignal("load_failed", INTERSTITIAL, e.toString());
+					}
+				});
+			}
+		});
 	}
 
 	@UsedByGodot
 	public void mute(boolean on) {
 		if (started) {
-			MobileAds.setUserMutedApp(on);
+			runOnHostThread(() -> MobileAds.setAppMuted(on));
 		}
 	}
 
@@ -286,48 +295,33 @@ public class FrostAds extends GodotPlugin {
 			if (r) {
 				RewardedAd ad = rewarded;
 				rewarded = null;
-				ad.setAdEventCallback(new RewardedAdEventCallback() {
-					@Override
-					public void onAdMetadataChanged() {
-					}
-
-					@Override
-					public void onAdShowedFullScreenContent() {
-						emitSignal("opened", REWARDED);
-					}
-
-					@Override
-					public void onAdDismissedFullScreenContent() {
-						emitSignal("closed", REWARDED);
-					}
-
-					@Override
-					public void onAdFailedToShowFullScreenContent(@NonNull FullScreenContentError e) {
-						emitSignal("show_failed", REWARDED, e.toString());
-					}
-				});
+				ad.setFullScreenContentCallback(watch(REWARDED));
 				ad.show(a, item -> emitSignal("earned"));
 			} else {
 				InterstitialAd ad = interstitial;
 				interstitial = null;
-				ad.setAdEventCallback(new InterstitialAdEventCallback() {
-					@Override
-					public void onAdShowedFullScreenContent() {
-						emitSignal("opened", INTERSTITIAL);
-					}
-
-					@Override
-					public void onAdDismissedFullScreenContent() {
-						emitSignal("closed", INTERSTITIAL);
-					}
-
-					@Override
-					public void onAdFailedToShowFullScreenContent(@NonNull FullScreenContentError e) {
-						emitSignal("show_failed", INTERSTITIAL, e.toString());
-					}
-				});
+				ad.setFullScreenContentCallback(watch(INTERSTITIAL));
 				ad.show(a);
 			}
 		});
+	}
+
+	private FullScreenContentCallback watch(String kind) {
+		return new FullScreenContentCallback() {
+			@Override
+			public void onAdShowedFullScreenContent() {
+				emitSignal("opened", kind);
+			}
+
+			@Override
+			public void onAdDismissedFullScreenContent() {
+				emitSignal("closed", kind);
+			}
+
+			@Override
+			public void onAdFailedToShowFullScreenContent(@NonNull AdError e) {
+				emitSignal("show_failed", kind, e.toString());
+			}
+		};
 	}
 }

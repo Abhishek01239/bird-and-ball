@@ -7,9 +7,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = 36
+FAMILIES_OK = "25.5.0"  # see docs/target-audience-checklist.md
 ALLOWED = {
     "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.VIBRATE",
-    "android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE", "android.permission.READ_BASIC_PHONE_STATE",
+    "android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE",
     "com.google.android.gms.permission.AD_ID"}
 bad = 0
 
@@ -87,7 +88,8 @@ def main():
     mode = get("audience", "mode")
     say(mode in ("children", "mixed", "teens", "adults"), "release.cfg: target audience decided")
     if mode in ("children", "mixed"):
-        say(get("audience", "families_sdk_verified") == "true", "release.cfg: ads SDK version checked as Families self-certified (children see no ads until then)")
+        say(get("audience", "families_sdk_verified") == "true", "release.cfg: ads SDK version checked as approved for children (they see no ads until then)")
+        say(f"play-services-ads:{FAMILIES_OK}" in (ROOT / "addons/frost_ads/export_plugin.gd").read_text(), f"ads SDK is the version that was checked, play-services-ads {FAMILIES_OK}")
     for f in ("privacy-policy.md", "privacy-policy.html"):
         left = sorted(set(re.findall(r"\[(?:Developer or legal entity name|Privacy contact email|Effective date|Public privacy policy URL)\]", (ROOT / "docs" / f).read_text())))
         say(not left, f"docs/{f}: filled in" + (f" (still has {', '.join(left)})" if left else ""))
@@ -111,6 +113,7 @@ def main():
         say("com.google.android.gms.permission.AD_ID" not in perms, "no advertising id permission in a children's game")
     meta = {m.get("name"): m.get("value") for m in of("meta-data")}
     say(meta.get("com.google.android.gms.ads.APPLICATION_ID") == app != "", "your AdMob app id is in the build")
+    say("com.google.android.gms.ads.MobileAdsInitProvider" not in {p.get("name") for p in of("provider")}, "no ads code runs at launch, before consent")
     say("android.intent.category.HOME" not in {q.get("name") for q in of("category")}, "not registered as a home screen")
     libs = [n for n in names if n.endswith(".so")]
     say(any("arm64-v8a" in n for n in libs), "has 64-bit libraries")

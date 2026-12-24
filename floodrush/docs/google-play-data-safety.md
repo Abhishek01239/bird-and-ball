@@ -1,6 +1,6 @@
 # Data safety form: prepared answers
 
-For version 2.6.0. Based on the finished build and on Google's own list for the ads SDK ([GMA Next-Gen SDK, data disclosure](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure)). You are responsible for the answers you submit. Check them again whenever an SDK, an ad network or a feature changes.
+For version 2.6.1. Based on the finished build and on Google's own list for the ads SDK ([Google Mobile Ads SDK, data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure)). You are responsible for the answers you submit. Check them again whenever an SDK, an ad network or a feature changes.
 
 ## Overview questions
 
@@ -15,10 +15,10 @@ For version 2.6.0. Based on the finished build and on Google's own list for the 
 
 | Data category | Type | Collected? | Shared? | Purpose | SDK or system | Declaration in Play Console | Evidence |
 |---|---|---|---|---|---|---|---|
-| Location | Approximate location | Yes | Yes | Advertising or marketing; Analytics; Fraud prevention, security and compliance | Google ads SDK, from the IP address | Collected and shared, not ephemeral, required | Google's disclosure page. No location permission in the build, and coarse location is switched off in `FrostAds.java` |
+| Location | Approximate location | Yes | Yes | Advertising or marketing; Analytics; Fraud prevention, security and compliance | Google ads SDK, from the IP address | Collected and shared, not ephemeral, required | Google's disclosure page. No location permission in the build |
 | Location | Precise location | No | No | | None | Do not tick | No location permission in the build |
 | App activity | App interactions | Yes | Yes | same three | Google ads SDK | Collected and shared, required | Google's disclosure page |
-| App info and performance | Crash logs | Yes | Yes | same three | Google ads SDK | Collected and shared, required | Google's disclosure page. The game turns SDK crash reporting off, but Google's list does not say that this removes the data type, so it is declared |
+| App info and performance | Crash logs | Yes | Yes | same three | Google ads SDK | Collected and shared, required | Google's disclosure page |
 | App info and performance | Diagnostics | Yes | Yes | same three | Google ads SDK | Collected and shared, required | Google's disclosure page |
 | Device or other IDs | Device or other IDs | Yes | Yes | same three | Google ads SDK (advertising ID, app set ID) | Collected and shared, required | Google's disclosure page; `AD_ID` permission in the build |
 | App activity | Game progress, ducks, goals, settings | No | No | | Game, `scripts/save_system.gd` | Do not tick: it never leaves the device | The game's scripts contain no network code |

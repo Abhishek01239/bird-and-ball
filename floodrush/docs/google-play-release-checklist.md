@@ -1,12 +1,12 @@
 # Release checklist for Google Play
 
-State of 2.6.0: the game builds, but it is **not ready to upload**. The open boxes need you. Google decides on approval; nothing here guarantees it. Menu names in Play Console change now and then.
+State of 2.6.1: the game builds, but it is **not ready to upload**. The open boxes need you. Google decides on approval; nothing here guarantees it. Menu names in Play Console change now and then.
 
 ## 1. Decide and enter
 
 - [ ] Confirm the package name `com.abhishek.games.frostline.floodrush`. It is public and can never change after the first upload.
 - [x] Decide the target audience: children and older players (`mixed`)
-- [ ] Use an ads SDK that Google has approved for apps with children in the audience: `docs/target-audience-checklist.md`
+- [x] Use an ads SDK that Google has approved for apps with children in the audience: `docs/target-audience-checklist.md`
 - [ ] AdMob account and IDs in `release.cfg`: `docs/admob-setup-guide.md`
 - [ ] Fill in the four placeholders in `docs/privacy-policy.md`, then run `python3 tools/make_policy_html.py`. Have the text checked if you are unsure about your legal duties.
 - [ ] Put `docs/privacy-policy.html` on a public https address without login (your website, GitHub Pages, Google Sites). Enter the address in `release.cfg` as `policy_url`.
