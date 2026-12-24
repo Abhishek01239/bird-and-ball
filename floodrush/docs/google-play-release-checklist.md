@@ -56,6 +56,12 @@ python3 tools/check_release.py build/FrostlineFloodRush.aab
 - [ ] Try a low-end phone, a tablet and Android 16.
 - [ ] Personal accounts created after 13 November 2023: a closed test with at least 12 testers who stay in for 14 days without a break, then apply for production access.
 
+What has been tried on Android so far, on 24 December 2026, in an Android 11 emulator without a graphics card:
+
+- The full game installs and its engine starts without a crash. No picture could be seen there.
+- A small test app with the same ads code asks Google for consent, starts the ads SDK and sends ad requests. With no network it carries on without ads.
+- No real test ad or consent form has been seen yet: the emulator's web component is from 2020 and too old for them. This has to be checked on a phone.
+
 ## 6. Publish
 
 - [ ] Choose countries, start with a staged rollout, watch crashes and reviews.
