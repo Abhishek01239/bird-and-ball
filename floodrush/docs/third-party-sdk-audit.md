@@ -1,6 +1,6 @@
 # SDK, permission and data audit
 
-For version 2.4.0. Read from the finished Android build and from the resolved list of libraries, not from memory.
+For version 2.5.0. Read from the finished Android build and from the resolved list of libraries, not from memory.
 
 ## Before and after
 

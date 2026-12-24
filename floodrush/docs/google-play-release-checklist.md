@@ -1,6 +1,6 @@
 # Release checklist for Google Play
 
-State of 2.4.0: the game builds, but it is **not ready to upload**. The open boxes need you. Google decides on approval; nothing here guarantees it. Menu names in Play Console change now and then.
+State of 2.5.0: the game builds, but it is **not ready to upload**. The open boxes need you. Google decides on approval; nothing here guarantees it. Menu names in Play Console change now and then.
 
 ## 1. Decide and enter
 
