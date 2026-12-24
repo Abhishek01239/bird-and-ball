@@ -10,6 +10,7 @@ var C := FollowCam.new()
 var I := TouchInput.new()
 var X := WaterFX.new()
 var E := Wild.new()
+var B := Powers.new() ## power-ups
 var U: GameUI
 var qa := {}
 var score := 0.
@@ -17,6 +18,7 @@ var ducks := 0
 var chain := 0
 var chain_t := 0.
 var dist := 0.
+var since := 0. ## metres since the last crash
 var dead_t := 0.
 var slow := 0.
 var zone := 0
@@ -49,6 +51,10 @@ func _ready() -> void:
 	X.setup(P, W)
 	add_child(E)
 	E.setup(self)
+	add_child(B)
+	B.setup(self)
+	Goals.done = goal_done
+	Goals.roll()
 	Sfx.wild = E
 	Perf.apply(W, A)
 	A.warm()
@@ -63,6 +69,10 @@ func _ready() -> void:
 	I.slide.connect(P.dive)
 	P.hit.connect(_hit)
 	P.landed.connect(_land)
+	P.shielded.connect(func() -> void:
+		B.spent()
+		C.shake = maxf(C.shake, .6)
+		buzz(40))
 	P.slid.connect(func() -> void:
 		Sfx.play("slide", -7., randf_range(.92, 1.1))
 		X.splash(2.5))
@@ -137,6 +147,7 @@ func new_world() -> void:
 	C.reset()
 	X.reset()
 	E.reset()
+	B.reset()
 
 func zone_at(s: float) -> int:
 	var z := 0
@@ -154,7 +165,9 @@ func start() -> void:
 	score = 0.
 	ducks = 0
 	dist = 0.
+	since = 0.
 	chain = 0
+	Goals.roll()
 	dead_t = 0.
 	stat = {crash = 0, rub = 0, pop = ""}
 	I.active(true)
@@ -202,7 +215,12 @@ func buzz(ms: int) -> void:
 	if Save.d.haptic and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms)
 
+func goal_done(g: Dictionary) -> void:
+	U.banner("Goal reached", Goals.text(g))
+	Sfx.play("goal", -2.)
+
 func add_score(n: int, why := "") -> void:
+	n *= B.mult()
 	score += n
 	if why != "":
 		U.pop(why + "  +%d" % n)
@@ -218,6 +236,7 @@ func _hit(k: String) -> void:
 			C.shake = maxf(C.shake, .35)
 		"crash":
 			stat.crash += 1
+			since = 0.
 			stat.last = "%s s=%d" % [W.sec_at(P.s).kind, P.s]
 			if qa.has("bot"):
 				print("CRASH ", stat.last, " by ", P.why, " x=%.1f sec+%d opt=%s" % [P.x, P.s - W.sec_at(P.s).s0, W.sec_at(P.s).opt])
@@ -238,17 +257,27 @@ func _land(v: float) -> void:
 		buzz(25)
 	if P.air_t > .95 and st == RUN and P.air_t < 2.2:
 		add_score(int(P.air_t * 100.), "BIG AIR")
+		Goals.add("air")
 
 func _took(k: int, at: Vector3) -> void:
 	FX.burst(self, at + Vector3(0, .4, 0), Color(1., .78, .25), 10 if k == 0 else 30, 3.5 if k == 0 else 6., .16, true, .45, -5.)
+	if k == Powers.SPARK:
+		E.B.charge(at)
+		return
+	if k >= Powers.FIRST:
+		B.take(k, at)
+		Goals.add("power")
+		return
 	chain += 1
 	chain_t = 1.6
 	match k:
 		0:
 			ducks += 1
+			Goals.add("ducks")
 			P.boost = minf(1., P.boost + .022)
-			score += 10 + mini(chain, 20)
-			U.gain(at, "+%d" % (10 + mini(chain, 20)))
+			var v := (10 + mini(chain, 20)) * B.mult()
+			score += v
+			U.gain(at, "+%d" % v)
 			Sfx.play("duck", -7., .9 + mini(chain, 14) * .045)
 		1:
 			P.boost = 1.
@@ -256,6 +285,8 @@ func _took(k: int, at: Vector3) -> void:
 			U.pop("BOOST FULL")
 		2:
 			ducks += 10
+			Goals.add("ducks", 10)
+			Goals.add("golden")
 			P.boost = minf(1., P.boost + .15)
 			Sfx.play("golden", -2.)
 			add_score(200, "GOLDEN DUCK")
@@ -311,6 +342,9 @@ func _frame(dt: float) -> void:
 		return
 	if st != DEAD:
 		M.ring.visible = true
+	B.tick(dt)
+	var real := dt
+	dt *= B.rate ## slow time: everything but the clock of the power-up and the screen
 	W.tick(dt, P.s)
 	if P.bot and st == RUN:
 		Bot.drive(P, W)
@@ -319,8 +353,14 @@ func _frame(dt: float) -> void:
 		P.tick(dt / n)
 	W.update(P.s, qa.has("bot") and not qa.has("perf"))
 	if st == RUN:
+		var was := dist
 		dist = P.s - P.start_s
-		score += P.vs * dt * 1.5
+		if dist > was:
+			since += dist - was
+			Goals.add("dist", dist - was)
+		Goals.add("far", dist)
+		Goals.add("clean", since)
+		score += P.vs * dt * 1.5 * B.mult()
 		chain_t -= dt
 		if chain_t < 0.:
 			chain = 0
@@ -342,7 +382,7 @@ func _frame(dt: float) -> void:
 	A.murk = E.D.murk
 	A.update(zone_from, zone, smoothstep(0., 1., zone_k), q.dark, C.position, dt)
 	X.update(dt)
-	U.tick(dt)
+	U.tick(real)
 	Sfx.flow(P, q, st, dt)
 	if qa.has("log"):
 		log_t -= dt

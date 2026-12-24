@@ -26,6 +26,8 @@ static func prebuild() -> void:
 		Beast.new().build(k).free()
 	for k in Serpent.KINDS:
 		Serpent.new().build(k).free()
+	Dragon.new().build("tyrant").free()
+	Serpent.new().build("leviathan").free()
 	for k in Drifter.KINDS:
 		Drifter.new().build(k).free()
 

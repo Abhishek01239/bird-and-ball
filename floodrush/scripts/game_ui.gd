@@ -223,12 +223,83 @@ func menu_open() -> void:
 	for i in [0, 2]:
 		(w.get_child(i) as Button).custom_minimum_size.x = 150
 	v.add_child(w)
+	var w8 := Goals.waiting()
+	var gb := btn("Daily goals" + ("   %d to collect" % w8 if w8 > 0 else ""), goals, 0, 116)
+	if w8 > 0:
+		for st in ["normal", "hover", "pressed"]:
+			gb.add_theme_stylebox_override(st, sb(PAPER, 34, 24, YEL))
+	v.add_child(gb)
 	v.add_child(btn("PLAY", G.start, 1, 190))
 	var r := row()
 	r.add_child(wide(btn("Rider", func() -> void: locker(0))))
 	r.add_child(wide(btn("Tube", func() -> void: locker(1))))
 	r.add_child(wide(btn("Settings", settings)))
 	v.add_child(r)
+
+## the gift of the day, a week at a glance, and three goals
+func goals() -> void:
+	if menu:
+		menu.visible = false
+	Goals.roll()
+	var v := card(.35, false)
+	var h := row()
+	h.add_child(label("Daily goals", 72, NAVY, true))
+	h.add_child(gap())
+	h.add_child(label(num(Save.d.ducks) + " ducks", 40, NAVY, true))
+	v.add_child(h)
+	var ready := Goals.gift_ready()
+	var day := Goals.gift_day() if ready else posmod(int(Save.d.streak) - 1, 7)
+	var r := row(10)
+	for i in 7:
+		var p := PanelContainer.new()
+		var on := i == day
+		var past := i < day or (on and not ready)
+		p.add_theme_stylebox_override("panel", sb(YEL if on and ready else (BLUE if past else Color(.86, .90, .95)), 22, 8))
+		var c := col(-6)
+		var ink := Color.WHITE if past else NAVY
+		c.add_child(label("Day %d" % (i + 1), 26, ink, false, HORIZONTAL_ALIGNMENT_CENTER))
+		c.add_child(label(str(Goals.GIFT[i]), 36, ink, true, HORIZONTAL_ALIGNMENT_CENTER))
+		p.add_child(c)
+		r.add_child(wide(p))
+	v.add_child(r)
+	var gift := btn("Collect today's %d ducks" % Goals.GIFT[day] if ready else "Come back tomorrow for the next gift", func() -> void:
+		if Goals.gift() > 0:
+			Sfx.play("goal", -2.)
+		goals(), 1, 120)
+	gift.add_theme_font_size_override("font_size", 42)
+	gift.disabled = not ready
+	v.add_child(gift)
+	var L: Array = Save.d.goals.list
+	for i in L.size():
+		v.add_child(_goal(L[i], i))
+	v.add_child(label("All three collected: %d bonus ducks" % Goals.BONUS if not Save.d.goals.bonus else "All done. New goals tomorrow", 34, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(btn("Done", menu_open, 2))
+
+func _goal(g: Dictionary, i: int) -> Control:
+	var r := row(24)
+	var c := col(8)
+	wide(c)
+	c.add_child(label(Goals.text(g), 40, NAVY, true))
+	var bar := ProgressBar.new()
+	bar.max_value = g.goal
+	bar.value = g.have
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 24
+	bar.add_theme_stylebox_override("background", sb(Color(.80, .85, .91), 12, 0))
+	bar.add_theme_stylebox_override("fill", sb(BLUE if g.have < g.goal else YEL, 12, 0))
+	c.add_child(bar)
+	c.add_child(label("%s of %s" % [num(g.have), num(g.goal)], 30, Color(NAVY, .72)))
+	r.add_child(c)
+	var b := btn("Collected" if g.got else "%s%d" % ["+", int(g.pay)], func() -> void:
+		if Goals.claim(i) > 0:
+			Sfx.play("goal", -2.)
+		goals(), 1, 110)
+	b.custom_minimum_size.x = 230
+	b.add_theme_font_size_override("font_size", 34 if g.got else 46)
+	b.disabled = not Goals.ready(g)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(b)
+	return r
 
 ## choose where the ride starts; the world behind the menu is the preview
 func _world(d: int) -> void:
@@ -435,11 +506,30 @@ class Gauge extends Control:
 			var w := r * .24
 			draw_polyline(PackedVector2Array([o + Vector2(-w, w * .5), o + Vector2(0, -w * .5), o + Vector2(w, w * .5)]), ink, r * .10, true)
 
+## running power-ups: an icon in a ring that empties
+class Pows extends Control:
+	var on: Array = [] ## [key, share left]
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var x := 46.
+		for e in on:
+			var c := Vector2(x, 48.)
+			var col: Color = Powers.COL[e[0]]
+			draw_circle(c, 42., Color(NAVY, .62), true, -1., true)
+			draw_arc(c, 39., -PI * .5, -PI * .5 + TAU * clampf(e[1], .001, 1.), 40, col, 7., true)
+			var v := PackedVector2Array()
+			for q in Powers.poly(e[0]):
+				v.append(c + Vector2(q.x, -q.y) * 21.)
+			draw_colored_polygon(v, col.lightened(.25) if e[1] > .2 or fmod(Time.get_ticks_msec() / 1000., .3) < .15 else Color(1, 1, 1))
+			x += 98.
+
 ## how close the danger is: a bar that fills toward the player, with its name
 class Threat extends Control:
 	var a := 0.
 	var v := 0.
 	var t := ""
+	var foe := false ## a boss: the bar is its strength
 	var tm := 0.
 	func _init() -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
@@ -448,8 +538,10 @@ class Threat extends Control:
 			return
 		var w := minf(size.x * .56, 540.)
 		var x := (size.x - w) * .5
-		var hot := v > .68
+		var hot := v > .68 and not foe
 		var col := Color(1., .22, .12) if hot else Color(1., .62, .12)
+		if foe:
+			col = Color(.78, .20, .92)
 		if hot:
 			col = col.lerp(Color.WHITE, .35 * maxf(0., sin(tm * 14.)))
 		draw_style_box(_box(Color(NAVY, .62 * a)), Rect2(x, 4, w, 54))
@@ -484,6 +576,10 @@ func _hud() -> void:
 	L.score = over("0", 50, Color(.86, .94, 1.))
 	lc.add_child(L.dist)
 	lc.add_child(L.score)
+	L.pows = Pows.new()
+	L.pows.custom_minimum_size = Vector2(400, 0)
+	lc.add_child(gap(26))
+	lc.add_child(L.pows)
 	top.add_child(lc)
 	top.add_child(gap())
 	var rc := col(8)
@@ -619,6 +715,13 @@ func over_open(why: String, best: bool) -> void:
 		r.add_child(gap())
 		r.add_child(label(q[1], 42, NAVY, true))
 		v.add_child(r)
+	var L: Array = Save.d.goals.get("list", [])
+	var got := L.filter(func(g: Dictionary) -> bool: return g.have >= g.goal).size()
+	var gr := row()
+	gr.add_child(label("Daily goals", 42, Color(NAVY, .72)))
+	gr.add_child(gap())
+	gr.add_child(label("%d of %d%s" % [got, L.size(), ", collect in menu" if L.any(Goals.ready) else ""], 42, NAVY, true))
+	v.add_child(gr)
 	v.add_child(gap(4))
 	v.add_child(btn("RIDE AGAIN", G.start, 1, 170))
 	v.add_child(btn("Main menu", G.to_menu, 2))
@@ -629,7 +732,15 @@ func tick(dt: float) -> void:
 		return
 	L.dist.text = num(G.dist) + " m"
 	shown = G.score if absf(G.score - shown) < 1. or G.score < shown else lerpf(shown, G.score, 1. - exp(-dt * 9.))
-	L.score.text = num(roundf(shown))
+	L.score.text = num(roundf(shown)) + ("  x2" if G.B.mult() > 1 else "")
+	var on := []
+	if G.P.shield:
+		on.append(["shield", 1.])
+	for k in G.B.left:
+		if G.B.left[k] > 0.:
+			on.append([k, G.B.left[k] / Powers.TIME[k]])
+	L.pows.on = on
+	L.pows.queue_redraw()
 	L.ducks.text = "%s ducks" % num(G.ducks)
 	duck_t = move_toward(duck_t, 0., dt * 5.)
 	L.ducks.pivot_offset = L.ducks.size * Vector2(1., .5)
@@ -646,9 +757,10 @@ func tick(dt: float) -> void:
 	var th: Threat = L.threat
 	var D: Disaster = G.E.D
 	var chase: bool = G.E.ev in ["avalanche", "sandstorm"]
-	th.a = move_toward(th.a, 1. if G.E.ev != "" and (chase or D.level > .05) and D.threat != "" else 0., dt * 5.)
-	th.v = lerpf(th.v, D.level, 1. - exp(-dt * 6.))
-	th.t = "TRAIN" if G.E.ev == "train" else D.threat
+	th.a = move_toward(th.a, 1. if G.E.ev == "boss" or G.E.ev != "" and (chase or D.level > .05) and D.threat != "" else 0., dt * 5.)
+	th.foe = G.E.ev == "boss" or (th.foe and G.E.ev == "")
+	th.v = lerpf(th.v, D.level, 1. - exp(-dt * 6.)) if not th.foe else G.E.B.shown
+	th.t = G.E.B.title() if th.foe else "TRAIN" if G.E.ev == "train" else D.threat
 	th.tm += dt
 	th.queue_redraw()
 	L.ducks.add_theme_color_override("font_color", YEL.lerp(Color.WHITE, duck_t))

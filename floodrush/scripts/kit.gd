@@ -423,4 +423,5 @@ static func library(low: bool) -> Dictionary:
 	L.merge(ZoneWild.library(low))
 	ZoneFar.library(L)
 	ZoneStorm.library(L)
+	Powers.library(L)
 	return L

@@ -138,6 +138,7 @@ class Ctx:
 
 const AHEAD := 300.
 signal crashed(b: Box)
+const LOOT := ["duck", "canister", "golden", "pw_magnet", "pw_shield", "pw_slow", "pw_star", "pw_spark"] ## collectibles by kind
 var T := Track.new()
 var secs: Array[Sec] = []
 var rng := RandomNumberGenerator.new()
@@ -410,7 +411,7 @@ func _a_loot(q: Sec, c: Ctx, root: Node3D, l: Array) -> void:
 	if not is_instance_valid(root) or root.is_queued_for_deletion():
 		return
 	var n := MeshInstance3D.new()
-	n.mesh = lib[["duck", "canister", "golden"][l[3]]][0]
+	n.mesh = lib[LOOT[l[3]]][0]
 	n.position = c.tr.pos(l[0], l[1], c.tr.y(l[0]) + q.off(l[0], l[1]) + l[2])
 	if q.dark > .5:
 		n.layers = 2
@@ -426,7 +427,7 @@ func hang(s: float, x: float, up: float, kind := 0) -> void:
 		return
 	var g := q.off(s, x)
 	var n := MeshInstance3D.new()
-	n.mesh = lib[["duck", "canister", "golden"][kind]][0]
+	n.mesh = lib[LOOT[kind]][0]
 	n.position = T.pos(s, x, T.y(s) + up) - q.root.position
 	n.visibility_range_end = 140.
 	n.set_meta("h", n.position.y)

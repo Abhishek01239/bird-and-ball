@@ -6,6 +6,7 @@ const KINDS := {
 	storm = {name = "Tempest Drake", c = Color(.12, .13, .24), b = Color(.42, .42, .62), m = Color(.22, .22, .50), g = Color(.65, .55, 1), s = 1.4, horns = 2, spikes = 1.2, wing = 1.15},
 	elder = {name = "Elder Colossus", c = Color(.16, .24, .12), b = Color(.62, .56, .34), m = Color(.32, .36, .16), g = Color(.75, 1, .25), s = 2.4, horns = 4, spikes = 1.7, wing = 1.0},
 	aurora = {name = "Aurora Sovereign", c = Color(.90, .88, .96), b = Color(1, .92, .75), m = Color(.35, .90, .82), g = Color(.35, 1, .8), s = 2.0, horns = 4, spikes = 1.3, wing = 1.2}}
+const BOSS := {name = "Storm Tyrant", c = Color(.09, .07, .13), b = Color(.40, .20, .42), m = Color(.40, .10, .46), g = Color(.80, .32, 1), s = 2.7, horns = 4, spikes = 1.9, wing = 1.15}
 var kind := "fire"
 var info: Dictionary
 var flap := 0.0
@@ -23,7 +24,7 @@ var breath_fx: GPUParticles3D
 
 func build(k: String) -> Dragon:
 	kind = k
-	info = KINDS[k]
+	info = KINDS.get(k, BOSS)
 	species = "dragon_" + k
 	var B := new_mb()
 	var C: Color = info.c

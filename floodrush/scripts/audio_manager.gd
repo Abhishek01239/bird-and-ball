@@ -140,4 +140,5 @@ func flow(P: PlayerTube, q: WorldGen.Sec, st: int, dt: float) -> void:
 	heat = lerpf(heat, clampf(sp * .9 + (.35 if P.boosting else 0.) + boss * .6, 0., 1.) if run else 0., 1. - exp(-dt * .7))
 	_to("music_calm", .46 if st == 0 else (.40 if run else .30), dt, 2.)
 	_to("music_hot", heat * .46, dt, 3.)
-	lpf.cutoff_hz = lerpf(lpf.cutoff_hz, 18000. if st < 2 else 1100., 1. - exp(-dt * 3.))
+	var slow: float = wild.G.B.rate if wild else 1.
+	lpf.cutoff_hz = lerpf(lpf.cutoff_hz, (18000. if slow > .9 else 1600.) if st < 2 else 1100., 1. - exp(-dt * 3.))

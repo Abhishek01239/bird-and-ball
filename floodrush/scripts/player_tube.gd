@@ -8,6 +8,8 @@ signal smashed(b: WorldGen.Box)
 signal knocked(b: WorldGen.Box)
 signal popped(why: String)
 signal slid
+signal shielded ## the bubble took the blow
+var shield := false
 var why := "box" ## what the last strike came from (for the test pilot's log)
 const G := 16.
 const RAD := .55
@@ -134,15 +136,23 @@ func strike() -> bool:
 	if safe > 0. or ride or not alive:
 		return false
 	safe = 1.7
-	if not god:
-		chambers -= 1
-	hit.emit("crash")
+	_lose()
 	squash_v -= 5.
 	vs *= .7
 	if chambers <= 0:
 		alive = false
 		popped.emit("pop")
 	return true
+
+## a blow costs the bubble first, then an air chamber
+func _lose() -> void:
+	if shield:
+		shield = false
+		shielded.emit()
+		return
+	if not god:
+		chambers -= 1
+	hit.emit("crash")
 
 ## carried: steer across, height follows the mount
 func _carried(dt: float) -> void:
@@ -381,11 +391,8 @@ func _arm(b: WorldGen.Box) -> void:
 
 func _crash(b: WorldGen.Box) -> void:
 	why = "box"
-	if god:
-		safe = 1.
-	else:
-		chambers -= 1
-	hit.emit("crash")
+	safe = 1.
+	_lose()
 	if chambers <= 0:
 		alive = false
 		popped.emit("pop")

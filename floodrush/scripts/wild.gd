@@ -35,12 +35,14 @@ var pool := {} ## finished creatures kept for the next meeting
 var foam_t := 0.
 var stat := {met = 0, rides = 0, hits = 0}
 var D: Disaster
+var B: Boss
 
 func setup(g: Node) -> void:
 	G = g
 	P = g.P
 	W = g.W
 	D = Disaster.new(self)
+	B = Boss.new(self)
 	for q: MeshInstance3D in [wall, beam]:
 		q.mesh = ArrayMesh.new()
 		q.material_override = _fire_mat(Color(1, .38, .06))
@@ -78,6 +80,7 @@ func reset() -> void:
 
 func _clear() -> void:
 	D.clear()
+	B.clear()
 	for m in marks:
 		m.queue_free()
 	marks.clear()
@@ -108,7 +111,7 @@ func _take(k: String) -> Creature:
 		q = pool[k].pop_back()
 	elif Beast.KINDS.has(k):
 		q = Beast.new().build(k)
-	elif Serpent.KINDS.has(k):
+	elif Serpent.KINDS.has(k) or k == "leviathan":
 		q = Serpent.new().build(k)
 	elif Drifter.KINDS.has(k):
 		q = Drifter.new().build(k)
@@ -297,10 +300,16 @@ func begin(k: String, species: String) -> void:
 func _end() -> void:
 	var good := P.alive
 	var won: String = {"avalanche": "OUTRAN THE AVALANCHE", "sandstorm": "OUT OF THE STORM", "train": "CLEAR OF THE LINE"}.get(ev, "")
+	var beaten := ev == "boss" and B.won
+	if ev in ["avalanche", "sandstorm", "train"] and good:
+		Goals.add("escape")
+	if ev == "boss":
+		W.planner.boss_left = 0
+		won = Boss.KIND[sp].won if beaten else ""
 	_clear()
 	amb_t = rng.randf_range(3., 7.)
 	if good:
-		G.add_score(400 if won == "" else 1500, "SURVIVED" if won == "" else won)
+		G.add_score(5000 if beaten else (400 if won == "" else 1500), "SURVIVED" if won == "" else won)
 
 func _hazards() -> void:
 	for h in W.haz:
@@ -367,6 +376,9 @@ func _sandstorm(dt: float) -> void:
 
 func _train(dt: float) -> void:
 	D.train(dt)
+
+func _boss(dt: float) -> void:
+	B.tick(dt)
 
 # ---------------------------------------------------------------- dragon: hunt, tire, mount, fly
 func _dragon(dt: float) -> void:
@@ -468,6 +480,7 @@ func _dragon(dt: float) -> void:
 		3:
 			if once():
 				stat.rides += 1
+				Goals.add("ride")
 				Save.d.rides += 1
 				G.U.banner("Dragon rider", "Steer through the ducks")
 				g.do_roar(5.)
@@ -765,6 +778,11 @@ func _strike(dt: float) -> void:
 			if pt > 1.8:
 				_end()
 				return
+	_coil(w, dt)
+
+## the body hangs from the head to a hole beside the route
+func _coil(w: Serpent, dt: float) -> void:
+	var hw := W.sec_at(P.s).hw(P.s)
 	var hd := W.T.pos(P.s + d.z, d.x, base(P.s + d.z) + d.y)
 	var bx := side * (hw + 8.)
 	if absf(am.get("bx", bx) - bx) > .01:
@@ -840,6 +858,7 @@ func _whale(dt: float) -> void:
 		2:
 			if once():
 				stat.rides += 1
+				Goals.add("ride")
 				Save.d.rides += 1
 				P.mount()
 				P.ride_h = P.h - base(P.s)
@@ -948,6 +967,7 @@ func _jelly(dt: float) -> void:
 		2:
 			if once():
 				stat.rides += 1
+				Goals.add("ride")
 				Save.d.rides += 1
 				P.mount()
 				P.ride_h = P.h - base(P.s)

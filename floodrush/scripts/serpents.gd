@@ -4,13 +4,14 @@ const KINDS := {
 	sand_worm = {name = "Dune Devourer", r = 3.2, len = 62., c = Color(.64, .44, .30), b = Color(.88, .66, .50), g = Color(1, .55, .2), type = 0},
 	ember_worm = {name = "Magma Burrower", r = 3.0, len = 58., c = Color(.17, .13, .13), b = Color(.5, .16, .07), g = Color(1, .35, .05), type = 0},
 	sea_serpent = {name = "Abyssal Serpent", r = 1.7, len = 52., c = Color(.05, .30, .36), b = Color(.55, .80, .68), g = Color(.2, 1, .8), type = 1}}
+const BOSS := {name = "Leviathan", r = 2.5, len = 66., c = Color(.10, .10, .20), b = Color(.62, .30, .36), g = Color(1, .25, .45), type = 1}
 const N := 26
 var info: Dictionary
 var mouth := 0.0
 
 func build(k: String) -> Serpent:
 	species = k
-	info = KINDS[k]
+	info = KINDS.get(k, BOSS)
 	var B := new_mb()
 	var R: float = info.r
 	var L: float = info.len

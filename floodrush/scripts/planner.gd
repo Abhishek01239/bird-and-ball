@@ -3,12 +3,17 @@ class_name Planner extends RefCounted
 const ZONES := ["ROOFTOPS", "THE UNDERCROFT", "SPRING MELT", "IRONWORKS", "FROST VALLEY", "RED CANYON", "TIDE ISLES", "ALIEN REACH", "EMBER FIELDS", "WHITE PASS", "IRON LINE", "DUNE SEA"]
 const SUB := ["Flooded old town", "Storm drains below the city", "Mountain rapids", "Abandoned mill district", "Frozen farmland", "Desert river gorge", "Open ocean", "Another world's water", "Volcanic hot springs", "Avalanche country", "Flooded railway", "Storm season in the desert"]
 const FL := {2: "river", 3: "conc", 4: "frost", 5: "canyon", 6: "tide", 7: "xeno", 8: "ember", 9: "frost", 10: "rail", 11: "canyon"}
-const TOUR := [9, 10, 11, 6, 2, 8, 1, 7, 5, 4, 3]
+const TOUR := [9, 6, 10, 2, 11, 8, 1, 7, 5, 4, 3]
 const STORM := {9: "avalanche", 10: "train", 11: "sandstorm"} ## worlds ruled by one long event
 ## what lives where: [encounter, species]; the first entry is met first
 const LIFE := {0: [["dragon", "storm"], ["dragon", "fire"]], 2: [["stalker", "forest_stalker"], ["dragon", "elder"], ["colossus", "moss_colossus"]], 3: [["dragon", "fire"], ["meteors", ""]], 4: [["colossus", "frost_colossus"], ["dragon", "ice"], ["stalker", "frost_stalker"]], 5: [["strike", "sand_worm"], ["colossus", "dune_colossus"], ["dragon", "storm"]], 6: [["whale", ""], ["strike", "sea_serpent"]], 7: [["jelly", ""], ["dragon", "aurora"], ["colossus", "void_colossus"]], 8: [["dragon", "fire"], ["strike", "ember_worm"], ["meteors", ""]], 11: [["strike", "sand_worm"]]}
 const CLEAR := {dragon = 250, colossus = 200, whale = 200, jelly = 170, strike = 230, stalker = 230, meteors = 220} ## metres of open water each needs
 const SKY := {dragon = 350, whale = 330, jelly = 260} ## and open sky after it, for the ride
+const BOSS := {2: "tyrant", 5: "tyrant", 6: "leviathan", 7: "tyrant", 8: "tyrant"} ## open water wide enough for a boss chase
+const BOSS_FIRST := 1500. ## metres before the first, and between two
+const BOSS_GAP := 3200.
+var boss_at := BOSS_FIRST
+var boss_left := 0 ## metres of open water still to lay for the chase; it is cut short when the chase ends
 var events: Array = [] ## [s, kind, species]
 var met := {} ## zone -> how many of its encounters have been used
 var here := 0 ## encounters in this visit
@@ -41,6 +46,8 @@ func reset(w: WorldGen) -> void:
 	met = {}
 	here = 0
 	stormy = false
+	boss_at = BOSS_FIRST
+	boss_left = 0
 	sky = 0.
 	tour = maxi(TOUR.find(zone) + 1, 0)
 	pw = 8.
@@ -81,11 +88,17 @@ func put(kind: String, L: int, drop: float, tr := 0., o := {}, prof := "") -> Wo
 	return W.add(kind, L, f, tr, o)
 
 func next() -> void:
+	if boss_left > 0:
+		_chase()
+		return
 	if zone >= 9:
 		_storm()
 		return
 	if zone == 0 and force != "" and zs > 40.:
 		call("_" + force)
+		return
+	if sky <= 0. and BOSS.has(zone) and zs > 105. and (W.T.end() > boss_at or force_ev.begins_with("boss")):
+		_boss()
 		return
 	if sky > 0.:
 		call("_" + {0: ["roof", "gap", "roof", "ridge"], 2: ["river", "bridge"], 3: ["canal"], 4: ["valley", "river"], 5: ["river", "falls"], 6: ["sea"], 7: ["river", "falls"], 8: ["river", "falls"]}[zone][r.randi() % 99 % {0: 4, 2: 2, 3: 1, 4: 2, 5: 2, 6: 1, 7: 2, 8: 2}[zone]])
@@ -283,6 +296,27 @@ func _arena() -> void:
 			_:
 				wild("reach", l, 2.2, 10., {depth = .8 if zone < 11 else .6, flow = FL[zone], v = 17.5 + 4. * dif(), opt = {bare = e[0] in ["colossus", "strike"]}}, turn(.28))
 	sky = SKY.get(e[0], 0.)
+
+## the boss chase: bare open water for as long as it lasts
+func _boss() -> void:
+	boss_at = W.T.end() + BOSS_GAP
+	boss_left = 1700
+	here = 2
+	bag = []
+	var k: String = BOSS[zone]
+	if force_ev.begins_with("boss:") and force_ev.length() > 5:
+		k = force_ev.substr(5)
+	events.append([float(W.T.end()) + 4., "boss", k])
+	force_ev = ""
+	_chase()
+
+func _chase() -> void:
+	var l := 60
+	boss_left = maxi(0, boss_left - l)
+	if zone == 6:
+		_sea(l, true)
+	else:
+		wild("reach", l, 2.2, 10., {depth = .8, flow = FL[zone], v = 18.5 + 4. * dif(), opt = {bare = true}}, turn(.24))
 
 func _sea(L := 0, calm := false) -> void:
 	put("sea", L if L > 0 else r.randi_range(64, 80), .5, 0. if calm else turn(.3), {hw0 = 10., hw1 = 10., depth = .9, flow = "tide", v = 18. + 5. * dif(), opt = {sea = true, calm = calm}})
