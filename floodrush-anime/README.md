@@ -1,6 +1,6 @@
 # Flood Rush Anime
 
-Endless water-riding adventure for Android, portrait. A small animal in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks, a frozen valley, red canyons, tide islands, an alien reach, ember fields, an avalanche pass, a live railway and a desert under a sandstorm, with the dragons, giants, serpents and whale of Frostline: Wild Dimension living in them. Godot 4.7.2, GDScript. On Android a small plugin of its own connects Google's ads and consent SDKs; the game is complete and playable offline without them.
+Endless water-riding adventure for Android, portrait. This is the anime version of Flood Rush: its own game with its own app id, installed beside the realistic one in `../floodrush`. A rider in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks, a frozen valley, red canyons, tide islands, an alien reach, ember fields, an avalanche pass, a live railway and a desert under a sandstorm, with the dragons, giants, serpents and whale of Frostline: Wild Dimension living in them. Godot 4.7.2, GDScript. On Android a small plugin of its own connects Google's ads and consent SDKs; the game is complete and playable offline without them.
 
 ## Controls
 
@@ -89,6 +89,8 @@ Three goals a day pay 80, 180 and 350 ducks, and 200 more for all three. A daily
 | Ember, red panda | Power-ups last 25% longer |
 | Dot, seal pup | Boost lasts 40% longer |
 | Rascal, raccoon | Every fifth duck counts twice |
+| Kai, river runner (first rider) | Steers faster |
+| Suzu, wave dancer (600 ducks) | Hops higher |
 
 Once per run, after a pop or a fall, the ride can go on for 100 ducks plus 50 per full kilometre (500 at most). The rider returns on the nearest clear water with two chambers and three safe seconds. A boss fight continues; other dangers leave. Quitting from the pause screen keeps the ducks collected so far.
 
@@ -121,6 +123,19 @@ Once per run, after a pop or a fall, the ride can go on for 100 ducks plus 50 pe
 
 The section data a builder writes is the same data the physics reads, so what you see is what you hit.
 
+## Anime look
+
+| Part | Where |
+|---|---|
+| Light in steps, coloured shadows, rim light | `tools/shaders/toon.gdshaderinc` and the shaders beside it. After an edit run `python3 tools/build_shaders.py`, which writes `shaders/` |
+| Contours on riders, tubes, cars, ducks | `shaders/ink.gdshader`; fine scenery lines on High: `shaders/lines.gdshader` |
+| Painted skies, plaster, tiles, timber, signs, foam | `tools/paint_sky.py`, `tools/paint_textures.py`, `tools/paint_japan.py` |
+| Flooded Japanese city | `scripts/japan.gd` (houses, shops, bridges, gates, trees) |
+| Kai and Suzu | `tools/make_kids.py`, then `tools/import_riders.gd` |
+| Speed lines, impact star, petals | `scripts/speed_lines.gd`, `scripts/water_fx.gd` |
+
+The Rooftops place has the full treatment. The other places have the new light, sky and water, with their earlier scenery.
+
 ## Test
 
 ```bash
@@ -142,7 +157,7 @@ Needs Godot 4.7.2 with Android export templates, Android SDK platform 36 with bu
 A test build. It always shows Google's test ads:
 
 ```bash
-godot --headless --path . --install-android-build-template --export-debug "Android APK" build/FrostlineFloodRush.apk
+godot --headless --path . --install-android-build-template --export-debug "Android APK" build/FloodRushAnime.apk
 ```
 
 The store build needs your own signing key and settings: `docs/google-play-release-checklist.md`.

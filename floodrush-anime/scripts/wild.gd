@@ -551,7 +551,7 @@ func _dragon(dt: float) -> void:
 			# drops away from under the ring before it turns and climbs
 			g.turn = lerpf(g.turn, side * smoothstep(.12, .4, pt), minf(1., dt * 9.))
 			g.pitch = lerpf(g.pitch, .25 * smoothstep(.45, .9, pt), minf(1., dt * 5.))
-			d += Vector3(side * 15. * maxf(1., g.info.s / 1.05) * smoothstep(0., .28, pt), lerpf(-15., 15., smoothstep(.45, 1.2, pt)), 26.) * dt
+			d += Vector3(side * 18. * maxf(1., g.info.s / 1.05) * smoothstep(0., .28, pt), lerpf(-15., 15., smoothstep(.45, 1.2, pt)), 26.) * dt
 			g.whip = lerpf(g.whip, side * .055, minf(1., dt * 5.))
 			at(g, P.s + d.z, d.x, d.y, -side * .3, dt * 4.)
 			if pt > 2.6:

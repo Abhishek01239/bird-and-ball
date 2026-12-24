@@ -1,12 +1,12 @@
-"""Sculpts the original anime riders (5 KAI, 6 MIKA) -> build/riders/rider<k>.bin, then tools/import_riders.gd.
+"""Sculpts the original anime riders (5 KAI, 6 SUZU) -> build/riders/rider<k>.bin, then tools/import_riders.gd.
 Cloth and skin come from the same signed distance fields as the animals, hair clumps and scarf are swept shapes. Limbs hang along -y from
 their joint; scripts/rider_model.gd bends them. For hair and scarf the last value of a vertex is its distance from the root (how far it swings)."""
 import struct, sys, os
 from concurrent.futures import ProcessPoolExecutor
 from make_riders import *
 def C(h): c = np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]); return tuple(np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4))
-LOOK = {5: dict(skin="ffd9bd", hair="2e3f8f", tip="3f6fd0", jacket="f7f4ec", sleeve="28386e", vest="ff7a1c", trim="fff3d0", short="28386e", shoe="e8392c", sock="ffffff", scarf="e02f34", glove="33363f", eye="1b7fe0", gog="ffc21f", lens="7fe0f0"),
-        6: dict(skin="ffdfc8", hair="ff7fae", tip="ffb7cf", jacket="fff6ea", sleeve="fff6ea", vest="ffc928", trim="ffffff", short="1f9e96", shoe="ffffff", sock="ff9fc2", scarf="25b3ae", glove="ff7fae", eye="17a884", gog="ffffff", lens="ffc3dc")}
+LOOK = {5: dict(skin="ffd9bd", hair="34303c", tip="6a5f68", jacket="f7f4ec", sleeve="28386e", vest="ff7a1c", trim="fff3d0", short="28386e", shoe="ffc21f", sock="ffffff", scarf="e02f34", glove="33363f", eye="2f9e7a", gog="ffc21f", lens="7fe0f0"),
+        6: dict(skin="ffdfc8", hair="c9562a", tip="f0a052", jacket="fff6ea", sleeve="fff6ea", vest="ffc928", trim="ffffff", short="1f9e96", shoe="ffffff", sock="ffe0a8", scarf="25b3ae", glove="1f9e96", eye="8a5a24", gog="ffffff", lens="bfeee8")}
 box = lambda c, h, r: (lambda p: np.linalg.norm(np.maximum(np.abs(p - V(*c)) - V(*h) + r, 0), axis=1) - r)
 SK, SR = V(0, .172, .0), V(.150, .165, .158) # skull, from the neck joint
 
@@ -40,23 +40,22 @@ def hair(k, L):
     def lock(az, el, d, w, up=.35, out=.55, side=0., th=.036):
         p = on(az, el, .97); o = (p - SK) / SR; o /= np.linalg.norm(o); a = np.radians(az); s = V(np.cos(a), 0, np.sin(a)); g = V(0, -1, 0)
         q = p + (o * out + V(0, 1, 0) * up + s * side * .5) * d * .55; e = q + (o * out * .7 + g * (.55 - up) + s * side + V(0, 0, .25)) * d * .75; H.append(clump(p, q, e, w, th, c, t))
-    if k == 5: # short and spiky, swept back
-        for el, n, d, w, up in ((78, 4, .13, .092, .55), (46, 6, .185, .092, .42), (14, 8, .175, .078, .22), (-20, 7, .13, .066, -.10)):
+    if k == 5: # short and tousled
+        for el, n, d, w, up in ((80, 5, .110, .074, .10), (50, 9, .150, .072, -.02), (20, 11, .150, .064, -.16), (-12, 10, .115, .054, -.30)):
             for i in range(n):
-                az = (i + .5 * (el in (46, -20))) / n * 360 + r.uniform(-8, 8)
+                az = (i + .5 * (el in (50, -12))) / n * 360 + r.uniform(-8, 8)
                 if el < 60 and abs((az + 180) % 360 - 180) < (62 if el > 30 else 78): continue
-                lock(az, el, d * r.uniform(.85, 1.2), w, up + r.uniform(-.1, .1), .62, r.uniform(-.25, .25))
+                lock(az, el, d * r.uniform(.85, 1.2), w, up + r.uniform(-.08, .08), .34, r.uniform(-.22, .30))
         F = [(-60, 40, -80, -16, .062), (-36, 48, -46, -10, .060), (-12, 52, -24, -3, .060), (12, 54, 0, -15, .064), (34, 50, 27, -2, .056), (56, 42, 52, -12, .058), (78, 34, 86, -26, .054), (-82, 30, -96, -34, .050)]
-    else: # smooth crown, two long tails
+    else: # smooth crown, one short ponytail high at the back
         for el, n, w in ((70, 7, .066), (42, 12, .062), (12, 12, .058), (-14, 10, .054)):
             for i in range(n):
                 az = (i + .5 * (el in (42, -14))) / n * 360
                 if el < 60 and abs((az + 180) % 360 - 180) < 74: continue
-                s = np.sign(np.sin(np.radians(az))) or 1; p = on(az, el, .985); e = p + ((V(s * .150, .205, .055) - p) * .85); H.append(clump(p, (p + e) / 2 + ((p + e) / 2 - SK) * .16, e, w, .018, c, c, w0=.8))
-        for s in (-1, 1):
-            R = V(s * .168, .222, .062)
-            for i in range(9):
-                a = i * 2.4; o = V(np.cos(a), .15, np.sin(a)) * .034; ln = .40 + .06 * np.sin(i * 1.7); H.append(clump(R + o * .5, R + V(s * .15, .03, .05) + o * 1.9, R + V(s * (.13 + .03 * np.cos(i)), -ln, .10 + .03 * np.sin(a)) + o * .8, .046, .034, c, t, 12, 8, R + V(s * .09, -.18, .05), .5, .42))
+                p = on(az, el, 1.01); e = p + ((V(0, .285, .158) - p) * .92); d = ((p + e) / 2 - SK) / SR; H.append(clump(p, SK + SR * d / np.linalg.norm(d) * 1.17, e, w * 1.25, .022, c, c, w0=.9))
+        R = V(0, .285, .160)
+        for i in range(11):
+            a = i * 2.4; o = V(np.cos(a), .15, np.sin(a)) * .036; ln = .20 + .05 * np.sin(i * 1.7); H.append(clump(R + o * .4, R + V(0, .085, .085) + o * 1.7, R + V(.075 * np.cos(a), -ln, .125 + .035 * np.sin(a)), .050, .036, c, t, 12, 8, R + V(0, -.12, .05), .5, .42))
         F = [(-64, 42, -72, -14, .058), (-40, 52, -40, -7, .058), (-16, 57, -18, -4, .058), (6, 58, 2, -14, .056), (30, 54, 24, -4, .058), (54, 46, 48, -10, .058), (-88, 24, -80, -56, .044), (88, 24, 80, -56, .044)]
     for a0, e0, a1, e1, w in F: p, e = on(a0, e0, .985), on(a1, e1, 1.13); H.append(clump(p, on((a0 + a1) / 2, (e0 + e1) / 2 + 14, 1.27), e, w, .026, c, t, 9))
     return join(H)
@@ -105,7 +104,7 @@ def kid(k):
         for s in (-1, 1): p = M @ V(s * .060, .0, -R - .012) + at; y = (.42, -s * .32, 0); fr.append((lambda q, p=p, y=y: np.maximum(np.abs(ell(tuple(p), (.052, .042, .030), y)(q)) - .010, -1), c["gog"], 0, .006)); le.append((ell(tuple(p), (.046, .036, .022), y), c["lens"], 0, .001))
         head += [Surf("gloss", fr, h=.0044), Surf("lens", le, h=.005)]
     else:
-        for s in (-1, 1): head.append(Surf("cloth", [(torus((s * .172, .224, .064), .030, .013, (0, 0, s * 1.1)), c["scarf"], 0, .004), (ell((s * .185, .262, .052), (.020, .040, .030), (.5, 0, s * .6)), c["scarf"], 0, .006), (ell((s * .150, .250, .098), (.020, .040, .030), (-.5, 0, s * .2)), c["scarf"], 0, .006)], h=.0046))
+        head.append(Surf("cloth", [(torus((0, .292, .168), .036, .014, (.9, 0, 0)), c["scarf"], 0, .004)] + [(ell((s * .062, .318, .168), (.046, .034, .018), (.5, 0, s * .35)), c["scarf"], 0, .006) for s in (-1, 1)], h=.0046))
     P = [("body", body, V(0, 0, 0)), ("head", head, V(0, .668, .012))]
     for s, n in ((-1, "L"), (1, "R")):
         up = [Surf("cloth", [(cap((0, .0, 0), (0, -.165, 0), .054, .042), c["sleeve"], 0, .01), (ell((0, .005, 0), (.058, .052, .056)), c["sleeve"], 0, .02)], h=.0058)]

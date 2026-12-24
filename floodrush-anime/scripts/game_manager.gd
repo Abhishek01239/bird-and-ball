@@ -101,7 +101,7 @@ func _ready() -> void:
 		Sfx.play("slide", -7., randf_range(.92, 1.1))
 		X.splash(2.5))
 	P.launched.connect(func(v: float) -> void:
-		if v > 9.5 and not P.ride:
+		if v > 9.5 and not P.ride and E.ev == "":
 			drama = .42
 		Sfx.play("whoosh", -14. + minf(v, 9.), randf_range(.9, 1.15)))
 	P.took.connect(_took)
@@ -558,6 +558,10 @@ func _frame(dt: float) -> void:
 	V.show_at((.95 if P.boosting else clampf((P.vs - 24.) / 14., 0., .5)) if st == RUN and P.alive else 0., real)
 	X.petals(st == MENU or P.alive, zone == 0 and W.sec_at(P.s).dark < .5)
 	var q := W.sec_at(P.s)
+	if st != PAUSE: # no duck in front of the rider behind the menu
+		for l in q.loot:
+			if l[4]:
+				l[4].visible = st != MENU or absf(l[0] - P.s) > 9.
 	Sfx.boss = move_toward(Sfx.boss, 1. if E.ev != "" else 0., dt)
 	A.murk = E.D.murk
 	A.update(zone_from, zone, smoothstep(0., 1., zone_k), q.dark, C.position, dt)

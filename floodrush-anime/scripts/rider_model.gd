@@ -1,6 +1,6 @@
 class_name RiderModel extends Node3D
 ## Original small-animal riders (sculpted by tools/make_riders.py) and their inflatable rings, modelled in code.
-const CHARS := [["PIP", "Otter", 0], ["MOSS", "Tree frog", 150], ["EMBER", "Red panda", 400], ["DOT", "Seal pup", 800], ["RASCAL", "Raccoon", 1400], ["KAI", "River runner", 0], ["MIKA", "Wave dancer", 600]]
+const CHARS := [["PIP", "Otter", 0], ["MOSS", "Tree frog", 150], ["EMBER", "Red panda", 400], ["DOT", "Seal pup", 800], ["RASCAL", "Raccoon", 1400], ["KAI", "River runner", 0], ["SUZU", "Wave dancer", 600]]
 const FIRST := 5 ## the rider a new player starts with
 const TUBES := [["CLASSIC", 0], ["LIFEGUARD", 100], ["CITRUS", 250], ["DONUT", 500], ["MIDNIGHT", 900], ["GOLD RUSH", 2000]]
 var body := Node3D.new() ## everything that flips
