@@ -44,13 +44,14 @@ static func roll(day := "") -> void:
 		claim(i)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(day)
-	var keys := POOL.keys()
-	keys.erase("boss")
+	var keys: Array[String] = []
+	for k: String in POOL:
+		if k != "boss":
+			keys.append(k)
 	var L := []
 	for tier in 3:
-		var pick: Array = keys + (["boss", "boss"] if tier == 2 else [])
-		var k: String = pick[r.randi() % pick.size()]
-		keys.erase(k)
+		var i := r.randi() % (keys.size() + (2 if tier == 2 else 0))
+		var k: String = "boss" if i >= keys.size() else keys.pop_at(i)
 		L.append({k = k, goal = POOL[k][1][tier], have = 0., pay = PAY[tier], got = false})
 	Save.d.goals = {day = day, list = L, bonus = false}
 

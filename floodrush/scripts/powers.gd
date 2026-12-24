@@ -19,6 +19,7 @@ var pulled: Array = [] ## [node, kind, progress, from] ducks on their way to the
 var bubble := MeshInstance3D.new()
 var halo := MeshInstance3D.new()
 var pop_k := 0.
+var force := 0 ## test runs: 1 drops all kinds in quick succession
 var got := 0 ## picked up this run
 
 func setup(g: Node) -> void:
@@ -77,7 +78,7 @@ func spent() -> void:
 ## where a pick-up could float around `s`: clear water, no obstacle just before or after, no duck in the same place
 func spot(s: float) -> Vector2:
 	var q := W.sec_at(s)
-	if not q.ready or q.root == null or q.dark > .3 or q.shape in ["pipe", "half", "ridge"] or (s > q.g0 - 9. and s < q.g1 + 9.):
+	if not q.ready or q.root == null or q.shape in ["pipe", "half", "ridge"] or (s > q.g0 - 9. and s < q.g1 + 9.):
 		return Guard.NO
 	var hw := minf(q.hw(s) - 1.4, 6.5)
 	var x0 := rng.randf_range(-hw, hw)
@@ -124,7 +125,7 @@ func tick(dt: float) -> void:
 				Sfx.play("click", -6., .7)
 		if P.s > next_s - 100. and not P.ride:
 			if drop(maxf(next_s, P.s + 90.)):
-				next_s = maxf(next_s, P.s + 90.) + rng.randf_range(210., 300.)
+				next_s = maxf(next_s, P.s + 90.) + (rng.randf_range(210., 300.) if force == 0 else 24.)
 			else:
 				next_s = maxf(next_s, P.s + 90.) + 6.
 	rate = move_toward(rate, .58 if left.slow > 0. and run else 1., dt * 2.2)
@@ -141,7 +142,7 @@ func tick(dt: float) -> void:
 	halo.visible = left.magnet > 0. and P.alive and run
 	if halo.visible:
 		var u := fposmod(W.time * 1.3, 1.)
-		halo.transform = Transform3D(P.basis.orthonormalized().scaled(Vector3.ONE * lerpf(3.2, .9, u)), P.position + P.up * .12)
+		halo.transform = Transform3D(P.basis.orthonormalized().scaled(Vector3.ONE * lerpf(2.3, .8, u)), P.position + P.up * .12)
 		var c: Color = COL.magnet
 		c.a = .5 * sin(u * PI) * (1. if left.magnet > 2. or fmod(left.magnet, .4) < .2 else .3)
 		halo.material_override.set_shader_parameter("col", c)

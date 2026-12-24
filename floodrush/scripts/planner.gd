@@ -11,7 +11,7 @@ const CLEAR := {dragon = 250, colossus = 200, whale = 200, jelly = 170, strike =
 const SKY := {dragon = 350, whale = 330, jelly = 260} ## and open sky after it, for the ride
 const BOSS := {2: "tyrant", 5: "tyrant", 6: "leviathan", 7: "tyrant", 8: "tyrant"} ## open water wide enough for a boss chase
 const BOSS_FIRST := 1500. ## metres before the first, and between two
-const BOSS_GAP := 3200.
+const BOSS_GAP := 2600.
 var boss_at := BOSS_FIRST
 var boss_left := 0 ## metres of open water still to lay for the chase; it is cut short when the chase ends
 var events: Array = [] ## [s, kind, species]
@@ -299,7 +299,7 @@ func _arena() -> void:
 
 ## the boss chase: bare open water for as long as it lasts
 func _boss() -> void:
-	boss_at = W.T.end() + BOSS_GAP
+	boss_at = INF
 	boss_left = 1700
 	here = 2
 	bag = []
@@ -309,6 +309,11 @@ func _boss() -> void:
 	events.append([float(W.T.end()) + 4., "boss", k])
 	force_ev = ""
 	_chase()
+
+## the chase is over: the world goes on, and the next one is a good way off
+func boss_end(s: float) -> void:
+	boss_left = 0
+	boss_at = s + BOSS_GAP
 
 func _chase() -> void:
 	var l := 60

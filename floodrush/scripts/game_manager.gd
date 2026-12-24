@@ -109,6 +109,13 @@ func _ready() -> void:
 	U.menu_open()
 	if qa.has("ui"):
 		match qa.ui:
+			"goals":
+				U.goals()
+			"goals2":
+				Save.d.streak = 2
+				Goals.gift()
+				Goals.add(Save.d.goals.list[0].k, 1000.)
+				U.goals()
 			"rider":
 				U.locker(0)
 				U.pick_c = int(qa.get("char", "0"))
@@ -122,6 +129,8 @@ func _ready() -> void:
 	if qa.has("bot"):
 		P.bot = true
 		start.call_deferred()
+	if qa.has("pw"):
+		B.force = int(qa.pw)
 	if qa.has("secs"):
 		secs = float(qa.secs)
 	if qa.has("shots") or qa.has("skip"):
@@ -177,6 +186,7 @@ func start() -> void:
 
 func to_menu() -> void:
 	st = MENU
+	Save.save()
 	get_tree().paused = false
 	new_world()
 	I.active(false)

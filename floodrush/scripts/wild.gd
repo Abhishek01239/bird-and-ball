@@ -109,14 +109,8 @@ func _take(k: String) -> Creature:
 	var q: Creature
 	if pool.has(k) and not (pool[k] as Array).is_empty():
 		q = pool[k].pop_back()
-	elif Beast.KINDS.has(k):
-		q = Beast.new().build(k)
-	elif Serpent.KINDS.has(k) or k == "leviathan":
-		q = Serpent.new().build(k)
-	elif Drifter.KINDS.has(k):
-		q = Drifter.new().build(k)
 	else:
-		q = Dragon.new().build(k)
+		q = Creature.make(k)
 	q.set_meta("k", k)
 	if not q.has_meta("sc"):
 		q.set_meta("sc", q.scale)
@@ -304,7 +298,8 @@ func _end() -> void:
 	if ev in ["avalanche", "sandstorm", "train"] and good:
 		Goals.add("escape")
 	if ev == "boss":
-		W.planner.boss_left = 0
+		if W.planner.boss_left > 0:
+			W.planner.boss_end(P.s)
 		won = Boss.KIND[sp].won if beaten else ""
 	_clear()
 	amb_t = rng.randf_range(3., 7.)

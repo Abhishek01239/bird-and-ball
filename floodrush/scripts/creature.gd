@@ -19,17 +19,25 @@ func _init() -> void:
 	t = randf() * 10.
 
 ## Builds every species once so that no encounter has to generate geometry mid-run (runs on a worker thread).
+static var turn_ := Mutex.new() ## one creature is built at a time, whichever thread asks
+
+static func make(k: String) -> Creature:
+	turn_.lock()
+	var q: Creature
+	if Beast.KINDS.has(k):
+		q = Beast.new().build(k)
+	elif Serpent.KINDS.has(k) or k == "leviathan":
+		q = Serpent.new().build(k)
+	elif Drifter.KINDS.has(k):
+		q = Drifter.new().build(k)
+	else:
+		q = Dragon.new().build(k)
+	turn_.unlock()
+	return q
+
 static func prebuild() -> void:
-	for k in Dragon.KINDS:
-		Dragon.new().build(k).free()
-	for k in Beast.KINDS:
-		Beast.new().build(k).free()
-	for k in Serpent.KINDS:
-		Serpent.new().build(k).free()
-	Dragon.new().build("tyrant").free()
-	Serpent.new().build("leviathan").free()
-	for k in Drifter.KINDS:
-		Drifter.new().build(k).free()
+	for k: String in Dragon.KINDS.keys() + ["tyrant"] + Beast.KINDS.keys() + Serpent.KINDS.keys() + ["leviathan"] + Drifter.KINDS.keys():
+		make(k).free()
 
 func bone(n: String, par: String, p: Vector3) -> int:
 	var i := sk.add_bone(n)

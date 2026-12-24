@@ -96,7 +96,10 @@ func play3d(n: String, at: Vector3, db := 0., pitch := 1.) -> void:
 
 func _to(n: String, g: float, dt: float, rate := 6.) -> void:
 	vol[n] = lerpf(vol[n], g, 1. - exp(-dt * rate))
-	loops[n].volume_db = linear_to_db(maxf(.0001, vol[n]))
+	# only touch the mixer when the change can be heard: every write hands the audio thread a new set of bus volumes
+	var db := linear_to_db(maxf(.0001, vol[n]))
+	if absf(db - loops[n].volume_db) > (.15 if db > -60. else 12.):
+		loops[n].volume_db = db
 
 ## pause and game over: water dies away, music goes under
 func quiet() -> void:

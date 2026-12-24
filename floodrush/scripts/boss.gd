@@ -165,14 +165,15 @@ func tick(dt: float) -> void:
 					(E.c as Dragon).do_roar(9., )
 				E.shake(1.)
 				G.buzz(200)
-				W.planner.boss_left = 0
+				W.planner.boss_end(P.s)
 				P.safe = maxf(P.safe, 3.)
 				E.d.x = clampf(E.d.x, -9., 9.)
 			if E.pt > 3.:
 				_prize()
 				return
 		4:
-			W.planner.boss_left = 0
+			if E.once():
+				W.planner.boss_end(P.s)
 			if E.pt > 2.6:
 				E._end()
 				return
@@ -212,7 +213,7 @@ func _fight(dt: float) -> void:
 		spark_t = .6
 		if _spark():
 			sparks += 1
-			spark_t = 2.9
+			spark_t = 2.2
 	if atk == "":
 		lull -= dt
 		if lull > 0. or not P.alive:
@@ -250,6 +251,23 @@ func _spark() -> bool:
 			return true
 	return false
 
+## would a way past still be open with this spot taken as well?
+func _clear_of(s: float, x: float, hw: float, hl: float) -> bool:
+	var L := [[s - hl - 1., s + hl + 1., x - hw - .4, x + hw + .4]]
+	for h in W.haz:
+		if not h.has("hop"):
+			L.append([h.s - h.hl - 1., h.s + h.hl + 1., h.x - h.hw - .4, h.x + h.hw + .4])
+	return Guard.escape(W, P.s + 3., P.x, 48., L)
+
+## aims at the rider in turn with places beside, keeping a way open; NAN if there is none
+func _pick(s: float, r: float) -> float:
+	var hw := W.sec_at(s).hw(s) - r - .1
+	for i in 5:
+		var x := clampf(P.x + [0., 4.8, -4.8, 0., 6.][(E.n + i) % 5] * E.side, -hw, hw)
+		if _clear_of(s, x, r, r):
+			return x
+	return NAN
+
 func _a_lane(dt: float) -> bool:
 	var g := E.c as Dragon
 	var T: float = [1.35, 1.2, 1.05][stage]
@@ -259,7 +277,7 @@ func _a_lane(dt: float) -> bool:
 		var xs := [E.aim]
 		if atk == "lanes":
 			for e: float in [6.4, -6.4]:
-				if absf(E.aim + e) <= hw and xs.size() < 1 + stage:
+				if absf(E.aim + e) <= hw and xs.size() < 1 + stage and hw > 6.5:
 					xs.append(E.aim + e)
 		for x: float in xs:
 			E.lane(g.info.g)
@@ -304,8 +322,9 @@ func _a_fire(_dt: float) -> bool:
 	if E.once():
 		E.n = 0
 	if E.n < many and at > E.n * [.62, .55, .46][stage]:
-		var hw := W.sec_at(P.s + 28.).hw(P.s + 28.) - 1.7
-		E._drop(P.s + P.vs * 1.42, clampf(P.x + [0., 3.6, -3.6, 0., 5.2][E.n % 5] * E.side, -hw, hw))
+		var x := _pick(P.s + P.vs * 1.42, 1.7)
+		if not is_nan(x):
+			E._drop(P.s + P.vs * 1.42, x)
 		E.n += 1
 	return E.n >= many and E.rocks.is_empty()
 
@@ -335,12 +354,12 @@ func _a_strike(dt: float) -> bool:
 		Sfx.play("roar_worm", -3., 1.5)
 	var q := at / T
 	w.mouth = 1.
-	if q < .55:
+	if q < .5:
 		E.d = E.d.lerp(Vector3(lerpf(E.side * 5., E.aim, .3), 16., E.target - P.s + 9.), minf(1., dt * 4.))
-	elif q < .86:
+	elif q < .78:
 		E.d = E.d.lerp(Vector3(E.aim, .8, E.target - P.s), minf(1., dt * 16.))
 	else:
-		var o := smoothstep(.86, 1.12, q)
+		var o := smoothstep(.78, .98, q)
 		E.d = Vector3(lerpf(E.aim, E.side * (hw + 8.), sqrt(o)), lerpf(.8, 14., o), lerpf(E.target - P.s, 32., o))
 	return q > 1.15 and spouts.is_empty()
 
@@ -351,12 +370,33 @@ func _a_spout(_dt: float) -> bool:
 		E.n = 0
 	if E.n < many and at > E.n * [.6, .5, .42][stage]:
 		var s := P.s + P.vs * 1.45
-		var hw := W.sec_at(s).hw(s) - 1.7
-		var x := clampf(P.x + [0., 3.6, -3.6, 0., 5.2][E.n % 5] * E.side, -hw, hw)
+		var x := _pick(s, 1.6)
+		if is_nan(x):
+			E.n += 1
+			return false
 		spouts.append({ring = E.ring((E.c as Serpent).info.g, 2.4), h = E.danger(s, x, 1.6, 1.6, 6.), s = s, x = x, t = 0., T = 1.45, head = false})
 		Sfx.play("warn", -9., 1.2)
 		E.n += 1
 	return E.n >= many and spouts.is_empty()
+
+func _geyser(s: float, x: float) -> void:
+	var p := FX.make([70, 110, 150][Perf.level], .95, .85, false)
+	var m: ParticleProcessMaterial = p.process_material
+	m.direction = Vector3.UP
+	m.spread = 7.
+	m.initial_velocity_min = 5.
+	m.initial_velocity_max = 17.
+	m.gravity = Vector3(0, -20, 0)
+	m.scale_curve = FX.curve(.5, 1.1, 1.5)
+	m.color_ramp = FX.ramp(Color(.92, 1, 1, .85), Color(.75, .95, 1, .55), Color(.8, .95, 1, 0))
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m.emission_sphere_radius = .8
+	p.one_shot = true
+	p.explosiveness = .75
+	E.add_child(p)
+	p.position = W.T.pos(s, x, E.base(s))
+	p.emitting = true
+	E.get_tree().create_timer(1.5).timeout.connect(p.queue_free)
 
 func _spouts(dt: float) -> void:
 	for i in range(spouts.size() - 1, -1, -1):
@@ -366,13 +406,15 @@ func _spouts(dt: float) -> void:
 		if k < 1.:
 			E.put(q.ring, q.s, q.x)
 			q.ring.material_override.set_shader_parameter("t", k)
-		if k > (.74 if q.head else .9) and not q.h.armed and not q.has("out"):
+		if k > (.70 if q.head else .9) and not q.h.armed and not q.has("out"):
 			q.h.armed = true
 			q.out = true
 			E.shake(.5)
 			Sfx.play("splash", 2., .7)
 			E.spray(q.s, q.x, 1.7)
-		if k > (.98 if q.head else 1.12):
+			if not q.head:
+				_geyser(q.s, q.x)
+		if k > (.92 if q.head else 1.12):
 			q.h.armed = false
 			W.haz.erase(q.h)
 			E.unmark(q.ring)
@@ -385,7 +427,7 @@ func _dragon(dt: float) -> void:
 	match E.ph:
 		0:
 			var q := smoothstep(0., 3., E.pt)
-			E.d = Vector3(E.side * 20. * (1. - q), lerpf(30., 15., q), lerpf(-60., 50., q))
+			E.d = Vector3(E.side * 20. * (1. - q), lerpf(30., 9., q), lerpf(-60., 60., q))
 			g.turn = -E.side * (1. - q)
 			g.glide = clampf(1.8 - E.pt, 0., .8)
 			g.tuck = 1.
@@ -394,7 +436,7 @@ func _dragon(dt: float) -> void:
 			g.carry = 0.
 			E.at(g, P.s + E.d.z, E.d.x, E.d.y, 0., 1.)
 		1, 2:
-			var to := Vector3(sin(E.t * .7) * 5., 12.5 + sin(E.t * 1.2) * .9, 47.)
+			var to := Vector3(sin(E.t * .7) * 5., 7. + sin(E.t * 1.2) * .7, 60.)
 			if E.ph == 2:
 				to += Vector3(sin(E.pt * 9.) * 2., 3.5 * sin(minf(E.pt, 2.) * PI * .5), 6.)
 			E.d = E.d.lerp(to, minf(1., dt * 2.2))
@@ -409,7 +451,7 @@ func _dragon(dt: float) -> void:
 			# the wings give out: it rolls over and goes down beside the route
 			var q := E.pt
 			var x := E.side * (W.sec_at(P.s + 50.).hw(P.s + 50.) + 9.)
-			E.d = Vector3(lerpf(E.d.x, x, minf(1., dt * 1.6)), 13. + 3. * sin(minf(q, 1.) * PI) - 11. * maxf(0., q - .6) * maxf(0., q - .6), 50. + q * 3.)
+			E.d = Vector3(lerpf(E.d.x, x, minf(1., dt * 1.6)), 7.5 + 4. * sin(minf(q, 1.) * PI) - 7. * maxf(0., q - .6) * maxf(0., q - .6), 60. + q * 3.)
 			g.glide = 1.
 			g.turn = lerpf(g.turn, E.side * 1.6, minf(1., dt * 2.))
 			g.pitch = lerpf(g.pitch, -.7, minf(1., dt * 1.6))
@@ -435,7 +477,7 @@ func _serpent(dt: float) -> void:
 	var hit := flinch * flinch
 	_spouts(dt)
 	if E.ph <= 2 and atk != "strike":
-		var to := Vector3(E.side * 6., 14. + sin(E.t * 2.), 37.)
+		var to := Vector3(E.side * 6., 9.5 + sin(E.t * 2.), 37.)
 		if E.ph == 2:
 			to += Vector3(sin(E.pt * 10.) * 2.5, 4., 5.)
 		E.d = E.d.lerp(to, minf(1., dt * 2.5))

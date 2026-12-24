@@ -480,6 +480,6 @@ func tick(dt: float, s: float) -> void:
 				if l[0] < s - 3.2: # missed: gone before it fills the lens
 					n.visible = false
 					continue
-				n.rotation.y = time * 1.6 + l[0]
+				n.rotation.y = time * 1.6 + l[0] if l[3] < 3 else -T.yaw(l[0]) + .65 * sin(time * 2.2 + l[0]) # icons keep facing the rider
 				n.position.y = float(n.get_meta("h")) + .10 * sin(time * 2.6 + l[0]) + (wave(l[0], l[1], time) if q.depth > .3 else 0.)
 				n.rotation.z = .12 * sin(time * 2.1 + l[1])

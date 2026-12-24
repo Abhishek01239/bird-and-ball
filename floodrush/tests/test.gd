@@ -21,12 +21,242 @@ func _ready() -> void:
 		await view(String(a.get("only", "")), int(a.get("seed", "3")))
 	elif a.part == "storm":
 		await storm(int(a.get("seed", "1")))
+	elif a.part == "power":
+		await power(int(a.get("seed", "1")))
+	elif a.part == "boss":
+		await boss(String(a.get("only", "8,6")), int(a.get("seed", "1")))
 	elif a.part == "wild":
 		await wild()
 	else:
 		await flow()
 	print("%s: %d checks, %d failed" % [a.get("part", "route"), n, bad])
 	get_tree().quit(1 if bad else 0)
+
+## Power-ups do what they say, lie where they can be reached, and end; goals and gifts pay once and survive a reload.
+func power(sd: int) -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	var P: PlayerTube = G.P
+	var B: Powers = G.B
+	# placement over a long ride through every world
+	var seen := {}
+	var bad_ := 0
+	for z in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
+		_world(G, z, sd + z)
+		for i in 60 * 22:
+			await get_tree().process_frame
+			for q in G.W.secs:
+				for l in q.loot:
+					if l[4] and l[3] >= Powers.FIRST and l[3] < Powers.SPARK and not seen.has(l[4]):
+						seen[l[4]] = [z, l[3]]
+						if absf(l[1]) > q.hw(l[0]) - 1. or not Guard.open(G.W, l[0] - 5., l[0] + 2., l[1] - .5, l[1] + .5, .1):
+							bad_ += 1
+		if z == 5:
+			ok(seen.size() >= 6, "power-ups turn up regularly (%d in six rides)" % seen.size())
+	var kinds := {}
+	for k in seen:
+		kinds[seen[k][1]] = true
+	ok(bad_ == 0, "power-ups lie on open water (%d of %d do not)" % [bad_, seen.size()])
+	ok(kinds.size() == 4, "all four kinds appear (%s)" % [kinds.keys()])
+	print("seed %d: %d power-ups in 12 rides" % [sd, seen.size()])
+	# shield: takes one blow, not two
+	_world(G, 0, sd, false)
+	P.god = false
+	await wait(.3)
+	B.take(4, P.position)
+	ok(P.shield, "shield on")
+	P.safe = 0.
+	ok(P.strike() and P.chambers == 3 and not P.shield, "the shield takes the first blow")
+	ok(not P.strike(), "a moment of safety follows")
+	P.safe = 0.
+	P.strike()
+	ok(P.chambers == 2, "the next blow costs a chamber")
+	await wait(.5)
+	ok(not B.bubble.visible, "the bubble is gone")
+	# magnet: ducks out of reach come over
+	B.reset()
+	var got: int = G.ducks
+	B.take(3, P.position)
+	var hung := 0
+	for i in 6:
+		var s := P.s + 14. + i * 2.
+		G.W.hang(s, P.x + (4. if P.x < 0. else -4.), G.W.sec_at(s).off(s, P.x) + .4, 0)
+		hung += 1
+	await wait(1.6)
+	ok(G.ducks - got >= hung - 1, "the magnet brings ducks from 4 m (%d of %d)" % [G.ducks - got, hung])
+	ok(B.pulled.is_empty() or B.left.magnet > 0., "nothing is left hanging")
+	# double score
+	B.reset()
+	var s0: float = G.score
+	G.add_score(100)
+	ok(is_equal_approx(G.score - s0, 100.), "plain score")
+	B.take(6, P.position)
+	s0 = G.score
+	G.add_score(100)
+	ok(is_equal_approx(G.score - s0, 200.), "double score")
+	# slow time: the world slows, the clock of the power-up does not
+	B.reset()
+	B.take(5, P.position)
+	await wait(1.)
+	ok(B.rate < .65, "time slows (%.2f)" % B.rate)
+	await wait(6.)
+	ok(B.left.slow == 0. and B.rate == 1., "and runs normally again (%.2f)" % B.rate)
+	G.to_menu()
+	ok(B.left.star == 0. or G.st == G.MENU, "menu")
+	G.start()
+	ok(B.left.star == 0. and B.left.magnet == 0. and not P.shield and B.rate == 1., "a new ride starts without leftovers")
+	G.to_menu()
+	# goals
+	Save.d.goals = {}
+	Save.d.ducks = 0
+	Save.d.gift = ""
+	Save.d.streak = 0
+	Goals.roll("2030-01-01")
+	var L: Array = Save.d.goals.list
+	ok(L.size() == 3 and L[0].k != L[1].k and L[1].k != L[2].k and L[0].k != L[2].k, "three different goals")
+	for y in 400: # over a year of days: always three valid ones
+		Goals.roll(Time.get_date_string_from_unix_time(1893456000 + 86400 * y))
+		for g in Save.d.goals.list:
+			if g.goal <= 0. or "%" in Goals.text(g):
+				ok(false, "goal %s" % [g])
+	Save.d.goals = {}
+	Goals.roll("2030-01-01")
+	L = Save.d.goals.list
+	ok(Goals.claim(0) == 0, "nothing to collect yet")
+	Goals.add(L[0].k, L[0].goal * .5)
+	Goals.add(L[0].k, L[0].goal * .4)
+	ok(not Goals.ready(L[0]), "progress alone does not pay")
+	Goals.add(L[0].k, L[0].goal * 2.)
+	ok(L[0].have == L[0].goal and Goals.ready(L[0]), "goal reached")
+	Save.d = JSON.parse_string(JSON.stringify(Save.d)) # what a restart does to the numbers
+	L = Save.d.goals.list
+	ok(Goals.claim(0) == 80 and Goals.claim(0) == 0 and int(Save.d.ducks) == 80, "pays once, also after a reload")
+	Goals.roll("2030-01-01")
+	Goals.roll("2029-12-30")
+	ok(L[0].got and Save.d.goals.list[0].got, "same day or a clock set back changes nothing")
+	Goals.add(L[1].k, 1e6)
+	Goals.add(L[2].k, 1e6)
+	ok(Goals.claim(1) == 180 and Goals.claim(2) == 350 + 200, "all three bring the bonus")
+	Goals.roll("2030-01-02")
+	ok(not Save.d.goals.list[0].got and Save.d.goals.list[0].have == 0., "new goals the next day")
+	Goals.add(Save.d.goals.list[0].k, 1e6)
+	var had := int(Save.d.ducks)
+	Goals.roll("2030-01-03")
+	ok(int(Save.d.ducks) == had + 80, "a reached goal is paid even if it was not collected")
+	# gifts
+	ok(Goals.gift("2030-01-01") == 50 and Goals.gift("2030-01-01") == 0, "one gift a day")
+	ok(Goals.gift("2030-01-02") == 80 and Goals.gift("2030-01-03") == 120, "the gift grows day by day")
+	ok(Goals.gift("2030-01-02") == 0, "no gift for a clock set back")
+	ok(Goals.gift("2030-01-05") == 50, "a missed day starts over")
+	for i in range(6, 12):
+		Goals.gift("2030-01-%02d" % i)
+	ok(int(Save.d.streak) == 7 and Goals.gift("2030-01-12") == 50, "after a week it starts again")
+	G.U.goals()
+	await wait(.1)
+	ok(G.U.sheet != null and G.U.back(), "goals screen opens and closes")
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
+
+## Boss chases from arrival to defeat: attacks, sparks, stages, sight, prize; and the two ways it can end otherwise.
+func boss(only: String, sd: int) -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	for z in only.split(","):
+		G.W.planner.force_ev = ""
+		G.W.planner.force_zone = int(z)
+		seed(sd)
+		G.new_world()
+		G.W.planner.force_ev = "boss"
+		G.W.planner.boss_at = 0.
+		G.start()
+		G.P.god = true
+		G.P.bot = true
+		var g := 0.
+		while G.E.ev != "boss" and g < 40.:
+			await get_tree().process_frame
+			g += 1 / 60.
+		var who: String = G.E.sp
+		var name_ := "%s in world %s" % [who, z]
+		ok(G.E.ev == "boss", name_ + " arrives")
+		var c0: int = G.stat.crash
+		var score0: float = G.score
+		var stages := {}
+		var cov := 0.
+		var cn := 0
+		var cmax := 0.
+		var gap_ := 0
+		var blind := 0
+		g = 0.
+		while G.E.ev == "boss" and g < 90.:
+			await get_tree().process_frame
+			g += 1 / 60.
+			stages[G.E.B.stage] = true
+			var q: WorldGen.Sec = G.W.sec_at(G.P.s + 60.)
+			if G.E.ph < 3 and (q.dark > .3 or q.g0 < INF):
+				gap_ += 1
+			if G.E.c and Engine.get_process_frames() % 10 == 0:
+				var v: float = G.E.covered(true)
+				cov += v
+				cn += 1
+				blind = blind + 1 if v > .35 else 0
+				cmax = maxf(cmax, blind / 6.) # seconds in a row
+		var B: Boss = G.E.B
+		ok(G.E.ev != "boss" and g < 85., name_ + " ends (%.0f s)" % g)
+		ok(B.won, name_ + " can be beaten (%d left)" % B.hp)
+		ok(stages.size() == 3, name_ + " has three stages")
+		ok(B.used.size() >= 4, name_ + " varies its attacks (%s)" % [B.used])
+		ok(gap_ == 0, name_ + " stays over open water")
+		ok(cov / maxi(1, cn) < .06 and cmax < .55, "%s leaves the route in view (avg %.2f, longest %.2f s)" % [name_, cov / maxi(1, cn), cmax])
+		ok(G.stat.crash - c0 <= 3, "%s can be ridden (%d crashes)" % [name_, G.stat.crash - c0])
+		ok(G.W.haz.is_empty() and G.E.marks.is_empty() and B.spouts.is_empty() and B.bolts.is_empty() and G.E.rocks.is_empty(), name_ + " leaves nothing behind")
+		ok(G.score - score0 > 5000., name_ + " pays")
+		print("seed %d: %s %.0f s, %d crashes, %s, cover %.3f/%.2f s" % [sd, name_, g, G.stat.crash - c0, B.used, cov / maxi(1, cn), cmax])
+		var d0: int = G.ducks
+		var s1: float = G.P.s
+		while G.P.s < s1 + 130.:
+			await get_tree().process_frame
+		ok(G.ducks - d0 > 25, name_ + " drops a prize that can be collected (%d ducks)" % (G.ducks - d0))
+		ok(G.W.planner.boss_left == 0 and G.W.planner.boss_at > G.P.s + 1500., "the next chase is a good way off")
+		G.to_menu()
+		await wait(.1)
+	# ignoring the sparks: it gives up in the end
+	_world(G, int(only.split(",")[0]), sd, false)
+	G.W.planner.force_ev = "boss"
+	while G.E.ev != "boss":
+		await get_tree().process_frame
+	G.E.t = Boss.LIMIT - 1.
+	G.E.next(1)
+	var w := 0.
+	while G.E.ev == "boss" and w < 12.:
+		await get_tree().process_frame
+		w += 1 / 60.
+	ok(w < 12. and not G.E.B.won, "an unbeaten boss leaves (%.0f s)" % w)
+	# losing the last chamber in the middle of a chase
+	_world(G, int(only.split(",")[0]), sd)
+	G.W.planner.force_ev = "boss"
+	while G.E.ev != "boss" or G.E.ph < 1:
+		await get_tree().process_frame
+	await wait(3.)
+	G.P.god = false
+	G.P.shield = false
+	G.P.chambers = 1
+	G.P.safe = 0.
+	G.P.strike()
+	await wait(1.6)
+	ok(G.st == G.DEAD, "the run can end in a chase")
+	G.start()
+	await wait(.5)
+	ok(G.st == G.RUN and G.E.ev == "" and G.W.haz.is_empty() and G.W.planner.boss_left == 0, "and the next one starts clean")
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
 
 ## Sweeps the set of reachable lateral positions through every static obstacle, without hopping or ducking.
 func route(sd: int, L: float) -> void:
