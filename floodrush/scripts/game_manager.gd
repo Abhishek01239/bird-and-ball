@@ -30,6 +30,7 @@ var log_t := 0.
 var who := 0 ## rider of this run
 var best_was := 0. ## best distance when the run began
 var banked := [0, 0.] ## ducks and metres of this run already in the profile
+var ride_t := 0. ## seconds ridden in this run
 var rescued := false ## the second chance has been used
 var offered := false ## and is being offered right now: the world waits
 var nth := 0 ## ducks seen by the raccoon
@@ -116,6 +117,9 @@ func _ready() -> void:
 		Save.d.char = int(qa.char)
 	if qa.has("tube"):
 		Save.d.tube = int(qa.tube)
+	Ads.calm = func() -> bool: return st == MENU and U.sheet == null
+	Ads.idle = func() -> bool: return st == MENU or st == DEAD
+	Ads.boot()
 	U.menu_open()
 	if qa.has("ui"):
 		match qa.ui:
@@ -134,6 +138,12 @@ func _ready() -> void:
 				U.locker(1)
 			"settings":
 				U.settings()
+			"privacy":
+				U.privacy()
+			"wipe":
+				U.wipe_ask()
+			"age":
+				U.age_open()
 			"up":
 				Save.d.ducks = 640
 				Save.d.up = {magnet = 2, boost = 5}
@@ -150,6 +160,11 @@ func _ready() -> void:
 	if qa.has("up"):
 		for k in Gear.UP:
 			Save.d.up[k] = Gear.top(k)
+	if qa.has("adnow"): # films: an ad is due after this run
+		Save.d.runs = 9
+		Ads.runs = 9
+		Ads.born = -1e9
+		Save.d.best = 2000.
 	if qa.has("secs"):
 		secs = float(qa.secs)
 	if qa.has("shots") or qa.has("skip"):
@@ -204,6 +219,7 @@ func start() -> void:
 		P.shield = true
 	best_was = Save.d.best
 	banked = [0, 0.]
+	ride_t = 0.
 	rescued = false
 	offered = false
 	nth = 0
@@ -243,6 +259,8 @@ func pause(on: bool) -> void:
 
 func _notification(n: int) -> void:
 	if n == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if Ads.busy():
+			return # an ad is about to cover the game; its own close button counts
 		match st:
 			RUN:
 				pause(true)
@@ -370,15 +388,19 @@ func _landing() -> Vector2:
 				return Vector2(s, x)
 	return Guard.NO
 
-func can_rescue() -> bool:
-	return not rescued and dist > 60. and Save.d.ducks >= Gear.rescue(dist) and not is_nan(_landing().x)
+func can_pay() -> bool:
+	return Save.d.ducks >= Gear.rescue(dist)
+
+func can_rescue(free := false) -> bool:
+	return not rescued and dist > 60. and (free or can_pay() or Ads.can_reward()) and not is_nan(_landing().x)
 
 ## pay and go on: a boss fight continues where it was, every other danger is gone
-func rescue() -> bool:
-	if st != DEAD or not can_rescue():
+func rescue(free := false) -> bool:
+	if st != DEAD or not can_rescue(free) or not (free or can_pay()):
 		return false
 	var at := _landing()
-	Save.d.ducks -= Gear.rescue(dist)
+	if not free:
+		Save.d.ducks -= Gear.rescue(dist)
 	Save.save()
 	rescued = true
 	offered = false
@@ -395,7 +417,17 @@ func rescue() -> bool:
 	U.hud_open(true)
 	U.pop("SECOND CHANCE")
 	Sfx.play("start", -4.)
+	if free: # hands are not on the screen yet after an ad
+		_hold.call_deferred()
 	return true
+
+func _hold() -> void:
+	for i in 3: # let the camera settle first
+		await get_tree().process_frame
+	if st == RUN:
+		st = PAUSE
+		I.active(false)
+		pause(false)
 
 func _pop(why: String) -> void:
 	stat.pop = why
@@ -418,9 +450,9 @@ func _pop(why: String) -> void:
 			offered = true
 			U.rescue_open(why, best)
 			if qa.has("rescue"):
-				get_tree().create_timer(float(qa.rescue)).timeout.connect(rescue)
+				get_tree().create_timer(float(qa.rescue)).timeout.connect(func() -> void: rescue())
 		else:
-			U.over_open(why, best))
+			U.finish(why, best))
 
 var cost := PackedInt32Array()
 
@@ -467,6 +499,7 @@ func _frame(dt: float) -> void:
 		P.safe = 0.
 		P.strike()
 	if st == RUN:
+		ride_t += real
 		var was := dist
 		dist = P.s - P.start_s
 		if dist > was:

@@ -240,6 +240,18 @@ func menu_open() -> void:
 	r.add_child(wide(btn("Tube", func() -> void: locker(1))))
 	r.add_child(wide(btn("Settings", settings)))
 	v.add_child(r)
+	var pr := btn("Privacy", privacy, 0, 64)
+	pr.flat = true
+	pr.add_theme_font_size_override("font_size", 34)
+	for q in ["font_color", "font_hover_color", "font_pressed_color"]:
+		pr.add_theme_color_override(q, Color.WHITE)
+	pr.add_theme_constant_override("outline_size", 10)
+	pr.add_theme_color_override("font_outline_color", Color(NAVY, .8))
+	pr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pr.custom_minimum_size.x = 320
+	v.add_child(pr)
+	if Ads.needs_age():
+		age_open()
 
 ## the gift of the day, a week at a glance, and three goals
 func goals() -> void:
@@ -278,6 +290,16 @@ func goals() -> void:
 	for i in L.size():
 		v.add_child(_goal(L[i], i))
 	v.add_child(label("All three collected: %d bonus ducks" % Goals.BONUS if not Save.d.goals.bonus else "All done. New goals tomorrow", 34, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	if Ads.can_reward() and Ads.bonus_left() > 0:
+		v.add_child(btn("Watch an ad: +%d ducks (%d left today)" % [Ads.BONUS, Ads.bonus_left()], func() -> void:
+			Ads.reward(func() -> void:
+				Ads.count_bonus()
+				Goals.pay(Ads.BONUS)
+				Save.save(), func(ok: bool) -> void:
+				if ok:
+					Sfx.play("goal", -2.)
+				if G.st == G.MENU:
+					goals()), 2, 110))
 	v.add_child(btn("Done", menu_open, 2))
 
 func _goal(g: Dictionary, i: int) -> Control:
@@ -505,7 +527,7 @@ func settings() -> void:
 		_choice(v, q[0], ["Off", "On"], int(Save.d[q[1]]), func(i: int) -> void:
 			Save.d[q[1]] = i == 1
 			Perf.fps())
-	v.add_child(gap(4))
+	v.add_child(btn("Privacy", privacy, 2, 100))
 	v.add_child(btn("Done", func() -> void:
 		Save.save()
 		if G.st == G.PAUSE:
@@ -513,7 +535,82 @@ func settings() -> void:
 		else:
 			menu_open(), 1, 150))
 
+# ---- privacy
+func _para(v: BoxContainer, t: String, size := 36, c := Color(NAVY, .85)) -> void:
+	var l := label(t, size, c)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(l)
+
+func _leave() -> void:
+	if G.st == G.PAUSE:
+		pause_open()
+	else:
+		menu_open()
+
+func privacy() -> void:
+	if menu:
+		menu.visible = false
+	var v := card(.35, false)
+	v.add_child(label("Privacy", 72, NAVY, true))
+	_para(v, "Your progress and settings are kept only on this phone. There is no account, and the game itself sends nothing to its developer.")
+	_para(v, "Ads come from Google AdMob. To show and measure them, Google receives information from this phone, such as its advertising ID, IP address and what happens with the ads.")
+	if Ads.policy_url() != "":
+		v.add_child(btn("Read the privacy policy", func() -> void: OS.shell_open(Ads.policy_url()), 2, 110))
+	elif Ads.test:
+		_para(v, "Test build: the address of the full policy has not been set yet.", 32, Color(.72, .20, .10))
+	if Ads.can_choose():
+		v.add_child(btn("Change ad privacy choices", Ads.choose, 2, 110))
+	if G.st == G.MENU:
+		v.add_child(btn("Delete my game data", wipe_ask, 2, 110))
+	v.add_child(btn("Done", _leave, 1, 150))
+
+func wipe_ask() -> void:
+	if menu:
+		menu.visible = false
+	var v := card(.45, false)
+	v.add_child(label("Delete game data?", 64, NAVY, true))
+	_para(v, "This removes your best distance, ducks, riders, tubes, upgrades, goals and settings from this phone. It cannot be undone.")
+	_para(v, "It does not reach data Google already holds from ads. You can reset or delete the advertising ID in Android's settings under Privacy, Ads.")
+	v.add_child(btn("Keep my data", privacy, 1, 150))
+	v.add_child(btn("Delete everything", func() -> void:
+		Save.wipe()
+		Ads.forget()
+		Goals.roll()
+		Sfx.volumes()
+		Perf.pick(-1)
+		Perf.apply(G.W, G.A)
+		Perf.fps()
+		G.W.planner.force_zone = 0
+		G.new_world()
+		menu_open(), 2, 110))
+
+## asked once, only when the game is offered to children and adults alike; says nothing about why an answer would matter
+func age_open(y := "") -> void:
+	if menu:
+		menu.visible = false
+	var v := card(.55, false)
+	v.add_child(label("What year were you born?", 60, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(label((y + "____").left(4), 130, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 16)
+	g.add_theme_constant_override("v_separation", 16)
+	for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "<"]:
+		if k == "":
+			g.add_child(wide(Control.new()))
+			continue
+		g.add_child(wide(btn(k, func() -> void: age_open(y.left(-1) if k == "<" and y != "" else (y + k).left(4) if k != "<" else y), 2, 120)))
+	v.add_child(g)
+	var now: int = Time.get_date_dict_from_system().year
+	var b := btn("Continue", func() -> void:
+		Ads.set_year(int(y))
+		menu_open(), 1, 150)
+	b.disabled = y.length() < 4 or int(y) < now - 120 or int(y) > now
+	v.add_child(b)
+
 func back() -> bool:
+	if Ads.needs_age():
+		return false
 	if sheet and G.st == G.MENU:
 		Save.save()
 		menu_open()
@@ -792,22 +889,62 @@ func pause_open() -> void:
 
 const DECIDE := 7.
 ## once a run, for ducks: ride on from here
-func rescue_open(why: String, best: bool) -> void:
+func rescue_open(why: String, best: bool, left := DECIDE) -> void:
 	hud.visible = false
 	var v := card(.30)
 	var c := Gear.rescue(G.dist)
 	v.add_child(label("Ride on from here?", 72, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(label(num(G.dist) + " m", 120, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(label("One second chance per run. You have %s ducks." % num(Save.d.ducks), 38, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	var pay: bool = G.can_pay()
+	var ad := Ads.can_reward()
+	var how := "Watch a short ad or use ducks" if ad and pay else ("Watch a short ad to ride on" if ad else "One second chance per run")
+	v.add_child(label("%s. You have %s ducks." % [how, num(Save.d.ducks)], 38, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
 	var f := Fuse.new()
 	f.custom_minimum_size = Vector2(0, 16)
 	v.add_child(f)
-	var b := btn("RIDE ON  %s ducks" % num(c), G.rescue, 1, 170)
-	b.add_theme_font_size_override("font_size", 60)
-	v.add_child(b)
-	v.add_child(btn("End run", func() -> void: over_open(why, best), 2))
-	offer = {t = DECIDE, why = why, best = best, fuse = f}
+	if ad:
+		var a := btn("WATCH AD, RIDE ON", func() -> void:
+			Ads.reward(Callable(), func(ok: bool) -> void:
+				if G.st != G.DEAD:
+					return
+				if ok and G.rescue(true):
+					return
+				offer.t = maxf(offer.t, 4.) # closed early or failed: nothing was used up
+				if G.can_rescue():
+					rescue_open(why, best, offer.t)
+				else:
+					finish(why, best)), 1, 170)
+		a.add_theme_font_size_override("font_size", 60)
+		v.add_child(a)
+	if pay:
+		var b := btn("RIDE ON  %s ducks" % num(c), func() -> void: G.rescue(), 2 if ad else 1, 120 if ad else 170)
+		b.add_theme_font_size_override("font_size", 44 if ad else 60)
+		v.add_child(b)
+	v.add_child(btn("End run", func() -> void: finish(why, best), 2))
+	offer = {t = left, why = why, best = best, fuse = f}
 
+## the run is over for good: now and then an ad, announced, then the results
+func finish(why: String, best: bool) -> void:
+	offer = {}
+	G.offered = false
+	doubled = false
+	if not Ads.due(G.ride_t, best):
+		over_open(why, best)
+		return
+	hud.visible = false
+	var v := card(.30, false)
+	v.add_child(label("Run over", 64, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(label(num(G.dist) + " m", 150, NAVY, true, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(label("A short ad, then your results", 42, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_CENTER))
+	var mine := sheet
+	# time for the fingers to leave the screen
+	get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		if is_instance_valid(mine) and sheet == mine and G.st == G.DEAD:
+			Ads.interstitial(func(_seen: bool) -> void:
+				if G.st == G.DEAD:
+					over_open(why, best)))
+
+var doubled := false ## the ducks of this run have been doubled
 func over_open(why: String, best: bool) -> void:
 	offer = {}
 	G.offered = false
@@ -828,6 +965,19 @@ func over_open(why: String, best: bool) -> void:
 	gr.add_child(gap())
 	gr.add_child(label("%d of %d%s" % [got, L.size(), ", collect in menu" if L.any(Goals.ready) else ""], 42, NAVY, true))
 	v.add_child(gr)
+	if doubled:
+		v.add_child(label("Doubled: +%s ducks" % num(G.ducks), 42, BLUE, true, HORIZONTAL_ALIGNMENT_CENTER))
+	elif G.ducks >= 10 and Ads.can_reward():
+		v.add_child(btn("Watch an ad: +%s ducks" % num(G.ducks), func() -> void:
+			var n: int = G.ducks
+			Ads.reward(func() -> void:
+				doubled = true
+				Goals.pay(n)
+				Save.save(), func(ok: bool) -> void:
+				if ok:
+					Sfx.play("goal", -2.)
+				if G.st == G.DEAD:
+					over_open(why, best)), 2, 120))
 	v.add_child(gap(4))
 	v.add_child(btn("RIDE AGAIN", G.start, 1, 170))
 	v.add_child(btn("Main menu", G.to_menu, 2))
@@ -902,11 +1052,12 @@ func _process(dt: float) -> void:
 		if G.st != G.DEAD:
 			offer = {}
 		else:
-			offer.t -= dt
+			if not Ads.busy():
+				offer.t -= dt
 			offer.fuse.k = clampf(offer.t / DECIDE, 0., 1.)
 			offer.fuse.queue_redraw()
 			if offer.t <= 0.:
-				over_open(offer.why, offer.best)
+				finish(offer.why, offer.best)
 	if cd > 0. and G.st == G.PAUSE:
 		cd -= dt
 		L.count.text = str(ceili(cd / .7)) if cd > 0. else ""

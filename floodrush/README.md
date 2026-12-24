@@ -1,6 +1,6 @@
 # Frostline Dash: Flood Rush
 
-Endless water-riding adventure for Android, portrait. A small animal in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks, a frozen valley, red canyons, tide islands, an alien reach, ember fields, an avalanche pass, a live railway and a desert under a sandstorm, with the dragons, giants, serpents and whale of Frostline: Wild Dimension living in them. Godot 4.4.1, GDScript, no plugins.
+Endless water-riding adventure for Android, portrait. A small animal in an inflatable tube is carried over flooded rooftops, through houses, drains, mountain rapids, an abandoned ironworks, a frozen valley, red canyons, tide islands, an alien reach, ember fields, an avalanche pass, a live railway and a desert under a sandstorm, with the dragons, giants, serpents and whale of Frostline: Wild Dimension living in them. Godot 4.7.2, GDScript. On Android a small plugin of its own connects Google's ads and consent SDKs; the game is complete and playable offline without them.
 
 ## Controls
 
@@ -110,6 +110,8 @@ Once per run, after a pop or a fall, the ride can go on for 100 ducks plus 50 pe
 | `audio_manager.gd`, `save_system.gd`, `game_ui.gd` | Sound, profile, screens |
 | `disaster.gd`, `guard.gd` | Disasters and native hazards; spawn checks |
 | `powers.gd`, `goals.gd`, `boss.gd` | Power-ups, daily goals and gifts, boss chases |
+| `ads.gd`, `../release.cfg` | When ads may appear, rewards, consent, audience; the owner's IDs and choices |
+| `../addons/frost_ads/`, `../android_plugin/` | The compiled Android plugin with its export settings, and its source |
 | `gear.gd` | Upgrades, rider abilities, price of the second chance |
 | `zone_storm.gd` | Sections of the pass, the railway and the dunes |
 | `wild.gd` | Creature encounters, rides, telegraphs, distant life |
@@ -135,8 +137,29 @@ Useful arguments: `--zone=0..11`, `--ev=dragon:fire` (which creature appears), `
 
 ## Build
 
-Needs the Godot 4.4.1 Android export templates, an Android SDK, JDK 17 and a debug keystore set in the editor settings.
+Needs Godot 4.7.2 with Android export templates, Android SDK platform 36 with build tools 36.1.0, JDK 17 and a debug keystore set in the editor settings.
+
+A test build. It always shows Google's test ads:
 
 ```bash
-godot --headless --path . --export-debug "Android APK" build/FrostlineFloodRush.apk
+godot --headless --path . --install-android-build-template --export-debug "Android APK" build/FrostlineFloodRush.apk
 ```
+
+The store build needs your own signing key and settings: `docs/google-play-release-checklist.md`.
+
+After changing `android_plugin/`:
+
+```bash
+tools/build_ads_plugin.sh
+```
+
+## Ads, privacy and publishing
+
+| Document | About |
+|---|---|
+| `docs/google-play-release-checklist.md` | Everything between this repository and the store |
+| `docs/admob-setup-guide.md` | Your AdMob account, IDs and safe testing |
+| `docs/target-audience-checklist.md` | A decision only the owner can make |
+| `docs/privacy-policy.md`, `.html` | Prepared policy with placeholders |
+| `docs/google-play-data-safety.md` | Prepared answers for the Data safety form |
+| `docs/third-party-sdk-audit.md` | What is inside the build |

@@ -27,6 +27,8 @@ func _ready() -> void:
 		await gear()
 	elif a.part == "rescue":
 		await rescue(int(a.get("seed", "1")))
+	elif a.part == "ads":
+		await ads()
 	elif a.part == "boss":
 		await boss(String(a.get("only", "8,6")), int(a.get("seed", "1")))
 	elif a.part == "wild":
@@ -187,6 +189,313 @@ func swerve(G: Node3D) -> float:
 	return t
 
 ## The second chance: offered once, paid once, always on clear water, and the ride goes on.
+const FakeAds := preload("res://tests/fake_ads.gd")
+
+func _count(F: Node, what: String, k := "") -> int:
+	return F.calls.filter(func(c: Array) -> bool: return c[0] == what and (k == "" or c[1] == k)).size()
+
+## a fresh start of the app as far as ads are concerned
+func _ads(consent := "ok", mode := "", who := "adult") -> Node:
+	Ads.forget()
+	Ads.asked = false
+	Ads.starting = false
+	Ads.last = -1e9
+	Ads.born = Ads.now()
+	Ads.runs = 0
+	Ads.shown = 0
+	Ads.job = {}
+	for k in ["rewarded", "interstitial"]:
+		Ads.loading[k] = false
+		Ads.retry[k] = 0.
+		Ads.fails[k] = 0
+	Ads.test = true
+	Ads.cfg = ConfigFile.new()
+	Ads.cfg.set_value("audience", "mode", mode)
+	Ads.cfg.set_value("test", "act_as", who)
+	Save.d.ads = {}
+	Save.d.age = ""
+	var F: Node = FakeAds.new()
+	F.consent = consent
+	add_child(F)
+	Ads.use(F)
+	return F
+
+func _die(G: Node3D, m := 70., secs := 60., best := 1e6) -> void:
+	G.start()
+	G.P.god = true
+	while G.dist < m or (m > 60. and not G.can_rescue(true)):
+		await get_tree().process_frame
+	G.ride_t = secs
+	G.best_was = best
+	G.ducks = 40
+	G.P.god = false
+	G.P.shield = false
+	G.P.safe = 0.
+	G.P.chambers = 1
+	G.P.strike()
+
+func _top(G: Node3D) -> Node:
+	return G.U.sheet if G.U.sheet else (G.U.menu if G.U.menu else G.U)
+
+func _press(G: Node3D, t: String) -> bool:
+	for b in _top(G).find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.is_queued_for_deletion() and t in b.text and not b.disabled:
+			b.pressed.emit()
+			return true
+	return false
+
+func _has(G: Node3D, t: String) -> bool:
+	return _top(G).find_children("*", "", true, false).any(func(b: Node) -> bool: return (b is Button or b is Label) and b.is_visible_in_tree() and t in b.text)
+
+## Consent before anything, rewards only when earned, interstitials rarely and never in a ride, and a whole game without any of it.
+func ads() -> void:
+	var before := Save.d.duplicate(true)
+	Save.d.seen = true
+	Save.d.up = {}
+	Save.d.char = 0
+	Save.d.ducks = 0
+	Save.d.runs = 50
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.3)
+	# no plugin at all
+	ok(Ads.B == null and not Ads.can_reward() and not Ads.due(99., false), "no ads without the plugin")
+	await _die(G)
+	await wait(1.4)
+	ok(_has(G, "RIDE AGAIN") and not _has(G, "ad"), "results without a trace of ads")
+	G.to_menu()
+
+	# consent: nothing is asked of Google's ad SDK before the form was answered; no form during a ride
+	var F := _ads("ask")
+	F.auto = false
+	G.start()
+	await wait(1.5)
+	ok(_count(F, "gather") == 1 and _count(F, "form") == 0, "consent is looked up, the form waits while riding")
+	ok(_count(F, "start") == 0 and _count(F, "load") == 0, "no ad SDK before consent")
+	G.pause(true)
+	await wait(.7)
+	ok(_count(F, "form") == 0, "nor on the pause screen")
+	G.to_menu()
+	await wait(.8)
+	ok(_count(F, "form") == 1, "Google's form is shown in the menu")
+	await wait(.8)
+	ok(_count(F, "start") == 0, "still nothing while the form is open")
+	F.answer(false)
+	await wait(1.2)
+	ok(_count(F, "start") == 0 and _count(F, "load") == 0 and not Ads.can_reward(), "not allowed: no ads requested")
+	F.answer(true)
+	await wait(1.6)
+	ok(_count(F, "start") == 1 and _count(F, "load", "rewarded") == 1 and Ads.can_reward(), "allowed: started once, one rewarded ad fetched")
+	ok(F.calls.filter(func(c: Array) -> bool: return c[0] == "load").all(func(c: Array) -> bool: return Ads.TEST_PUB in c[2]), "only Google's test units in a test build")
+	G.U.privacy()
+	ok(_press(G, "ad privacy choices") and _count(F, "privacy") == 1, "privacy choices open Google's form")
+	await wait(.1)
+	F.agreed = false
+	ok(not Ads.can_reward(), "a withdrawn consent stops ads at once")
+	G.U.menu_open()
+
+	# offline at the consent lookup, then offline at loading
+	F = _ads("offline")
+	await wait(1.6)
+	ok(_count(F, "start") == 0 and not Ads.can_reward(), "offline: no ads")
+	F = _ads()
+	F.net = false
+	await wait(4.)
+	ok(_count(F, "load", "rewarded") == 1, "a failed load is not hammered (%d)" % _count(F, "load", "rewarded"))
+	Ads.skew += 25.
+	await wait(.8)
+	ok(_count(F, "load", "rewarded") == 2, "tried again later")
+	Ads.skew += 25.
+	await wait(.8)
+	ok(_count(F, "load", "rewarded") == 2, "and later still the next time")
+	await _die(G)
+	await wait(1.4)
+	ok(_has(G, "RIDE AGAIN") and not _has(G, "WATCH"), "no offer that cannot be kept")
+	G.to_menu()
+
+	# rewarded second chance, for every way an ad can go
+	for how: String in ["earn", "late", "skip", "fail"]:
+		F = _ads()
+		F.outcome = how
+		Save.d.ducks = 0
+		await wait(1.6)
+		await _die(G)
+		await wait(1.4)
+		ok(G.offered and _has(G, "WATCH AD, RIDE ON"), how + ": the offer names the ad")
+		ok(not _has(G, "RIDE ON  "), how + ": ducks are not offered without enough of them")
+		var have: int = Save.d.ducks
+		ok(_press(G, "WATCH AD"), "pressed")
+		ok(not G.rescued, how + ": nothing before the ad has ended")
+		await wait(.9)
+		if how in ["earn", "late"]:
+			ok(G.rescued and G.st == G.PAUSE and Save.d.ducks == have, how + ": back on the water, free, with a countdown")
+			await wait(2.4)
+			ok(G.st == G.RUN and G.P.alive, how + ": riding")
+			G.pause(true)
+		else:
+			ok(not G.rescued and G.st == G.DEAD and Save.d.ducks == have, how + ": no reward")
+			ok(G.offered or _has(G, "RIDE AGAIN"), how + ": the game goes on")
+			G.U.finish("pop", false)
+		G.to_menu()
+		ok(not AudioServer.is_bus_mute(0), how + ": sound is back")
+	F = _ads()
+	F.outcome = "hang"
+	await wait(1.6)
+	await _die(G)
+	await wait(1.4)
+	_press(G, "WATCH AD")
+	var left: float = G.U.offer.t
+	await wait(3.)
+	ok(Ads.busy() and G.U.offer.t == left, "the clock of the offer stands still behind an ad")
+	await wait(12.5)
+	ok(not Ads.busy() and not G.rescued, "an ad that never appears does not hold the game")
+	G.to_menu()
+
+	# double ducks and bonus ducks
+	for how: String in ["earn", "skip"]:
+		F = _ads()
+		F.outcome = how
+		await wait(1.6)
+		await _die(G, 30.)
+		await wait(1.4)
+		var n: int = G.ducks
+		var have: int = Save.d.ducks
+		ok(n >= 40 and _press(G, "Watch an ad: +%d ducks" % n), how + ": doubling is offered")
+		await wait(.9)
+		ok(Save.d.ducks == have + (n if how == "earn" else 0), how + ": %d ducks more" % (Save.d.ducks - have))
+		await wait(.8)
+		ok(not _has(G, "Watch an ad") and _has(G, "Doubled") == (how == "earn"), how + ": once per run")
+		G.to_menu()
+		G.U.goals()
+		await wait(.8)
+		for i in 7:
+			have = Save.d.ducks
+			var could := _press(G, "Watch an ad: +100")
+			ok(could == (how == "skip" or i < Ads.BONUS_DAY), how + ": bonus %d" % i)
+			await wait(1.4)
+			ok(Save.d.ducks - have == (100 if how == "earn" and could else 0), "paid %d" % (Save.d.ducks - have))
+			G.U.goals()
+		G.U.menu_open()
+
+	# interstitials
+	F = _ads()
+	Save.d.runs = 0
+	Ads.skew += 1000.
+	for i in 5: # a new player
+		await _die(G, 30.)
+		await wait(1.4)
+		ok(_has(G, "RIDE AGAIN") or i == 3, "run %d" % i)
+		if i == 2:
+			ok(_count(F, "show") == 0, "none in the first three runs")
+		if i == 3:
+			ok(_has(G, "A short ad, then your results"), "announced")
+			ok(_count(F, "show") == 0, "and not at once")
+			await wait(2.6)
+			ok(_count(F, "show", "interstitial") == 1 and _has(G, "RIDE AGAIN"), "then the ad, then the results")
+	ok(_count(F, "show") == 1, "not after the next run")
+	for i in 3:
+		await _die(G, 30.)
+		await wait(1.4)
+	ok(_count(F, "show") == 1, "enough runs but too soon")
+	Ads.skew += Ads.GAP
+	await _die(G, 30., 5.)
+	await wait(3.6)
+	ok(_count(F, "show") == 1, "not after a very short ride")
+	await _die(G, 30., 60., 0.)
+	await wait(3.6)
+	ok(_count(F, "show") == 1 and _has(G, "New best"), "not over a new best")
+	await _die(G, 30.)
+	await wait(1.4)
+	G._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await wait(2.)
+	ok(_count(F, "show") == 1 and G.st == G.MENU, "leaving before it starts cancels it")
+	var rides := 0
+	for i in 40: # a long evening: rides far apart in time
+		Ads.skew += 200.
+		var c := _count(F, "show")
+		await _die(G, 30.)
+		await wait(1.4)
+		if _has(G, "A short ad"):
+			await wait(2.2)
+		ok(_count(F, "show") - c <= 1, "one at most")
+		if _count(F, "show") > c:
+			ok(rides >= Ads.EVERY - 1 or c == 1, "%d rides between ads" % rides)
+			rides = 0
+		else:
+			rides += 1
+	ok(_count(F, "show") == Ads.SESSION, "%d in one session" % _count(F, "show"))
+	Ads.shown = 0
+	Save.d.ads.n = Ads.DAY
+	Ads.skew += 1000.
+	ok(not Ads.due(60., false), "and no more than %d a day" % Ads.DAY)
+	Save.d.ads.day = "2020-01-01"
+	await wait(1.2)
+	ok(Ads.due(60., false), "a new day counts anew")
+	F.outcome = "fail"
+	await _die(G, 30.)
+	await wait(4.)
+	ok(_has(G, "RIDE AGAIN"), "an interstitial that fails leaves the results")
+	G.to_menu()
+
+	# no loading and no showing while riding
+	F = _ads()
+	G.start()
+	G.P.god = true
+	await wait(3.)
+	ok(_count(F, "load") == 0 and _count(F, "show") == 0, "no ad work during a ride")
+	G.pause(true)
+	G.to_menu()
+
+	# who may see ads
+	F = _ads("ok", "mixed")
+	G.U.menu_open()
+	await wait(1.2)
+	ok(Ads.needs_age() and _count(F, "gather") == 0 and not Ads.can_reward(), "nothing before the age is known")
+	ok(_has(G, "What year were you born?") and not G.U.back(), "asked")
+	var y: int = Time.get_date_dict_from_system().year
+	for c in str(y - 9):
+		_press(G, c)
+	ok(_press(G, "Continue") and Save.d.age == "child", "a child")
+	await wait(1.6)
+	ok(F.calls.has(["gather", true, 0]) and F.calls.any(func(c: Array) -> bool: return c[0] == "start" and c[1] == "child"), "child treatment is passed on")
+	Ads.runs = 9
+	Ads.skew += 1000.
+	ok(not Ads.due(60., false) and _count(F, "load", "interstitial") == 0, "no interstitials for children")
+	for q in [[13, "child"], [14, "teen"], [18, "teen"], [19, "adult"]]:
+		Ads.set_year(y - q[0])
+		ok(Save.d.age == q[1], "born %d years ago: %s" % q)
+	for m: String in ["", "children", "mixed", "teens", "adults"]: # a store build
+		_ads("ok", m)
+		Ads.test = false
+		Save.d.age = "child"
+		ok(not Ads.allowed(), "%s: no ads without ids" % m)
+		Ads.cfg.set_value("admob", "app_id", "ca-app-pub-3940256099942544~3347511713")
+		Ads.cfg.set_value("admob", "rewarded", Ads.TEST.rewarded)
+		ok(not Ads.allowed() and Ads.unit("rewarded") == "", "Google's test ids are refused in a store build")
+		Ads.cfg.set_value("admob", "app_id", "ca-app-pub-1111111111111111~2222222222")
+		Ads.cfg.set_value("admob", "rewarded", "ca-app-pub-1111111111111111/3333333333")
+		ok(Ads.allowed() == (m in ["teens", "adults"]), "store build, audience '%s': %s" % [m, Ads.allowed()])
+		ok(Ads.unit("rewarded").ends_with("3333333333") and Ads.unit("interstitial") == "", "own ids are used, a missing one is left out")
+		Ads.cfg.set_value("audience", "families_sdk_verified", true)
+		ok(Ads.allowed() == (m != ""), "'%s' with a verified SDK" % m)
+
+	# privacy screen and deletion
+	F = _ads()
+	Save.d.ducks = 777
+	Save.d.best = 1234.
+	G.U.menu_open()
+	ok(_press(G, "Privacy") and _press(G, "Delete my game data") and Save.d.ducks == 777, "asks first")
+	ok(_press(G, "Keep my data") and Save.d.ducks == 777, "kept")
+	_press(G, "Delete my game data")
+	ok(_press(G, "Delete everything") and Save.d.ducks == 0 and Save.d.best == 0. and Save.d.chars == [0] and Ads.B == null, "gone, and ads stay off until the next start")
+	await wait(.3)
+	G.start()
+	await wait(.5)
+	ok(G.st == G.RUN, "and the game still starts")
+	Save.d = before
+	G.queue_free()
+	await wait(.1)
+
 func rescue(sd: int) -> void:
 	var before := Save.d.duplicate(true)
 	Save.d.seen = true

@@ -1,0 +1,35 @@
+# Target audience: your decision
+
+Google asks for the age groups your game is made for. The answer changes which ads are legal. It is not filled in for you, and `mode` in `release.cfg` is empty until you decide. While it is empty, a store build shows no ads.
+
+## What to weigh
+
+Google makes its own assessment from the look of the game and the store listing, and can remove a game whose declared audience does not match. Flood Rush has cartoon animals, rubber ducks and bright rings, which appeal to children. It also has dragons, boss chases and a realistic look that suit teenagers and adults. Declaring only "13 and over" may be questioned. Do not choose an older group just to get better-paying ads.
+
+| Your honest answer | `mode` | Play Console age groups | What the game does |
+|---|---|---|---|
+| Made for children | `children` | Under 13 only | Child-directed ad requests, G-rated, rewarded ads only, no advertising ID permission |
+| Made for children and older players | `mixed` | Under 13 and older groups | Asks once for the year of birth, in neutral words, before any ads software starts. Children are treated as above, teenagers get teen treatment |
+| Made for teenagers and adults | `teens` | 13 and over | Ads rated up to `max_ad_rating`, consent form where required |
+| Made for adults | `adults` | 18 and over | The same |
+
+If you are unsure, `mixed` is the cautious choice for this game.
+
+## If children are included
+
+- [ ] **Check the ads SDK first.** Google's public list of ads SDKs approved for children names `com.google.android.gms:play-services-ads` (19.0.0 or later). It did not name the newer SDK this game uses when checked on 24 December 2026. Look up `com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk` 1.7.0 in the [Google Play SDK Index](https://play.google.com/sdks). Only if it is marked for Families, set `families_sdk_verified=true`. Until then children see no ads. If it is not marked, ask for the plugin to be changed to `play-services-ads`.
+- [ ] Ads shown to children must be possible to close after 5 seconds, rewarded ads included. Check this on a phone.
+- [ ] Meet all of the [Families policies](https://support.google.com/googleplay/android-developer/answer/9893335), and the laws on children's data in the countries where you publish, such as COPPA and GDPR. Get legal advice if you are unsure.
+- [ ] Have the privacy policy say how children's information is handled. The prepared text does.
+
+## If children are not included
+
+- [ ] Keep the icon, screenshots and description free of anything aimed at children.
+- [ ] In some European countries the age of consent for data use is up to 16. In Google's consent message, use the option for the age you need, or choose `mixed`.
+- [ ] Complete "Appeal to children" in Play Console truthfully.
+
+## After deciding
+
+1. Set `mode` in `release.cfg`.
+2. Choose the same groups under Play Console > Policy and programs > App content > Target audience and content.
+3. Build again. The choice is part of the build.
