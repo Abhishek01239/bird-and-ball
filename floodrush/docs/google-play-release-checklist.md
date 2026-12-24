@@ -60,7 +60,7 @@ python3 tools/check_release.py build/FrostlineFloodRush.aab
 What has been tried on Android so far, on 24 December 2026, in an Android 11 emulator without a graphics card:
 
 - The full game installs and its engine starts without a crash. No picture could be seen there.
-- A small test app with the same ads code asks Google for consent, starts the ads SDK and sends ad requests. With no network it carries on without ads.
+- A small test app with the same ads code asks Google for consent, starts the ads SDK (play-services-ads 25.5.0) and sends ad requests, and Google answers with test ads. With no network it carries on without ads.
 - No real test ad or consent form has been seen yet: the emulator's web component is from 2020 and too old for them. This has to be checked on a phone.
 
 ## 6. Publish
