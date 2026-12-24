@@ -925,13 +925,20 @@ func seat(kind: String, tap: float) -> void:
 		g += 1 / 60.
 	ok(G.P.ride, kind + " is mounted")
 	var D: Creature = G.E.c
-	var A: Array = D.mi.mesh.surface_get_arrays(0)
-	var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]
-	var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]
-	var BI: PackedInt32Array = A[Mesh.ARRAY_BONES]
-	var BW: PackedFloat32Array = A[Mesh.ARRAY_WEIGHTS]
-	if I.is_empty():
-		I = PackedInt32Array(range(V.size()))
+	var V := PackedVector3Array()
+	var I := PackedInt32Array()
+	var BI := PackedInt32Array()
+	var BW := PackedFloat32Array()
+	for sf in D.mi.mesh.get_surface_count(): # body, wing skin, eyes: all of it
+		var A: Array = D.mi.mesh.surface_get_arrays(sf)
+		var n: int = A[Mesh.ARRAY_VERTEX].size()
+		var ix: Array = range(n) if A[Mesh.ARRAY_INDEX] == null else Array(A[Mesh.ARRAY_INDEX])
+		for q: int in ix:
+			I.append(q + V.size())
+		V.append_array(A[Mesh.ARRAY_VERTEX])
+		BI.append_array(A[Mesh.ARRAY_BONES])
+		BW.append_array(A[Mesh.ARRAY_WEIGHTS])
+		print("surface %d: %d corners" % [sf, n])
 	var R := []
 	for i in D.sk.get_bone_count():
 		R.append(D.sk.get_bone_global_rest(i).affine_inverse())
@@ -949,6 +956,8 @@ func seat(kind: String, tap: float) -> void:
 	var part := 0
 	var t := 0.
 	var off := 0.
+	var over := {} # what was above (+) or below (-) the rider's middle a moment ago
+	var through := 0
 	while off < 1.6 and t < 14. and G.E.c == D:
 		await get_tree().process_frame
 		t += 1 / 60.
@@ -965,7 +974,7 @@ func seat(kind: String, tap: float) -> void:
 						jt = t
 				pace = step
 			was = rel
-		if Engine.get_process_frames() % (6 if G.P.ride and t > 1.7 and t < 8.5 else 2):
+		if Engine.get_process_frames() % (6 if G.P.ride and t > 1.9 and t < 8.5 else 1):
 			continue
 		frames += 1
 		var inv: Transform3D = T.affine_inverse() * D.sk.global_transform
@@ -983,13 +992,27 @@ func seat(kind: String, tap: float) -> void:
 			Q[i] = p
 		var top := -9.
 		var n0 := 0
+		var now := {}
 		for i in range(0, I.size(), 3):
 			var a := Q[I[i]]
 			var b := Q[I[i + 1]]
 			var c := Q[I[i + 2]]
 			if minf(a.length_squared(), minf(b.length_squared(), c.length_squared())) > 40.:
 				continue
-			for q: Vector3 in [a, b, c, (a + b) * .5, (b + c) * .5, (a + c) * .5, (a + b + c) / 3.]:
+			var hit = Geometry3D.ray_intersects_triangle(Vector3(0, 4, 0), Vector3.DOWN, a, b, c)
+			if hit != null and hit.y > -4.:
+				now[i] = hit.y - .3
+			var m := clampi(ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / .18), 2, 24)
+			if minf(a.y, minf(b.y, c.y)) > 1.35 or maxf(a.y, maxf(b.y, c.y)) < -3.:
+				continue
+			if minf(a.x, minf(b.x, c.x)) > rad or maxf(a.x, maxf(b.x, c.x)) < -rad or minf(a.z, minf(b.z, c.z)) > rad or maxf(a.z, maxf(b.z, c.z)) < -rad:
+				continue
+			for h in (m + 1) * (m + 1): # a point at least every 18 cm: the wing skin is made of large pieces
+				var ka := h / (m + 1)
+				var kb := h % (m + 1)
+				if ka + kb > m:
+					continue
+				var q := a + (b - a) * (float(ka) / m) + (c - a) * (float(kb) / m)
 				if q.x * q.x + q.z * q.z < rad * rad and q.y < 1.35 and q.y > -3.:
 					if q.y > .04:
 						n0 += 1
@@ -997,6 +1020,14 @@ func seat(kind: String, tap: float) -> void:
 						part = BI[I[i] * 4]
 					if q.y < .8:
 						top = maxf(top, q.y)
+		# thin skin can pass between two frames: the same patch above the rider, then below (or the other way)
+		for i: int in now:
+			for w: int in over:
+				if absi(w - i) <= 36 and over[w] * now[i] < 0. and absf(over[w] - now[i]) < 2.5:
+					through += 1
+					print("   passes through: %.2f -> %.2f m at %.2f s, %s" % [over[w], now[i], t, D.sk.get_bone_name(BI[I[i] * 4])])
+					break
+		over = now
 		if n0:
 			var at: String = "leap" if G.P.ride and t < G.E.span + .05 else ("ride" if G.P.ride else "leave")
 			inside[at] = inside.get(at, 0) + 1
@@ -1007,6 +1038,7 @@ func seat(kind: String, tap: float) -> void:
 	gaps.sort()
 	print("%s: %d frames looked at, overlaps %s, deepest %.2f m, gap under the ring %.2f..%.2f m, largest jerk against the dragon %.2f m at %.2f s" % [kind, frames, inside, worst, gaps[0], gaps[-1], jump, jt])
 	ok(inside.is_empty(), kind + " stays out of the ring and its rider")
+	ok(through == 0, kind + " never sweeps through the rider")
 	ok(gaps[0] > -.05 and gaps[-1] < .30, kind + " carries the ring on its back")
 	ok(jump < .15, kind + " goes up and rides without a jerk (%.2f m)" % jump)
 	Save.d = before

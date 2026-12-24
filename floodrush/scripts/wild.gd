@@ -522,7 +522,7 @@ func _dragon(dt: float) -> void:
 				P.tx = P.x # in the air there is nothing to steer against
 			var dz := lerpf(leap.z, 0., under)
 			d = Vector3(lerpf(_across(dz) + leap.x, P.x - off, under), lerpf(leap.y, 21., up), dz)
-			g.turn = lerpf(g.turn, clampf(P.vx * .09, -1.2, 1.2), minf(1., dt * 6.))
+			g.turn = lerpf(g.turn, clampf(P.vx * .09, -1.2, 1.2) * smoothstep(.55, .9, k), minf(1., dt * 6.)) # no bank while the tail is beside the rider
 			g.pitch = lerpf(g.pitch, .30 * smoothstep(0., .25, up) * (1. - up), minf(1., dt * 3.))
 			g.carry = move_toward(g.carry, 1., dt * 2.)
 			g.glide = .40 + .30 * sin(t * .9)

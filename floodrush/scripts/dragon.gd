@@ -208,7 +208,7 @@ func animate(dt: float) -> void:
 	pose("head", Vector3(.12 + look.y * .2 + roar * .18, look.x * .25, 0))
 	pose("jaw", Vector3(-maxf(breath * .55, roar * .75) - .03, 0, 0))
 	for i in 9:
-		pose("t%d" % i, Vector3(sin(t * 1.7 - i * .55) * .06 - f * .03 * g + pitch * -.05, sin(t * 1.25 - i * .6) * .10 * (1. - carry * .55) - turn * .08 + whip, 0))
+		pose("t%d" % i, Vector3(sin(t * 1.7 - i * .55) * .06 - f * .03 * g + pitch * -.05, sin(t * 1.25 - i * .6) * .10 * (1. - carry * .55) * (1. - minf(absf(whip) * 14., .75)) - turn * .08 + whip, 0))
 	apply(dt)
 	roar = move_toward(roar, 0, dt * .7)
 	param("charge", breath)
