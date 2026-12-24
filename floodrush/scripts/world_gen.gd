@@ -391,7 +391,7 @@ func _a_multi(q: Sec, c: Ctx, root: Node3D, key: String) -> void:
 			m.layers = 2
 		if l:
 			var d: float = [22., 30., 62.][lod] if not _tree(key) else [.1, 28., 46.][lod]
-			if key.begins_with("grass") or key.begins_with("xgrass") or key.begins_with("xfern") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig"):
+			if key.begins_with("grass") or key.begins_with("xgrass") or key.begins_with("xfern") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig") or key.begins_with("flowers"):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if l > 1:
 					m.visibility_range_end = d + 55.

@@ -55,6 +55,9 @@ static func sides(c: WorldGen.Ctx, dy := 0., tall := false, off := 0.) -> void:
 			if not tall and v in [2, 4]:
 				# the deck edge needs its own parapet where the neighbour is lower
 				Kit_parapet(c, s - L * .5, s + L * .5, e * (hw - .2), 1.0)
+				ZoneDress.roof(c, s, e, e * hw)
+			else:
+				ZoneDress.front(c, s - L * .5, s + L * .5, e, e * hw, tall and dy == 0.)
 			for row in (2 if c.lod > 0 else 1):
 				if c.r.randf() < .85:
 					var v2: int = [0, 1, 2, 3, 6, 7][c.r.randi() % 6]
@@ -548,6 +551,8 @@ static func street(c: WorldGen.Ctx) -> void:
 	sides(c, 0., true, 1.6)
 	var L := q.s1 - q.s0
 	var m := 1. if c.r.randf() < .5 else -1.
+	for i in int(L / 17.):
+		ZoneDress.lines(c, q.s0 + 9. + i * 17., q.hw0 + 1.5, 6.6)
 	# railings along the flooded pavements
 	for i in int(L / 12.):
 		var s := q.s0 + 6. + i * 12.

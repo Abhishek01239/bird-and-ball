@@ -393,7 +393,7 @@ static func library(low: bool) -> Dictionary:
 		W[k].call(g)
 		L[k] = [g.commit()]
 	for q in 5:
-		L["car%d" % q] = [Vehicles.car(q)]
+		L["car%d" % q] = Vehicles.car(q)
 	var g := Geo.new()
 	lamp_post(g, O())
 	L["lamp"] = [g.commit()]
@@ -424,4 +424,5 @@ static func library(low: bool) -> Dictionary:
 	ZoneFar.library(L)
 	ZoneStorm.library(L)
 	Powers.library(L)
+	ZoneDress.library(L)
 	return L

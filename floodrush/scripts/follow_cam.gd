@@ -1,11 +1,14 @@
 class_name FollowCam extends Camera3D
-## Chase camera: high behind the tube, tube just below centre, horizon in the upper quarter, room-aware height.
+## Chase camera: close behind the tube so the rider is the star, horizon in the upper quarter, room-aware height.
+const HH := 2.6 ## height above the tube, metres
+const BACK := 4.5 ## distance behind it
+const FOV := 56.
 var P: PlayerTube
 var W: WorldGen
 var y := 0.
 var fx := 0.
-var hh := 3.9
-var back := 7.8
+var hh := HH
+var back := BACK
 var roll := 0.
 var shake := 0.
 var pull := 0.
@@ -19,7 +22,7 @@ var want_behind := 0.
 
 func _ready() -> void:
 	keep_aspect = Camera3D.KEEP_WIDTH
-	fov = 50.
+	fov = FOV
 	near = .12
 	far = 1900.
 	current = true
@@ -27,8 +30,8 @@ func _ready() -> void:
 func reset() -> void:
 	y = P.h
 	fx = P.x
-	hh = 3.9
-	back = 7.8
+	hh = HH
+	back = BACK
 	pull = 0.
 	shake = 0.
 	ay = 0.
@@ -114,7 +117,7 @@ func update(dt: float, menu: bool) -> void:
 	far_k = move_toward(far_k, 1. if P.ride and not P.ride_wet else (.35 if P.ride else 0.), dt * (1.1 if P.ride else .55))
 	var fk := smoothstep(0., 1., far_k)
 	var big := clampf(P.ride_k - 1.4, 0., 1.2) * fk
-	var wh := minf(3.9 + pull * 1.6 + fk * 4.4 + big * 3.4, c - 1.05)
+	var wh := minf(HH + pull * 1.3 + fk * 5.2 + big * 3.6, c - 1.05)
 	# structures overhead: under them in good time, up again behind them
 	var cs := P.s - back
 	for d in [0., 2.5, 5., 7.5, 10.]:
@@ -128,7 +131,7 @@ func update(dt: float, menu: bool) -> void:
 			if not P.ride and P.h < W.T.y(o[0]) + o[2] - .6 and cs > o[0] - 9. and cs < o[1] + .8:
 				wh = minf(wh, W.T.y(o[0]) + o[2] - .75 - y)
 	hh += clampf((wh - hh) * (1. - exp(-dt * (13. if wh < hh else 2.5))), -15. * dt, 15. * dt)
-	back = lerpf(back, (7.6 if c > 90. else 6.6) + pull * 1.8 + fk * 6. + big * 4. + (.9 if P.boosting else 0.), 1. - exp(-dt * 3.))
+	back = lerpf(back, (BACK if c > 90. else BACK - .3) + pull * 1.6 + fk * 8.2 + big * 4.2 + (.7 if P.boosting else 0.), 1. - exp(-dt * 3.))
 	y = lerpf(y, P.h, 1. - exp(-dt * (6. if P.air and P.vy > -4. else (13. if P.air or y - P.h < .5 else 5.))))
 	y = clampf(y, P.h - 2.2, P.h + 3.4)
 	fx = lerpf(fx, P.x, 1. - exp(-dt * 7.5))
@@ -148,7 +151,7 @@ func update(dt: float, menu: bool) -> void:
 	if not P.ride:
 		cy = minf(cy, _roof(P.s - back))
 	var p := W.T.pos(P.s - back, cx, cy)
-	var look := W.T.pos(P.s + 1.3, fx * .97, y + .45)
+	var look := W.T.pos(P.s + 2.4, fx * .97, y + .62)
 	var ahead := W.T.pos(P.s + 14., fx * .7, lerpf(y, W.T.y(P.s + 14.), .5 if not P.ride else .12))
 	look = look.lerp(ahead, .10)
 	behind = move_toward(behind, want_behind, dt * 1.05)
@@ -172,4 +175,4 @@ func update(dt: float, menu: bool) -> void:
 	look_at(look)
 	roll = lerpf(roll, clampf(-P.vx * .0045 - W.T.curv(P.s) * 2.2, -.07, .07), 1. - exp(-dt * 5.))
 	rotation.z += roll + sin(tm * 47.) * .012 * sh
-	fov = lerpf(fov, 50. + clampf((P.vs - 17.) * .35, 0., 6.) + (5. if P.boosting else 0.), 1. - exp(-dt * 4.))
+	fov = lerpf(fov, FOV + clampf((P.vs - 17.) * .35, 0., 6.) + (5. if P.boosting else 0.), 1. - exp(-dt * 4.))

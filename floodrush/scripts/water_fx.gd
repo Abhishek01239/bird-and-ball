@@ -7,6 +7,7 @@ var am := ArrayMesh.new()
 var mat := ShaderMaterial.new()
 var tr: Array = [] ## [s, x, h, strength, time]
 var acc := 0.
+var fresh := 1. ## the wake builds up again after a landing
 var spray: GPUParticles3D
 var mist: GPUParticles3D
 var bits: Array = [] ## flying props [node, velocity, spin, life]
@@ -118,10 +119,11 @@ func update(dt: float) -> void:
 	acc += dt
 	if wet and (acc > .05 or tr.is_empty()):
 		acc = 0.
-		tr.append([P.s, P.x, P.h, clampf(.55 + sp * .5 + (.35 if P.boosting else 0.), 0., 1.3), W.time])
+		fresh = 0. if tr.is_empty() or tr[-1][3] <= 0. else minf(fresh + .2, 1.)
+		tr.append([P.s, P.x, P.h, maxf(clampf(.55 + sp * .5 + (.35 if P.boosting else 0.), 0., 1.3) * fresh, .02), W.time])
 	elif not wet and not tr.is_empty() and tr[-1][3] > 0.:
 		tr.append([P.s, P.x, P.h, 0., W.time])
-	var LIFE := 1.5
+	var LIFE := 1.15
 	while tr.size() > 2 and W.time - tr[0][4] > LIFE:
 		tr.pop_front()
 	am.clear_surfaces()
@@ -135,11 +137,11 @@ func update(dt: float) -> void:
 		var S := tr.duplicate()
 		if wet:
 			S.append([P.s + .12, P.x, P.h, tr[-1][3], W.time])
-		const M := 4
+		const M := 8
 		for i in S.size():
 			var e: Array = S[i]
 			var age: float = (W.time - e[4]) / LIFE
-			var w := .50 + age * 1.15
+			var w := .66 + age * 1.25
 			if e.size() < 10: # the track under a point of the wake never changes
 				var sc := W.sec_at(e[0])
 				var o := W.T.pos(e[0], 0., 0.)
@@ -154,11 +156,11 @@ func update(dt: float) -> void:
 				var hy: float = g if absf(g - e[2]) < .9 else e[2]
 				if dep:
 					hy += WorldGen.wave(e[0], xx, W.time)
-				v.append(Vector3(at.x + side.x * xx, at.y + hy + .035, at.z + side.z * xx))
+				v.append(Vector3(at.x + side.x * xx, at.y + hy + (.075 if dep else .035), at.z + side.z * xx))
 				n.append(Vector3.UP)
 				u.append(Vector2(a, age))
 				u2.append(Vector2(0, fmod(e[0], 1000.)))
-				c.append(Color(minf(e[3], 1.), 0, 0))
+				c.append(Color(minf(e[3], 1.) * smoothstep(0., 2., float(i)), 0, 0))
 		for i in S.size() - 1:
 			if S[i][3] <= 0. or S[i + 1][0] - S[i][0] > 4.:
 				continue
@@ -181,7 +183,7 @@ func update(dt: float) -> void:
 	var ly := 2 if q.dark > .5 else 1
 	if wake.layers != ly:
 		wake.layers = ly
-		for m in P.model.find_children("*", "MeshInstance3D", true, false):
+		for m in P.model.find_children("*", "GeometryInstance3D", true, false):
 			m.layers = ly
 	for i in range(bits.size() - 1, -1, -1):
 		var b: Array = bits[i]

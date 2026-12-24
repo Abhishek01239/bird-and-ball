@@ -88,10 +88,11 @@ func apply(W: WorldGen, A: SkyLight) -> void:
 	Mats.warm(level)
 	A.sun.shadow_enabled = level > 0
 	A.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	A.sun.directional_shadow_max_distance = [36., 46., 100.][level]
-	RenderingServer.directional_shadow_atlas_set_size([512, 1536, 4096][level], true)
+	A.sun.directional_shadow_max_distance = [30., 36., 90.][level]
+	RenderingServer.directional_shadow_atlas_set_size([512, 2048, 4096][level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][level])
 	A.env.glow_enabled = level > 0
+	W.get_tree().call_group("lens", "set_visible", level > 1)
 	fps()
 
 func _scale(s: float) -> void:

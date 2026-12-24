@@ -1,6 +1,6 @@
 # Data safety form: prepared answers
 
-For version 2.5.0. Based on the finished build and on Google's own list for the ads SDK ([GMA Next-Gen SDK, data disclosure](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure)). You are responsible for the answers you submit. Check them again whenever an SDK, an ad network or a feature changes.
+For version 2.6.0. Based on the finished build and on Google's own list for the ads SDK ([GMA Next-Gen SDK, data disclosure](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure)). You are responsible for the answers you submit. Check them again whenever an SDK, an ad network or a feature changes.
 
 ## Overview questions
 

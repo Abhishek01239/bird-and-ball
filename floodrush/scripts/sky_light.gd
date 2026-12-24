@@ -1,21 +1,21 @@
 class_name SkyLight extends Node3D
 ## Captured sky, sun, fog and exposure, cross-faded between zones and eased into the dark underground.
 const Z := [
-	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 2.6, e = 1.0, hz = Color(.62, .74, .86), fd = .0012, amb = Vector3(.46, .55, .68), wet = 1., far = 0},
-	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 0., e = .05, ibl = .5, hz = Color(.020, .026, .026), fd = .012, amb = Vector3(.10, .098, .092), wet = .8, far = 0},
-	{sky = "table1", ra = .3, dir = Vector3(.50, .60, .45), sun = Color(1., .95, .86), se = 2.7, e = 1.0, hz = Color(.64, .74, .84), fd = .0014, amb = Vector3(.44, .54, .66), wet = .35, far = 1},
-	{sky = "belfast", ra = .1, dir = Vector3(-.60, .38, -.30), sun = Color(1., .74, .50), se = 2.4, e = .95, hz = Color(.60, .54, .50), fd = .0019, amb = Vector3(.50, .48, .46), wet = .8, far = 2},
-	{sky = "morning", ra = .2, dir = Vector3(.55, .42, .35), sun = Color(1., .88, .74), se = 2.4, e = 1.0, hz = Color(.66, .74, .84), fd = .0015, amb = Vector3(.52, .60, .72), wet = .1, far = 1},
-	{sky = "waste", ra = .1, dir = Vector3(-.62, .50, .34), sun = Color(1., .86, .66), se = 3.0, e = 1.0, hz = Color(.82, .68, .54), fd = .0014, amb = Vector3(.60, .52, .46), wet = .05, far = 3},
-	{sky = "table2", ra = .0, dir = Vector3(.45, .66, .40), sun = Color(1., .96, .88), se = 2.9, e = 1.08, hz = Color(.60, .78, .90), fd = .0011, amb = Vector3(.46, .60, .72), wet = .3, far = 4},
-	{sky = "evening", ra = .35, tint = Color(.78, .66, 1.25), dir = Vector3(-.50, .42, .46), sun = Color(.86, .74, 1.), se = 2.0, e = .85, hz = Color(.42, .30, .62), fd = .0034, amb = Vector3(.42, .40, .70), wet = .5, far = 5, stars = .55, planet = 1., aurora = .8},
-	{sky = "dusk", ra = .15, tint = Color(1.16, .80, .62), dir = Vector3(.55, .34, .42), sun = Color(1., .62, .38), se = 2.3, e = .42, ibl = .8, hz = Color(.085, .040, .030), fd = .0032, amb = Vector3(.52, .40, .36), wet = .2, far = 6},
-	{sky = "morning", ra = .32, tint = Color(.82, .93, 1.12), dir = Vector3(.45, .36, .55), sun = Color(.86, .92, 1.), se = 2.0, e = .95, hz = Color(.60, .70, .83), fd = .0015, amb = Vector3(.50, .61, .78), wet = .05, far = 1},
-	{sky = "belfast", ra = .22, tint = Color(.92, .97, 1.05), dir = Vector3(-.50, .46, .36), sun = Color(1., .86, .70), se = 2.2, e = .95, hz = Color(.58, .60, .63), fd = .0021, amb = Vector3(.48, .51, .56), wet = .75, far = 4},
-	{sky = "waste", ra = .1, tint = Color(1.12, .92, .74), dir = Vector3(-.45, .52, .44), sun = Color(1., .80, .54), se = 2.7, e = .95, hz = Color(.78, .55, .35), fd = .0023, amb = Vector3(.62, .50, .40), wet = 0., far = 3}]
-## the grade of each world: saturation, contrast, exposure. Tuned by eye against photographs of such places
-const GRADE := [Vector3(1.10, 1.05, 1.34), Vector3(.98, 1.0, 1.45), Vector3(1.04, 1.05, 1.40), Vector3(1.02, 1.05, 1.42), Vector3(1.02, 1.05, 1.24), Vector3(.96, 1.05, 1.22),
-	Vector3(1.10, 1.04, 1.24), Vector3(1.06, 1.05, 1.42), Vector3(.98, 1.05, 1.48), Vector3(1.06, 1.08, 1.30), Vector3(.94, 1.05, 1.42), Vector3(.94, 1.05, 1.22)]
+	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 3.25, e = 1.0, hz = Color(.62, .74, .86), fd = .0012, amb = Vector3(.46, .55, .68), wet = 1., far = 0},
+	{sky = "clouds", ra = .05, dir = Vector3(-.55, .62, .50), sun = Color(1., .93, .82), se = 0.00, e = .05, ibl = .5, hz = Color(.020, .026, .026), fd = .012, amb = Vector3(.10, .098, .092), wet = .8, far = 0},
+	{sky = "clouds", ra = .42, dir = Vector3(.50, .60, .45), sun = Color(1., .95, .86), se = 3.38, e = 1.0, hz = Color(.64, .74, .84), fd = .0014, amb = Vector3(.44, .54, .66), wet = .35, far = 1},
+	{sky = "belfast", ra = .1, dir = Vector3(-.60, .38, -.30), sun = Color(1., .74, .50), se = 2.88, e = .95, hz = Color(.60, .54, .50), fd = .0019, amb = Vector3(.50, .48, .46), wet = .8, far = 2},
+	{sky = "morning", ra = .2, dir = Vector3(.55, .42, .35), sun = Color(1., .88, .74), se = 3.00, e = 1.0, hz = Color(.66, .74, .84), fd = .0015, amb = Vector3(.52, .60, .72), wet = .1, far = 1},
+	{sky = "waste", ra = .1, dir = Vector3(-.62, .50, .34), sun = Color(1., .86, .66), se = 3.36, e = 1.0, hz = Color(.82, .68, .54), fd = .0014, amb = Vector3(.60, .52, .46), wet = .05, far = 3},
+	{sky = "table2", ra = .0, dir = Vector3(.45, .66, .40), sun = Color(1., .96, .88), se = 3.42, e = 1.08, hz = Color(.60, .78, .90), fd = .0011, amb = Vector3(.46, .60, .72), wet = .3, far = 4},
+	{sky = "evening", ra = .35, tint = Color(.78, .66, 1.25), dir = Vector3(-.50, .42, .46), sun = Color(.86, .74, 1.), se = 2.50, e = .85, hz = Color(.42, .30, .62), fd = .0034, amb = Vector3(.42, .40, .70), wet = .5, far = 5, stars = .55, planet = 1., aurora = .8},
+	{sky = "dusk", ra = .15, tint = Color(1.16, .80, .62), dir = Vector3(.55, .34, .42), sun = Color(1., .62, .38), se = 2.76, e = .42, ibl = .8, hz = Color(.085, .040, .030), fd = .0032, amb = Vector3(.52, .40, .36), wet = .2, far = 6},
+	{sky = "morning", ra = .32, tint = Color(.82, .93, 1.12), dir = Vector3(.45, .36, .55), sun = Color(.86, .92, 1.), se = 2.50, e = .95, hz = Color(.60, .70, .83), fd = .0015, amb = Vector3(.50, .61, .78), wet = .05, far = 1},
+	{sky = "belfast", ra = .22, tint = Color(.92, .97, 1.05), dir = Vector3(-.50, .46, .36), sun = Color(1., .86, .70), se = 2.64, e = .95, hz = Color(.58, .60, .63), fd = .0021, amb = Vector3(.48, .51, .56), wet = .75, far = 4},
+	{sky = "waste", ra = .1, tint = Color(1.12, .92, .74), dir = Vector3(-.45, .52, .44), sun = Color(1., .80, .54), se = 3.02, e = .95, hz = Color(.78, .55, .35), fd = .0023, amb = Vector3(.62, .50, .40), wet = 0., far = 3}]
+## the grade of each world: saturation, contrast, exposure. Tuned by eye against photographs, then made a little richer
+const GRADE := [Vector3(1.24, 1.08, 1.26), Vector3(1.12, 1.03, 1.36), Vector3(1.18, 1.08, 1.32), Vector3(1.16, 1.08, 1.33), Vector3(1.16, 1.08, 1.17), Vector3(1.10, 1.08, 1.15),
+	Vector3(1.24, 1.07, 1.17), Vector3(1.20, 1.08, 1.33), Vector3(1.12, 1.08, 1.39), Vector3(1.20, 1.11, 1.22), Vector3(1.08, 1.08, 1.33), Vector3(1.08, 1.08, 1.15)]
 const NF := 7
 var env := Environment.new()
 var dome := MeshInstance3D.new()

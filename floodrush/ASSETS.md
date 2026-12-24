@@ -10,5 +10,6 @@
 | `assets/far/*`, `far_*_n.jpg`, `water_n.jpg`, `foam.jpg` | Computed height fields, waves and foam | Original to this project |
 | `assets/audio/*` | Synthesised by the scripts `tools/make_audio*.py` | Original to this project |
 | `scales_n.jpg`, `fur_n.jpg`, `spray.png` | Computed by `tools/make_skins.py` | Original to this project |
-| Creatures, buildings, vehicles, tunnels, machinery, riders, tubes | Modelled in code (`scripts/`) | Original to this project |
+| `assets/rider/*` (riders, coat, cars) | Sculpted by `tools/make_riders.py` and `tools/make_cars.py`, converted by `tools/import_riders.gd` | Original to this project; the cars copy no real make |
+| Creatures, buildings, tunnels, machinery, tubes, street dressing | Modelled in code (`scripts/`) | Original to this project |
 | `assets/icon*.png`, `assets/splash.png` | Rendered from the game | Original to this project |

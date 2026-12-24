@@ -64,6 +64,7 @@ func _ready() -> void:
 	Goals.done = goal_done
 	Goals.roll()
 	Sfx.wild = E
+	add_child(Lens.new())
 	Perf.apply(W, A)
 	A.warm()
 	U = GameUI.new()
@@ -525,6 +526,7 @@ func _frame(dt: float) -> void:
 	if not offered:
 		E.tick(dt)
 	C.update(dt, st == MENU)
+	Lens.at.rush = lerpf(Lens.at.rush, 0. if st == MENU or not P.alive else clampf((P.vs - 13.) / 16., 0., .8) + (.45 if P.boosting else 0.), 1. - exp(-dt * 4.))
 	var q := W.sec_at(P.s)
 	Sfx.boss = move_toward(Sfx.boss, 1. if E.ev != "" else 0., dt)
 	A.murk = E.D.murk
