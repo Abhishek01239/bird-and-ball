@@ -143,6 +143,7 @@ All twelve places have the full treatment: `scripts/scenery.gd` builds the trees
 - Any screen shape. Up to 9:16 the picture keeps its width. On tablets, unfolded phones and wide windows it keeps its height, menus stay a column in the middle, and a finger moves as far as on a phone.
 - Auto graphics start from the graphics chip and memory (`Perf.rate`) and then follow the measured frame rate. After unfolding, the resolution is worked out again.
 - On Low, distant buildings are part of their section's own mesh (`WorldGen._soften`): about a quarter fewer draw calls in the city.
+- Without Vulkan there are no sun shadows, glow or fine scenery lines on any level.
 - `tools/build_shaders.py` writes the colour conversion OpenGL needs into every shader. Look at a change in both: add `--rendering-method gl_compatibility`.
 - Checks: `--part=screens` (ten screen shapes, every menu). iPhone and iPad need a Mac to build and are not covered.
 

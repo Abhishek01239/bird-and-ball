@@ -89,12 +89,14 @@ func apply(W: WorldGen, A: SkyLight) -> void:
 	W.lod = level
 	W.ahead = [170., 220., 300.][level]
 	Mats.warm(level)
-	A.sun.shadow_enabled = level > 0
+	# without Vulkan, light with a shadow is drawn in a second pass and added as screen colours, which comes out far too bright and costs every draw call again
+	var old := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	A.sun.shadow_enabled = level > 0 and not old
 	A.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	A.sun.directional_shadow_max_distance = [30., 36., 90.][level]
 	RenderingServer.directional_shadow_atlas_set_size([512, 2048, 4096][level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][level])
-	A.env.glow_enabled = level > 0
+	A.env.glow_enabled = level > 0 and not old
 	W.get_tree().call_group("lens", "set_visible", level > 1)
 	fps()
 	if not v.size_changed.is_connected(_resized):
