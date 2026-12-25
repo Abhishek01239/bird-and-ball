@@ -3,6 +3,8 @@ class_name FollowCam extends Camera3D
 const HH := 2.6 ## height above the tube, metres
 const BACK := 4.5 ## distance behind it
 const FOV := 56.
+const UPRIGHT := .5625 ## width over height of a 9:16 phone
+var angle := FOV
 var P: PlayerTube
 var W: WorldGen
 var y := 0.
@@ -21,11 +23,22 @@ var behind := 0. ## 1 = swung round to show what is chasing
 var want_behind := 0.
 
 func _ready() -> void:
-	keep_aspect = Camera3D.KEEP_WIDTH
-	fov = FOV
+	_frame(0.)
 	near = .12
 	far = 1900.
 	current = true
+
+## `angle` is how wide the picture is on a phone held upright. Tablets, unfolded phones and wide windows keep the height of that picture and see more to the sides;
+## `trim` gives up a little of the height again so that the edges are not stretched.
+func _frame(trim: float) -> void:
+	var z := get_viewport().get_visible_rect().size
+	var a := z.x / maxf(z.y, 1.)
+	if a <= UPRIGHT:
+		keep_aspect = Camera3D.KEEP_WIDTH
+		fov = angle
+	else:
+		keep_aspect = Camera3D.KEEP_HEIGHT
+		fov = rad_to_deg(2. * atan(tan(deg_to_rad(angle) * .5) / (UPRIGHT * pow(a / UPRIGHT, trim))))
 
 func reset() -> void:
 	y = P.h
@@ -103,7 +116,8 @@ func update(dt: float, menu: bool) -> void:
 		var o := P.position + Vector3(0, .55, 0)
 		position = o + Basis(Vector3.UP, -W.T.yaw(P.s)) * Vector3(sin(a) * 2.9, .85 + sin(orbit * .31) * .15, cos(a) * 2.9)
 		look_at(o + Vector3(0, -.30, 0))
-		fov = 52.
+		angle = 52.
+		_frame(0.)
 		intro = 1.
 		return
 	intro = move_toward(intro, 0., dt * .75)
@@ -175,4 +189,5 @@ func update(dt: float, menu: bool) -> void:
 	look_at(look)
 	roll = lerpf(roll, clampf(-P.vx * .0045 - W.T.curv(P.s) * 2.2, -.07, .07), 1. - exp(-dt * 5.))
 	rotation.z += roll + sin(tm * 47.) * .012 * sh
-	fov = lerpf(fov, FOV + clampf((P.vs - 17.) * .35, 0., 6.) + (5. if P.boosting else 0.), 1. - exp(-dt * 4.))
+	angle = lerpf(angle, FOV + clampf((P.vs - 17.) * .35, 0., 6.) + (5. if P.boosting else 0.), 1. - exp(-dt * 4.))
+	_frame(.35 * (1. - intro))

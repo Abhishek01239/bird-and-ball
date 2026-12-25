@@ -19,6 +19,7 @@ var rest := 4. ## seconds to ignore after a start or a change, while things load
 var force := false ## tests: run the governor off the phone too
 var world: WorldGen
 var sky: SkyLight
+var sized := Vector2i.ZERO
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -69,17 +70,19 @@ static func rate(gpu: String, ram: int, cores: int) -> int:
 		r = 0
 	return mini(r, 0 if ram > 0 and ram < 3300 else (1 if ram > 0 and ram < 5200 else 2))
 
+func _start(win: Vector2i) -> void:
+	sized = win
+	var s := minf(FULL[level], sqrt(PIX[level] / maxf(float(win.x) * win.y, 1.))) if OS.has_feature("mobile") or force else [.77, .92, 1.][level] as float
+	top = minf(FULL[level], s * 1.25)
+	floor3d = maxf(.36, s * .72)
+	_scale(s)
+
 func apply(W: WorldGen, A: SkyLight) -> void:
 	world = W
 	sky = A
 	var v := get_viewport()
 	particles = [.4, .75, 1.][level]
-	var win := get_window().size
-	var px := float(win.x) * win.y
-	var s := minf(FULL[level], sqrt(PIX[level] / maxf(px, 1.))) if OS.has_feature("mobile") or force else [.77, .92, 1.][level] as float
-	top = minf(FULL[level], s * 1.25)
-	floor3d = maxf(.36, s * .72)
-	_scale(s)
+	_start(get_window().size)
 	v.msaa_3d = Viewport.MSAA_2X if level < 2 else Viewport.MSAA_4X
 	v.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][level]
 	v.texture_mipmap_bias = [-.2, -.35, -.5][level]
@@ -94,6 +97,15 @@ func apply(W: WorldGen, A: SkyLight) -> void:
 	A.env.glow_enabled = level > 0
 	W.get_tree().call_group("lens", "set_visible", level > 1)
 	fps()
+	if not v.size_changed.is_connected(_resized):
+		v.size_changed.connect(_resized)
+
+## a phone was unfolded, or its window changed size: a different number of pixels to fill
+func _resized() -> void:
+	var win := get_window().size
+	if is_instance_valid(world) and OS.has_feature("mobile") and win != sized:
+		_start(win)
+		rest = 2.
 
 func _scale(s: float) -> void:
 	scale3d = s

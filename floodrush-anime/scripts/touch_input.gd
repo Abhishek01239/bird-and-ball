@@ -28,10 +28,15 @@ func active(v: bool) -> void:
 	if P:
 		P.want_boost = false
 
+## what a finger can cross: the width of a phone, also on a tablet or in a wide window
+func reach() -> float:
+	var z := get_viewport().get_visible_rect().size
+	return minf(z.x, z.y * .5625)
+
 func _unhandled_input(e: InputEvent) -> void:
 	if not on:
 		return
-	var W := float(get_viewport().get_visible_rect().size.x)
+	var W := reach()
 	if e is InputEventScreenTouch:
 		if e.pressed and id == -1:
 			id = e.index
@@ -85,7 +90,7 @@ func _process(dt: float) -> void:
 		return
 	if id != -1:
 		t += dt
-		if t > .22 and not vdone and moved < get_viewport().get_visible_rect().size.x * .9:
+		if t > .22 and not vdone and moved < reach() * .9:
 			hold = true
 	var k := Input.get_axis("ui_left", "ui_right")
 	if k != 0.:

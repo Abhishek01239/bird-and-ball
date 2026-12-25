@@ -37,6 +37,8 @@ func _ready() -> void:
 		await speed()
 	elif a.part == "seat":
 		await seat(String(a.get("only", "fire")), float(a.get("tap", "0")))
+	elif a.part == "screens":
+		await screens()
 	else:
 		await flow()
 	print("%s: %d checks, %d failed" % [a.get("part", "route"), n, bad])
@@ -1554,3 +1556,59 @@ func storm(sd: int) -> void:
 	Save.d = before
 	G.queue_free()
 	await wait(.1)
+
+## Every kind of screen: small and tall phones, folded and unfolded, tablets both ways. Nothing sticks out, everything can be pressed, and the rider is in the picture.
+func screens() -> void:
+	Save.d.seen = true
+	Save.d.age = maxi(int(Save.d.get("age", 0)), 0)
+	var win := get_window()
+	var G: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(G)
+	await wait(.2)
+	for z: Vector2i in [Vector2i(480, 800), Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1080, 2640), Vector2i(1536, 2048), Vector2i(1200, 1920), Vector2i(2208, 1840), Vector2i(1840, 2208), Vector2i(2560, 1600), Vector2i(1080, 1100)]:
+		win.size = z
+		await wait(.1)
+		var R := get_viewport().get_visible_rect()
+		var tag := "%dx%d" % [z.x, z.y]
+		ok(absf(R.size.x / R.size.y - float(z.x) / z.y) < .01, tag + " fills the window")
+		for page: Array in [["menu", G.U.menu_open], ["goals", G.U.goals], ["rider", G.U.locker.bind(0)], ["tube", G.U.locker.bind(1)], ["upgrades", G.U.upgrades], ["settings", G.U.settings], ["privacy", G.U.privacy], ["wipe", G.U.wipe_ask], ["age", G.U.age_open], ["result", G.U.over_open.bind("wall", true)]]:
+			G.U.menu_open()
+			page[1].call()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var top: Control = G.U.sheet if G.U.sheet else G.U.menu
+			var wide := 0.
+			for b: Button in top.find_children("*", "Button", true, false):
+				if b.is_visible_in_tree():
+					var q := b.get_global_rect()
+					ok(R.grow(1.).encloses(q), "%s %s: %s inside the screen" % [tag, page[0], b.text])
+					wide = maxf(wide, q.size.x)
+			for l: Label in top.find_children("*", "Label", true, false):
+				if l.is_visible_in_tree() and l.text != "":
+					ok(R.grow(1.).encloses(l.get_global_rect()), "%s %s: text %s inside the screen" % [tag, page[0], l.text.left(20)])
+			ok(wide < 1100., "%s %s: a column, not a band (%d)" % [tag, page[0], wide])
+		G.U.menu_open()
+		await get_tree().process_frame
+		for run in [false, true]:
+			if run:
+				G.P.god = true
+				G.start()
+				await wait(2.5)
+			var C: Camera3D = G.C
+			for e in [Vector3(0, 0, 0), Vector3(0, 1.1, 0), Vector3(.7, .1, 0), Vector3(-.7, .1, 0)]:
+				var p := C.unproject_position(G.P.position + e) / R.size
+				ok(p.x > .02 and p.x < .98 and p.y > .1 and p.y < .97, "%s: the rider is in the picture %s" % [tag, p])
+			if run:
+				for q: Control in G.U.hud.find_children("*", "Button", true, false):
+					if q.is_visible_in_tree():
+						ok(R.grow(1.).encloses(q.get_global_rect()), tag + ": pause button inside the screen")
+				G.to_menu()
+				await wait(.1)
+	# steering answers a finger the same way on every screen that is at least as wide as a phone
+	win.size = Vector2i(2560, 1600)
+	await wait(.1)
+	ok(absf(G.I.reach() - get_viewport().get_visible_rect().size.y * .5625) < 1., "a finger moves as far on a tablet as on a phone")
+	# the picture phones without Vulkan get
+	var pbr := (load("res://shaders/pbr.gdshader") as Shader).code
+	ok("OLD_GL" in pbr and "LNG(texture(tc" in pbr, "shaders are built for both renderers")
+	ok(Mats.m.plaster.get_shader_parameter("grey") == 1. and Mats.m.signs.get_shader_parameter("grey") != 1., "single-channel pictures are marked")

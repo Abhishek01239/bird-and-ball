@@ -128,13 +128,23 @@ The section data a builder writes is the same data the physics reads, so what yo
 | Part | Where |
 |---|---|
 | Light in steps, coloured shadows, rim light | `tools/shaders/toon.gdshaderinc` and the shaders beside it. After an edit run `python3 tools/build_shaders.py`, which writes `shaders/` |
-| Contours on riders, tubes, cars, ducks | `shaders/ink.gdshader`; fine scenery lines on High: `shaders/lines.gdshader` |
+| Contours on riders, tubes, cars, ducks | `tools/shaders/ink.gdshader`; fine scenery lines on High: `shaders/lines.gdshader` |
 | Painted skies, plaster, tiles, timber, signs, foam | `tools/paint_sky.py`, `tools/paint_textures.py`, `tools/paint_japan.py` |
 | Flooded Japanese city | `scripts/japan.gd` (houses, shops, bridges, gates, trees) |
 | Kai and Suzu | `tools/make_kids.py`, then `tools/import_riders.gd` |
 | Speed lines, impact star, petals | `scripts/speed_lines.gd`, `scripts/water_fx.gd` |
 
 All twelve places have the full treatment: `scripts/scenery.gd` builds the trees, plants, farmhouses, shrines, gates, lanterns and floating islands for every place after the Rooftops, and `ON` in that file says what stands where.
+
+## Devices
+
+- Android 7 or newer with OpenGL ES 3.0. Phones with Vulkan use it; all others fall back to OpenGL by themselves and always start on the Low level.
+- The APK runs on 32-bit and 64-bit ARM phones. The store bundle also covers 64-bit Intel devices (some Chromebooks); the store sends each device only its own part.
+- Any screen shape. Up to 9:16 the picture keeps its width. On tablets, unfolded phones and wide windows it keeps its height, menus stay a column in the middle, and a finger moves as far as on a phone.
+- Auto graphics start from the graphics chip and memory (`Perf.rate`) and then follow the measured frame rate. After unfolding, the resolution is worked out again.
+- On Low, distant buildings are part of their section's own mesh (`WorldGen._soften`): about a quarter fewer draw calls in the city.
+- `tools/build_shaders.py` writes the colour conversion OpenGL needs into every shader. Look at a change in both: add `--rendering-method gl_compatibility`.
+- Checks: `--part=screens` (ten screen shapes, every menu). iPhone and iPad need a Mac to build and are not covered.
 
 ## Test
 

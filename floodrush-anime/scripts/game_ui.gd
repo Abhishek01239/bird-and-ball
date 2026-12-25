@@ -5,7 +5,10 @@ const NAVY := Color(.035, .10, .20)
 const BLUE := Color(.06, .30, .86)
 const PAPER := Color(.97, .98, .99)
 var G: Node
+const COLUMN := 1060. ## widest a menu gets
+const EDGE := ["top", "bottom", "left", "right"]
 var root := Control.new()
+var holder: MarginContainer ## of the open card
 var safe := MarginContainer.new()
 var hud: Control
 var menu: Control
@@ -52,6 +55,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_safe)
 	_safe()
 	_hud()
+	hud.visibility_changed.connect(_safe)
 	hud.visible = false
 
 func _safe() -> void:
@@ -61,8 +65,14 @@ func _safe() -> void:
 	var m := [0., 0., 0., 0.]
 	if OS.has_feature("mobile"):
 		m = [r.position.y * k, maxf(0., (win.y - r.end.y) * k), r.position.x * k, maxf(0., (win.x - r.end.x) * k)]
-	for q in [["top", m[0] + 40], ["bottom", m[1] + 48], ["left", m[2] + 44], ["right", m[3] + 44]]:
-		safe.add_theme_constant_override("margin_" + q[0], int(q[1]))
+	m = [m[0] + 40, m[1] + 48, m[2] + 44, m[3] + 44]
+	# on tablets, unfolded phones and wide windows menus stay a column in the middle; only the game's own display uses the corners
+	var spare := maxf(0., (get_viewport().get_visible_rect().size.x - m[2] - m[3] - COLUMN) * .5)
+	for i in 4:
+		var side := spare if i > 1 else 0.
+		safe.add_theme_constant_override("margin_" + EDGE[i], int(m[i] + (0. if hud and hud.visible else side)))
+		if is_instance_valid(holder):
+			holder.add_theme_constant_override("margin_" + EDGE[i], int(m[i] + side))
 
 # ---- pieces
 func sb(c: Color, rad := 30, pad := 28, line := Color.TRANSPARENT) -> StyleBoxFlat:
@@ -171,8 +181,8 @@ func card(dim := .45, bottom := true) -> BoxContainer:
 	var m := MarginContainer.new()
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for q in ["top", "bottom", "left", "right"]:
-		m.add_theme_constant_override("margin_" + q, safe.get_theme_constant("margin_" + q))
+	holder = m
+	_safe()
 	full.add_child(m)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", sb(PAPER, 56, 48))

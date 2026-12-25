@@ -36,7 +36,8 @@ func _get_android_manifest_element_contents(_p: EditorExportPlatform, _debug: bo
 		"ACCESS_ADSERVICES_AD_ID", "ACCESS_ADSERVICES_ATTRIBUTION", "ACCESS_ADSERVICES_TOPICS"].map(func(s: String) -> String: return "android.permission." + s)
 	if _cfg().get_value("audience", "mode", "") == "children":
 		no.append("com.google.android.gms.permission.AD_ID") # not allowed in games made only for children
-	var s := ""
+	# an upright game asks for an upright screen by default, which hides it in the store from tablets and Chromebooks that report only a wide one
+	var s := "<uses-feature android:name=\"android.hardware.screen.portrait\" android:required=\"false\" />\n"
 	for q: String in no:
 		s += "<uses-permission android:name=\"%s\" tools:node=\"remove\" />\n" % q
 	return s
