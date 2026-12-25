@@ -191,6 +191,7 @@ func _ready() -> void:
 		add_child(q)
 
 func new_world() -> void:
+	Perf.calm()
 	W.setup(int(qa.get("seed", str(randi() % 1000000))))
 	if qa.has("at"):
 		while W.T.end() < float(qa.at) + 300.:

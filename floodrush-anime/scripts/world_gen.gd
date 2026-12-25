@@ -104,6 +104,7 @@ class Ctx:
 	var r := RandomNumberGenerator.new()
 	var mesh := {}
 	var lod := 2
+	var rich := false
 	var grp := 0 ## group given to new solids
 	var dyn: Array = [] ## [Box, Geo or key, local transform] things that move or break
 
@@ -144,6 +145,7 @@ var secs: Array[Sec] = []
 var rng := RandomNumberGenerator.new()
 var planner := Planner.new()
 var lod := 2
+var rich := false ## strongest phones: detailed models reach further, more small plants
 var ahead := AHEAD
 var lib := {} ## shared meshes: key -> [near, far]
 var soft := {} ## lowest level: far models taken apart, key -> [[material, positions, normals, colours, uvs, indices]..]
@@ -324,6 +326,7 @@ func _begin(q: Sec) -> void:
 	var c := Ctx.new()
 	c.sec = q
 	c.lod = lod
+	c.rich = rich
 	c.r.seed = q.sd
 	c.tr = T.slice(q.s0 - 30, q.s1 + 40)
 	c.tr.ox = T.X[q.s0 - T.i0]
@@ -354,6 +357,8 @@ func _build(c: Ctx) -> void:
 			continue
 		# only what stands beside the route is ever seen from close by: the rest never needs the detailed model
 		var reach: float = ([0., 13., 30.] if _tree(key) else [7., 10., 24.])[c.lod]
+		if c.rich:
+			reach *= 1.6
 		var near := []
 		var away := []
 		for e in L:
@@ -451,6 +456,8 @@ func _a_multi(q: Sec, c: Ctx, root: Node3D, key: String) -> void:
 			m.layers = 2
 		if l:
 			var d: float = [22., 30., 62.][lod] if not _tree(key) else [.1, 28., 46.][lod]
+			if c.rich:
+				d *= 1.6
 			if key.begins_with("car"):
 				d *= .45
 			if key.begins_with("u_") or key.begins_with("grass") or key.begins_with("xgrass") or key.begins_with("xfern") or key.begins_with("fern") or key.begins_with("shrub") or key.begins_with("twig") or key.begins_with("flowers"):
@@ -511,7 +518,7 @@ func _far(n: MeshInstance3D, key: String) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = lib[key][1]
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.visibility_range_begin = [9., 14., 24.][lod]
+	m.visibility_range_begin = [9., 14., 24.][lod] * (1.6 if rich else 1.)
 	m.visibility_range_end = n.visibility_range_end
 	n.visibility_range_end = m.visibility_range_begin
 	n.add_child(m)

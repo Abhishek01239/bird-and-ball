@@ -145,6 +145,13 @@ static func banks(c: WorldGen.Ctx, extra := 0.) -> void:
 					continue
 				var key: String = Q.small[c.r.randi() % (Q.small as Array).size()]
 				c.inst(key, place(c, s, e, 1.4 + 9. * c.r.randf() + extra, g, c.r.randf_range(.9, 1.8), -.05), K)
+		if c.rich: # its own dice, so the ride itself is the same on every level
+			var R := Scenery.rng(q, 900 + e)
+			for i in int(L * 1.2 * Q.sd):
+				var s := R.randf_range(q.s0, q.s1)
+				var g := lerpf(q.opt.get("g0", 0.), q.opt.get("g", 0.), smoothstep(0., .3, (s - q.s0) / L))
+				if g <= .7:
+					c.inst(Q.small[R.randi() % (Q.small as Array).size()], place(c, s, e, 1.4 + 12. * R.randf() + extra, g, R.randf_range(.8, 1.7), -.05), K)
 
 ## headlands: the shore climbs out of the sea at the joint with open water
 static func lift(c: WorldGen.Ctx, u: float, h: float, s: float) -> float:

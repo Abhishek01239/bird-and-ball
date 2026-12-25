@@ -380,7 +380,7 @@ func _a_spout(_dt: float) -> bool:
 	return E.n >= many and spouts.is_empty()
 
 func _geyser(s: float, x: float) -> void:
-	var p := FX.make([70, 110, 150][Perf.level], .95, .85, false)
+	var p := FX.make([70, 110, 150, 190][Perf.level], .95, .85, false)
 	var m: ParticleProcessMaterial = p.process_material
 	m.direction = Vector3.UP
 	m.spread = 7.

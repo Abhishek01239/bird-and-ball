@@ -510,7 +510,7 @@ func _choice(v: BoxContainer, t: String, opts: Array, cur: int, cb: Callable) ->
 		var b := btn(opts[i], func() -> void:
 			cb.call(i)
 			settings(), 0, 100)
-		b.add_theme_font_size_override("font_size", 36)
+		b.add_theme_font_size_override("font_size", 36 if opts.size() < 5 else 30)
 		var on := i == cur
 		for st in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(st, sb(BLUE if on else Color(.86, .90, .95), 26, 12))
@@ -527,12 +527,14 @@ func settings() -> void:
 	_slider(v, "Music", "music", 0., 1.)
 	_slider(v, "Sound", "sfx", 0., 1.)
 	_slider(v, "Steering", "sens", .5, 1.8)
-	_choice(v, "Graphics", ["Auto", "Low", "Medium", "High"], 0 if Perf.auto else Perf.level + 1, func(i: int) -> void:
+	_choice(v, "Graphics", ["Auto", "Low", "Medium", "High", "Ultra"], 0 if Perf.auto else Perf.level + 1, func(i: int) -> void:
 		Save.d.quality = i - 1
 		if i == 0:
 			Save.d.learned = -1
+			Save.d.cap = -1
 		Perf.pick(i - 1)
 		Perf.apply(G.W, G.A))
+	v.add_child(label("Auto chose %s for this phone" % Perf.NAMES[Perf.level] if Perf.auto else "Auto picks what suits this phone", 30, Color(NAVY, .72), false, HORIZONTAL_ALIGNMENT_RIGHT))
 	for q in [["Buttons", "buttons"], ["Camera shake", "shake"], ["Vibration", "haptic"], ["High refresh", "fast"]]:
 		_choice(v, q[0], ["Off", "On"], int(Save.d[q[1]]), func(i: int) -> void:
 			Save.d[q[1]] = i == 1

@@ -1,7 +1,7 @@
 extends Node
 ## Persistent profile (user://profile.json), written atomically with a backup copy.
 const PATH := "user://profile.json"
-const FRESH := {best = 0., ducks = 0, earned = 0, runs = 0, total = 0., chars = [5, 0], tubes = [0], char = 5, tube = 0, quality = -1, learned = -1, music = .7, sfx = .9, sens = 1., buttons = false, shake = true, haptic = true, seen = false, fast = false, world = 0, beasts = [], rides = 0, goals = {}, streak = 0, gift = "", bosses = 0, up = {}, ads = {}, age = ""}
+const FRESH := {best = 0., ducks = 0, earned = 0, runs = 0, total = 0., chars = [5, 0], tubes = [0], char = 5, tube = 0, quality = -1, learned = -1, cap = -1, cap_run = 0, music = .7, sfx = .9, sens = 1., buttons = false, shake = true, haptic = true, seen = false, fast = false, world = 0, beasts = [], rides = 0, goals = {}, streak = 0, gift = "", bosses = 0, up = {}, ads = {}, age = ""}
 var d := FRESH.duplicate(true)
 
 func _init() -> void:

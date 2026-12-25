@@ -143,7 +143,7 @@ static func warm(lv: int) -> void:
 		g.emission_energy_multiplier = .5
 		m["frosted"] = g
 	# reading the finished picture back for mirror images breaks a phone's rendering into several passes: only the top level pays for it
-	var kind: int = 0 if level < 2 or RenderingServer.get_current_rendering_method() == "gl_compatibility" else (1 if OS.has_feature("mobile") else 2)
+	var kind: int = 0 if level < 2 or RenderingServer.get_current_rendering_method() == "gl_compatibility" else (1 if level < 3 else 2)
 	if not water.has(kind):
 		water[kind] = Shader.new()
 		water[kind].code = (load("res://shaders/flow.gdshader") as Shader).code.replace("#define Q 2", "#define Q %d" % kind)

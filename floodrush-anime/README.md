@@ -108,7 +108,7 @@ Once per run, after a pop or a fall, the ride can go on for 100 ducks plus 50 pe
 | `follow_cam.gd`, `touch_input.gd` | Camera, gestures |
 | `water_fx.gd`, `fx.gd` | Wake, spray, splashes, glass, debris |
 | `sky_light.gd` | Skies, sun, fog, exposure per zone |
-| `quality.gd` | Auto / Low / Medium / High: Auto picks a level from the graphics chip, checks the frame rate every second, lowers the 3D resolution first and then the level, and remembers what the phone could hold |
+| `quality.gd` | Auto / Low / Medium / High / Ultra, see Devices |
 | `audio_manager.gd`, `save_system.gd`, `game_ui.gd` | Sound, profile, screens |
 | `disaster.gd`, `guard.gd` | Disasters and native hazards; spawn checks |
 | `powers.gd`, `goals.gd`, `boss.gd` | Power-ups, daily goals and gifts, boss chases |
@@ -141,7 +141,8 @@ All twelve places have the full treatment: `scripts/scenery.gd` builds the trees
 - Android 7 or newer with OpenGL ES 3.0. Phones with Vulkan use it; all others fall back to OpenGL by themselves and always start on the Low level.
 - The APK runs on 32-bit and 64-bit ARM phones. The store bundle also covers 64-bit Intel devices (some Chromebooks); the store sends each device only its own part.
 - Any screen shape. Up to 9:16 the picture keeps its width. On tablets, unfolded phones and wide windows it keeps its height, menus stay a column in the middle, and a finger moves as far as on a phone.
-- Auto graphics start from the graphics chip and memory (`Perf.rate`) and then follow the measured frame rate. After unfolding, the resolution is worked out again.
+- Four graphics levels. Auto starts from the graphics chip and memory (`Perf.rate`), then follows the measured frame rate: too slow lowers the resolution, then the level; 25 seconds of steady full speed tries the next level when the next ride is built, and goes straight back if the phone cannot hold it (tried again ten rides later). Memory sets the highest level Auto may try (`Perf.room`). After unfolding, the resolution is worked out again.
+- Ultra: full resolution up to 1440p-class screens, longer water reflections, farther and softer shadows, detailed models further away, more plants.
 - On Low, distant buildings are part of their section's own mesh (`WorldGen._soften`): about a quarter fewer draw calls in the city.
 - Without Vulkan there are no sun shadows, glow or fine scenery lines on any level.
 - `tools/build_shaders.py` writes the colour conversion OpenGL needs into every shader. Look at a change in both: add `--rendering-method gl_compatibility`.
@@ -159,7 +160,7 @@ Autopilot soak:
 godot --headless --fixed-fps 60 --path . -- --qa --bot --seed=21 --secs=170
 ```
 
-Useful arguments: `--zone=0..11`, `--ev=dragon:fire` (which creature appears), `--perf` (script time per frame; run with `--max-fps 60`), `--force=street` (repeat one rooftop piece), `--god`, `--q=0..2`, `--log`.
+Useful arguments: `--zone=0..11`, `--ev=dragon:fire` (which creature appears), `--perf` (script time per frame; run with `--max-fps 60`), `--force=street` (repeat one rooftop piece), `--god`, `--q=0..3`, `--log`.
 
 ## Build
 

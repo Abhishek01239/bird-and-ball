@@ -1181,9 +1181,9 @@ func view(only: String, sd: int) -> void:
 ## Graphics chips get a level they can hold; a slow phone gets lighter pictures quickly, a fast one is left alone, a chosen level stays.
 func speed() -> void:
 	var before := Save.d.duplicate(true)
-	for q in [["Adreno (TM) 610", 8000, 0], ["Adreno (TM) 619", 8000, 0], ["Adreno (TM) 642L", 8000, 1], ["Adreno (TM) 660", 8000, 1], ["Adreno (TM) 710", 8000, 1], ["Adreno (TM) 740", 12000, 2], ["Adreno (TM) 810", 8000, 1], ["Adreno (TM) 830", 12000, 2],
-			["Mali-G52 MC2", 6000, 0], ["Mali-G57 MC2", 8000, 0], ["Mali-G57", 12000, 0], ["Mali-G68 MC4", 8000, 0], ["Mali-G76", 8000, 1], ["Mali-G610 MC4", 8000, 1], ["Mali-G615 MC2", 8000, 1], ["Mali-G715", 12000, 2], ["Immortalis-G720 MC12", 16000, 2], ["Mali-T880", 4000, 0],
-			["PowerVR Rogue GE8320", 4000, 0], ["Samsung Xclipse 540", 8000, 1], ["Samsung Xclipse 940", 12000, 2], ["Something New", 8000, 1], ["Adreno (TM) 740", 3000, 0]]:
+	for q in [["Adreno (TM) 610", 8000, 0], ["Adreno (TM) 619", 8000, 0], ["Adreno (TM) 642L", 8000, 1], ["Adreno (TM) 660", 8000, 1], ["Adreno (TM) 710", 8000, 1], ["Adreno (TM) 740", 12000, 3], ["Adreno (TM) 730", 12000, 2], ["Adreno (TM) 740", 6000, 2], ["Adreno (TM) 810", 8000, 1], ["Adreno (TM) 830", 12000, 3],
+			["Mali-G52 MC2", 6000, 0], ["Mali-G57 MC2", 8000, 0], ["Mali-G57", 12000, 0], ["Mali-G68 MC4", 8000, 0], ["Mali-G76", 8000, 1], ["Mali-G610 MC4", 8000, 1], ["Mali-G615 MC2", 8000, 1], ["Mali-G715", 12000, 2], ["Immortalis-G720 MC12", 16000, 3], ["Mali-T880", 4000, 0],
+			["PowerVR Rogue GE8320", 4000, 0], ["Samsung Xclipse 540", 8000, 1], ["Samsung Xclipse 940", 12000, 3], ["Something New", 8000, 1], ["Adreno (TM) 740", 3000, 0]]:
 		ok(Perf.rate(q[0], q[1], 8) == q[2], "%s with %d MB gets %d (got %d)" % [q[0], q[1], q[2], Perf.rate(q[0], q[1], 8)])
 	var G: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(G)
@@ -1223,6 +1223,40 @@ func speed() -> void:
 	for i in 40:
 		Perf.judge(30.)
 	ok(Perf.level == 2 and Perf.scale3d >= .36, "a level the player chose stays")
+	# climbing: only after steady full speed, only between rides, straight back when it is too much, and not again at once
+	if Perf.most() < 3:
+		ok(true, "this machine has too little memory to climb to the top")
+	Perf.auto = true
+	Save.d.learned = -1
+	Save.d.cap = -1
+	Save.d.runs = 5
+	Perf.level = 1
+	Perf.apply(G.W, G.A)
+	Perf.judge(60.)
+	Perf.calm()
+	ok(Perf.level == 1, "one good second is no reason to climb")
+	for i in 60:
+		Perf.judge(60.)
+	ok(Perf.level == 1, "never during a ride")
+	G.new_world()
+	ok(Perf.level == 2 and Perf.trial > 0, "steady full speed: the next ride tries High")
+	Perf.judge(40.)
+	ok(Perf.level == 1 and int(Save.d.cap) == 2 and int(Save.d.learned) == 1, "too much: straight back")
+	for i in 60:
+		Perf.judge(60.)
+	Perf.calm()
+	ok(Perf.level == 1, "not tried again at once")
+	Save.d.runs = 5 + Perf.AGAIN
+	for k in 2:
+		Perf.calm()
+		for i in 90:
+			Perf.judge(60.)
+	ok(Perf.level == 3 and int(Save.d.learned) == 3, "a strong phone climbs to Ultra and starts there next time (%d)" % Perf.level)
+	Perf.calm()
+	ok(Perf.level == 3 and G.W.rich and G.W.lod == 2, "and stays")
+	Perf.pick(-1)
+	ok(Perf.level == 3, "remembered at the next start")
+	ok(Perf.room(2800) == 0 and Perf.room(4000) == 1 and Perf.room(5600) == 2 and Perf.room(7400) == 3, "memory sets the limit")
 	Save.d = before
 	Save.save()
 

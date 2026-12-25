@@ -224,7 +224,7 @@ func start(name_: String) -> void:
 
 # ---------------------------------------------------------------- the front
 func _front(col: Color, low: Color, tall: float, churn: float) -> void:
-	var N: int = [70, 110, 150][Perf.level]
+	var N: int = [70, 110, 150, 190][Perf.level]
 	if body == null:
 		body = MultiMeshInstance3D.new()
 		var m := ShaderMaterial.new()
@@ -237,8 +237,8 @@ func _front(col: Color, low: Color, tall: float, churn: float) -> void:
 		var s := SphereMesh.new()
 		s.radius = 1.
 		s.height = 2.
-		s.radial_segments = [14, 20, 26][Perf.level]
-		s.rings = [8, 11, 14][Perf.level]
+		s.radial_segments = [14, 20, 26, 32][Perf.level]
+		s.rings = [8, 11, 14, 18][Perf.level]
 		var M := MultiMesh.new()
 		M.transform_format = MultiMesh.TRANSFORM_3D
 		M.use_colors = true
