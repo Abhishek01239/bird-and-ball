@@ -27,6 +27,10 @@ const FLOW := { # bed surface, repeats per metre, bed colour, deep, shallow, mir
 static func tex(n: String) -> Texture2D:
 	return load("res://assets/tex/%s.jpg" % n)
 
+## 1 for a picture with a single channel: the engine never decodes the colours of those (see tools/build_shaders.py)
+static func grey(t: Texture2D) -> float:
+	return 1. if t is CompressedTexture2D and (t as CompressedTexture2D).get_format() in [Image.FORMAT_L8, Image.FORMAT_R8, Image.FORMAT_RGTC_R, Image.FORMAT_ETC2_R11] else 0.
+
 static func _c(c: Color) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
@@ -44,7 +48,7 @@ static func warm(lv: int) -> void:
 			var a: Array = PBR[k]
 			var s := ShaderMaterial.new()
 			s.shader = sh
-			for q in [["tc", tex(a[0] + "_c")], ["tile", a[1]], ["tint", _h(a[2])], ["paint", a[3]], ["lum", {shoji = .55, koshi = .12}.get(k, 0.)]]:
+			for q in [["tc", tex(a[0] + "_c")], ["grey", grey(tex(a[0] + "_c"))], ["tile", a[1]], ["tint", _h(a[2])], ["paint", a[3]], ["lum", {shoji = .55, koshi = .12}.get(k, 0.)]]:
 				s.set_shader_parameter(q[0], q[1])
 			m[k] = s
 		for k in ["clay", "table", "snow", "shoji", "koshi", "kawara", "slate"]:
@@ -152,7 +156,7 @@ static func warm(lv: int) -> void:
 			m["~" + k] = s
 		flows[k].shader = fs
 		flows[k].render_priority = -10
-		for q in [["bed_c", tex(a[0] + "_c")], ["wn", tex("water_n")], ["foam_t", tex("foam")], ["tile", a[1]], ["bed_tint", _h(a[2])], ["deep_col", _h(a[3])], ["shallow_col", _h(a[4])], ["full", a[7]], ["gloss", a[5]], ["ice", a[6]]]:
+		for q in [["bed_c", tex(a[0] + "_c")], ["grey", grey(tex(a[0] + "_c"))], ["wn", tex("water_n")], ["foam_t", tex("foam")], ["tile", a[1]], ["bed_tint", _h(a[2])], ["deep_col", _h(a[3])], ["shallow_col", _h(a[4])], ["full", a[7]], ["gloss", a[5]], ["ice", a[6]]]:
 			flows[k].set_shader_parameter(q[0], q[1])
 	glow_water()
 

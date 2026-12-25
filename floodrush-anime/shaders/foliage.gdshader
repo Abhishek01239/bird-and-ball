@@ -1,5 +1,20 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords, specular_disabled, ambient_light_disabled;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OLD_GL
+#endif
+#ifdef OLD_GL
+vec3 dec(vec3 c){ return c*(c*(c*0.305306011+0.682171111)+0.012522878); }
+vec4 dec4(vec4 c){ return vec4(dec(c.rgb),c.a); }
+vec3 enc(vec3 c){ return max(1.055*pow(max(c,vec3(0.0)),vec3(0.416666667))-0.055,vec3(0.0)); }
+#define LN3(c) dec(c)
+#define LN4(c) dec4(c)
+#define LNG(c,g) mix(dec4(c),c,g)
+#else
+#define LN3(c) c
+#define LN4(c) c
+#define LNG(c,g) c
+#endif
 // The one light every surface shares: a lit tone, a coloured shadow tone and a narrow soft edge between them.
 global uniform vec3 amb_col; global uniform vec3 sun_dir; global uniform vec4 sun_col : source_color; global uniform float sun_e; global uniform vec4 sky_hor : source_color;
 const vec3 INDOOR = vec3(0.20,0.23,0.34);
@@ -27,11 +42,15 @@ void vertex(){
 	gn = NORMAL;
 }
 void fragment(){
-	vec4 t = texture(tc,UV); vec2 ts = vec2(textureSize(tc,0)); vec2 dx=dFdx(UV)*ts, dy=dFdy(UV)*ts; float mip = max(0.0,0.5*log2(max(dot(dx,dx),dot(dy,dy))));
+	vec4 t = LN4(texture(tc,UV)); vec2 ts = vec2(textureSize(tc,0)); vec2 dx=dFdx(UV)*ts, dy=dFdy(UV)*ts; float mip = max(0.0,0.5*log2(max(dot(dx,dx),dot(dy,dy))));
 	if(t.a*(1.0+mip*0.16)<cut) discard;
-	float l = dot(t.rgb,vec3(0.3,0.59,0.11)); vec3 c = flat_col>0.5 ? tint*COLOR.rgb*mix(0.80,1.18,band(0.30,l,0.08)) : mix(t.rgb,vec3(l),gray)*tint*gain*COLOR.rgb*1.5;
-	float cover = max(top_amt,snowfall*0.8); if(cover>0.01){ float s = band(0.62,gn.y*0.62+l*0.7+k0*0.12-(1.0-cover)*0.8,0.03); c = mix(c,top_amt>0.0?top_col:vec3(0.88,0.92,1.0),s); }
-	ALBEDO = c; NORMAL = normalize((VIEW_MATRIX*vec4(gn,0.0)).xyz); EMISSION = shade(c,1.0)+glow_col*glow*l*COLOR.g;
+	float l = dot(t.rgb,vec3(0.3,0.59,0.11)); vec3 c = flat_col>0.5 ? LN3(tint)*COLOR.rgb*mix(0.80,1.18,band(0.30,l,0.08)) : mix(t.rgb,vec3(l),gray)*LN3(tint)*gain*COLOR.rgb*1.5;
+	float cover = max(top_amt,snowfall*0.8); if(cover>0.01){ float s = band(0.62,gn.y*0.62+l*0.7+k0*0.12-(1.0-cover)*0.8,0.03); c = mix(c,top_amt>0.0?LN3(top_col):vec3(0.88,0.92,1.0),s); }
+	ALBEDO = c; NORMAL = normalize((VIEW_MATRIX*vec4(gn,0.0)).xyz); EMISSION = shade(c,1.0)+LN3(glow_col)*glow*l*COLOR.g;
+
+#ifdef OLD_GL
+	EMISSION = enc(EMISSION); ALBEDO = enc(ALBEDO);
+#endif
 }
 void light(){ // the light side, a middle tone and leaves lit from behind
 	float l = dot(NORMAL,LIGHT)*0.5+0.5; float s = LIGHT_IS_DIRECTIONAL ? smoothstep(0.25,0.7,ATTENUATION) : ATTENUATION;

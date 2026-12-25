@@ -1,5 +1,20 @@
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OLD_GL
+#endif
+#ifdef OLD_GL
+vec3 dec(vec3 c){ return c*(c*(c*0.305306011+0.682171111)+0.012522878); }
+vec4 dec4(vec4 c){ return vec4(dec(c.rgb),c.a); }
+vec3 enc(vec3 c){ return max(1.055*pow(max(c,vec3(0.0)),vec3(0.416666667))-0.055,vec3(0.0)); }
+#define LN3(c) dec(c)
+#define LN4(c) dec4(c)
+#define LNG(c,g) mix(dec4(c),c,g)
+#else
+#define LN3(c) c
+#define LN4(c) c
+#define LNG(c,g) c
+#endif
 // The one light every surface shares: a lit tone, a coloured shadow tone and a narrow soft edge between them.
 global uniform vec3 amb_col; global uniform vec3 sun_dir; global uniform vec4 sun_col : source_color; global uniform float sun_e; global uniform vec4 sky_hor : source_color;
 const vec3 INDOOR = vec3(0.20,0.23,0.34);
@@ -24,5 +39,9 @@ void vertex(){ q = VERTEX; VERTEX = swinging(VERTEX,UV.x); }
 void fragment(){
 	vec3 c = COLOR.rgb; c *= mix(vec3(0.62,0.60,0.80),vec3(1.0),band(0.45,COLOR.a,0.10));
 	vec3 nh = normalize(q-vec3(0.0,0.172,0.0)); float z = abs(fract(atan(nh.x,-nh.z)*5.1)-0.5)*0.10; float ring = band(0.66+z,nh.y,0.012)*(1.0-band(0.80-z*0.8,nh.y,0.012))*step(length((q-vec3(0.0,0.172,0.0)).xz),0.26);
-	c = mix(c,c*1.40+vec3(0.05,0.07,0.10),ring*0.8*smoothstep(0.75,0.95,dot(normalize(NORMAL),normalize((VIEW_MATRIX*vec4((MODEL_MATRIX*vec4(nh,0.0)).xyz,0.0)).xyz)))); ALBEDO = c; EMISSION = shade(c,1.0)+(sky_hor.rgb*0.25+sun_col.rgb*sun_e*0.55)*rimlight(NORMAL,VIEW,0.26)*0.30;
+	c = mix(c,c*1.40+vec3(0.05,0.07,0.10),ring*0.8*smoothstep(0.75,0.95,dot(normalize(NORMAL),normalize((VIEW_MATRIX*vec4((MODEL_MATRIX*vec4(nh,0.0)).xyz,0.0)).xyz)))); ALBEDO = c; EMISSION = shade(c,1.0)+(LN4(sky_hor).rgb*0.25+LN4(sun_col).rgb*sun_e*0.55)*rimlight(NORMAL,VIEW,0.26)*0.30;
+
+#ifdef OLD_GL
+	EMISSION = enc(EMISSION); ALBEDO = enc(ALBEDO);
+#endif
 }

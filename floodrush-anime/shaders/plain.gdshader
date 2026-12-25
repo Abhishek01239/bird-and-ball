@@ -1,5 +1,20 @@
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OLD_GL
+#endif
+#ifdef OLD_GL
+vec3 dec(vec3 c){ return c*(c*(c*0.305306011+0.682171111)+0.012522878); }
+vec4 dec4(vec4 c){ return vec4(dec(c.rgb),c.a); }
+vec3 enc(vec3 c){ return max(1.055*pow(max(c,vec3(0.0)),vec3(0.416666667))-0.055,vec3(0.0)); }
+#define LN3(c) dec(c)
+#define LN4(c) dec4(c)
+#define LNG(c,g) mix(dec4(c),c,g)
+#else
+#define LN3(c) c
+#define LN4(c) c
+#define LNG(c,g) c
+#endif
 // The one light every surface shares: a lit tone, a coloured shadow tone and a narrow soft edge between them.
 global uniform vec3 amb_col; global uniform vec3 sun_dir; global uniform vec4 sun_col : source_color; global uniform float sun_e; global uniform vec4 sky_hor : source_color;
 const vec3 INDOOR = vec3(0.20,0.23,0.34);
@@ -23,7 +38,11 @@ void fragment(){
 	float hi = 0.0;
 	if(glassy>0.5){ // window: sky colour in slanted bands
 		vec3 R = reflect(-V,wn); float d = fract((wp.x+wp.z)*0.35+wp.y*0.42); float b = step(0.30,d)*step(d,0.52)+step(0.60,d)*step(d,0.66);
-		c = mix(vec3(0.05,0.13,0.26)+c*0.35,sky_hor.rgb,(0.22+0.42*clamp(R.y,0.0,1.0))*(0.75+0.6*b)*smoothstep(0.0,0.4,COLOR.a)); }
+		c = mix(vec3(0.05,0.13,0.26)+c*0.35,LN4(sky_hor).rgb,(0.22+0.42*clamp(R.y,0.0,1.0))*(0.75+0.6*b)*smoothstep(0.0,0.4,COLOR.a)); }
 	else { vec3 H = normalize(sun_dir+V); hi = band(mix(0.985,0.90,rough),dot(wn,H),0.006)*(1.0-smoothstep(0.45,0.62,rough))*step(0.02,sun_e)*COLOR.a; }
 	ALBEDO = c; EMISSION = shade(c,COLOR.a)+c*glow+hi*vec3(0.75,0.75,0.70)*(0.4+metal*0.4);
+
+#ifdef OLD_GL
+	EMISSION = enc(EMISSION); ALBEDO = enc(ALBEDO);
+#endif
 }

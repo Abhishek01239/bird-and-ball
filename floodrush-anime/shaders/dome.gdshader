@@ -1,5 +1,20 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OLD_GL
+#endif
+#ifdef OLD_GL
+vec3 dec(vec3 c){ return c*(c*(c*0.305306011+0.682171111)+0.012522878); }
+vec4 dec4(vec4 c){ return vec4(dec(c.rgb),c.a); }
+vec3 enc(vec3 c){ return max(1.055*pow(max(c,vec3(0.0)),vec3(0.416666667))-0.055,vec3(0.0)); }
+#define LN3(c) dec(c)
+#define LN4(c) dec4(c)
+#define LNG(c,g) mix(dec4(c),c,g)
+#else
+#define LN3(c) c
+#define LN4(c) c
+#define LNG(c,g) c
+#endif
 // Painted skies (elevation stored non-linearly). Clouds drift by advecting the painting; stars, planet, aurora and lightning are layered on top.
 uniform sampler2D sa : source_color, filter_linear, repeat_enable; uniform sampler2D sb : source_color, filter_linear, repeat_enable;
 uniform float ra = 0.0; uniform float rb = 0.0; uniform float k = 0.0; uniform float e = 1.0;
@@ -10,7 +25,7 @@ varying vec3 dir;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 float fbm(vec2 p){ return n(p)*0.5+n(p*2.1+3.1)*0.27+n(p*4.3+7.7)*0.15+n(p*8.9)*0.08; }
-vec3 get(sampler2D s, vec2 u, float o1, float o2, float w){ return mix(textureLod(s,u+vec2(o1,0.0),0.0).rgb,textureLod(s,u+vec2(o2,0.0),0.0).rgb,w); }
+vec3 get(sampler2D s, vec2 u, float o1, float o2, float w){ return LN3(mix(textureLod(s,u+vec2(o1,0.0),0.0).rgb,textureLod(s,u+vec2(o2,0.0),0.0).rgb,w)); }
 void vertex(){ dir = VERTEX; }
 void fragment(){
 	vec3 d = normalize(dir); float y = max(d.y,0.0);
@@ -31,10 +46,14 @@ void fragment(){
 		vec3 md = normalize(vec3(0.42,0.55,-0.72)); float m=dot(d,md); c = mix(c, vec3(0.62,0.62,0.60)*(0.35+0.7*fbm(d.xy*70.0)), planet*smoothstep(0.99805,0.9983,m)); }
 	if(aurora>0.01){ vec2 q=d.xz/(y+0.25); float s = fbm(vec2(q.x*1.6+sin(q.y+TIME*0.06),q.y*0.35+TIME*0.03)); float b = pow(1.0-abs(s-0.5)*2.0,9.0);
 		c += aurora*b*mix(vec3(0.05,0.62,0.35),vec3(0.3,0.15,0.6),smoothstep(0.25,0.8,y))*0.55*smoothstep(0.05,0.3,y); }
-	c += sun_col.rgb*disc*(smoothstep(0.9990,0.9992,sd)*1.2+smoothstep(0.990,0.9905,sd)*0.10+pow(sd,60.0)*0.30);
+	c += LN4(sun_col).rgb*disc*(smoothstep(0.9990,0.9992,sd)*1.2+smoothstep(0.990,0.9905,sd)*0.10+pow(sd,60.0)*0.30);
 	if(flash>0.01){ float s = pow(max(dot(d,normalize(fdir)),0.0),14.0); c += vec3(0.75,0.82,1.0)*flash*(0.12+s*(0.5+lum)); 
 		vec2 q = vec2(atan(d.x,-d.z)-atan(fdir.x,-fdir.z),d.y); float path = (n(vec2(q.y*14.0,fdir.x*91.0))-0.5)*0.16+(n(vec2(q.y*60.0,fdir.x*37.0))-0.5)*0.035; float bolt = smoothstep(0.0035,0.0,abs(q.x-path)); c += vec3(1.6,1.7,2.0)*bolt*step(0.6,flash)*smoothstep(0.42,0.36,q.y); }
 	c = mix(c,fogc,clamp(veil+(1.0-veil)*exp(-y*26.0)*0.55,0.0,1.0));
 	c += (h(FRAGCOORD.xy)-0.5)/200.0;
 	ALBEDO = max(c,vec3(0.0));
+
+#ifdef OLD_GL
+	ALBEDO = enc(ALBEDO);
+#endif
 }

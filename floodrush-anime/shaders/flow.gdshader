@@ -1,6 +1,21 @@
 shader_type spatial;
 #define Q 2
 render_mode cull_back, depth_draw_always, specular_disabled, ambient_light_disabled;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OLD_GL
+#endif
+#ifdef OLD_GL
+vec3 dec(vec3 c){ return c*(c*(c*0.305306011+0.682171111)+0.012522878); }
+vec4 dec4(vec4 c){ return vec4(dec(c.rgb),c.a); }
+vec3 enc(vec3 c){ return max(1.055*pow(max(c,vec3(0.0)),vec3(0.416666667))-0.055,vec3(0.0)); }
+#define LN3(c) dec(c)
+#define LN4(c) dec4(c)
+#define LNG(c,g) mix(dec4(c),c,g)
+#else
+#define LN3(c) c
+#define LN4(c) c
+#define LNG(c,g) c
+#endif
 // The one light every surface shares: a lit tone, a coloured shadow tone and a narrow soft edge between them.
 global uniform vec3 amb_col; global uniform vec3 sun_dir; global uniform vec4 sun_col : source_color; global uniform float sun_e; global uniform vec4 sky_hor : source_color;
 const vec3 INDOOR = vec3(0.20,0.23,0.34);
@@ -19,7 +34,7 @@ void light(){
 // COLOR: r depth (0 film .. 1 deep), g current speed / 24 m/s, b foam, a visible sky (0 inside tunnels). UV = metres across, metres along.
 // Q 2: mirror images and contact foam. Q 1: shorter trace. Q 0: painted sky only.
 global uniform vec3 fog_col; global uniform float wind;
-uniform sampler2D bed_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float grey = 0.0; uniform sampler2D bed_c : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D wn : repeat_enable, filter_linear_mipmap; uniform sampler2D foam_t : repeat_enable, filter_linear_mipmap;
 uniform sampler2D sa : source_color, repeat_enable, filter_linear_mipmap; uniform sampler2D sb : source_color, repeat_enable, filter_linear_mipmap;
 uniform float ra = 0.0; uniform float rb = 0.0; uniform float k = 0.0; uniform float e = 1.0;
@@ -29,16 +44,17 @@ uniform sampler2D scr : hint_screen_texture, repeat_disable, filter_linear_mipma
 #endif
 uniform vec3 lum = vec3(0.0);
 varying float vd; varying vec3 wp; varying float wh;
+global uniform float tide; // the game's own clock: what floats and what is drawn always agree, also after a pause
 float wave(vec2 p, float t){ return 0.17*sin(p.y*0.55-t*3.1+p.x*0.2)+0.10*sin(p.y*0.9+p.x*0.7-t*4.3)+0.07*sin(p.x*1.1-p.y*0.3+t*2.2); }
 void vertex(){
 	vd = COLOR.r; wh = 0.0; float a = smoothstep(0.25,0.8,vd)*(1.0-ice);
-	if(a>0.0){ float t = TIME; vec2 p = UV; float h = wave(p,t); VERTEX.y += h*a; wh = h*a;
+	if(a>0.0){ float t = tide; vec2 p = UV; float h = wave(p,t); VERTEX.y += h*a; wh = h*a;
 		float hx = wave(p+vec2(0.3,0.0),t)-h, hy = wave(p+vec2(0.0,0.3),t)-h; NORMAL = normalize(NORMAL-(TANGENT*hx+BINORMAL*hy)*a*3.3); }
 	wp = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 }
 vec3 sky(vec3 d){
 	float y = max(d.y,0.0); float az = atan(d.x,-d.z)/TAU; float v = 1.0-pow(asin(clamp(y,0.0,1.0))/(PI*0.5),0.588);
-	vec3 c = textureLod(sa,vec2(az+ra,v),1.0).rgb; if(k>0.004) c = mix(c,textureLod(sb,vec2(az+rb,v),1.0).rgb,k);
+	vec3 c = LN4(textureLod(sa,vec2(az+ra,v),1.0)).rgb; if(k>0.004) c = mix(c,LN4(textureLod(sb,vec2(az+rb,v),1.0)).rgb,k);
 	return mix(c*e,fog_col,exp(-y*14.0)*0.6);
 }
 #if Q > 0
@@ -55,7 +71,7 @@ void fragment(){
 	float far = smoothstep(18.0,120.0,dist); float amp = (0.10+0.12*min(COLOR.g*1.6,1.0)+COLOR.b*0.10)*(1.0-ice)*mix(1.0,0.35,far); vec2 rip = (r1*0.8+r2*0.35)*amp;
 	vec3 N = normalize(NORMAL+TANGENT*rip.x+BINORMAL*rip.y); vec3 V = VIEW; float nv = max(dot(N,V),0.0);
 	// bed under thin water
-	float open = COLOR.a; vec3 bc = bed_tint*mix(vec3(0.60,0.66,0.80),vec3(1.15),smoothstep(0.07,0.42,texture(bed_c,(UV+rip*2.0)*tile).r));
+	float open = COLOR.a; vec3 bc = bed_tint*mix(vec3(0.60,0.66,0.80),vec3(1.15),smoothstep(0.07,0.42,LNG(texture(bed_c,(UV+rip*2.0)*tile),grey).r));
 	float lay = clamp(dp*1.05+(texture(foam_t,UV*0.031).g-0.5)*0.35+wh*0.5-r1.y*0.08,0.0,1.0);
 	vec3 body = mix(shallow_col*1.12+0.02,shallow_col,band(0.22,lay,0.10)); body = mix(body,mix(shallow_col,deep_col,0.55),band(0.46,lay,0.06)); body = mix(body,deep_col,band(0.72,lay,0.08));
 	body = mix(mix(bc,body,0.30),body,smoothstep(0.02,0.42,dp));
@@ -91,4 +107,8 @@ void fragment(){
 	vec3 sv = normalize((VIEW_MATRIX*vec4(sun_dir,0.0)).xyz); vec2 gp = (UV+mix(o0,o1,step(0.5,p0))*0.9)*vec2(3.2,1.5); vec2 gi = floor(gp); vec2 gf = fract(gp)-0.5; float gr = th(gi); float gl = step(0.955,gr)*smoothstep(0.42,0.12,length(gf*vec2(1.0,2.6)))*(0.5+0.5*sin(TIME*9.0+gr*700.0))*smoothstep(70.0,18.0,dist)*step(0.02,sun_e)*open; gl += band(0.93,dot(reflect(-sv,N),V),0.012)*open*step(0.02,sun_e)*0.8;
 	ALBEDO = c*(1.0-F); NORMAL = normalize(NORMAL+vec3(0.0)); EMISSION = shade(c,open)*(1.0-F)+refl*F+vec3(1.0,0.98,0.90)*gl*(1.0-foam)*0.9;
 	EMISSION += lum*(foam*0.9+ln*2.0+band(0.60,st,0.02)*0.4)*smoothstep(0.2,0.6,dp); ALPHA = 1.0;
+
+#ifdef OLD_GL
+	EMISSION = enc(EMISSION); ALBEDO = enc(ALBEDO);
+#endif
 }

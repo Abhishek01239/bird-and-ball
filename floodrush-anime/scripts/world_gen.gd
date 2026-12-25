@@ -146,6 +146,7 @@ var planner := Planner.new()
 var lod := 2
 var ahead := AHEAD
 var lib := {} ## shared meshes: key -> [near, far]
+var soft := {} ## lowest level: far models taken apart, key -> [[material, positions, normals, colours, uvs, indices]..]
 var time := 0.
 var sun_mask := 1
 var haz: Array = [] ## live dangers from creatures: {s, x, hw, hl, top, armed}
@@ -263,7 +264,63 @@ func _local(q: Sec) -> Vector3:
 	var o: Array = q.root.get_meta("o")
 	return Vector3(o[0] - T.ox, o[1] - T.oy, o[2] - T.oz)
 
+## Weak phones pay for every single draw call. A house is ten small pieces of different materials, so on the lowest level the far models become part of their section's own mesh, which draws each material once.
+func _soften() -> void:
+	var name_of := {}
+	for k: String in Mats.m:
+		if Mats.m[k] is Material:
+			name_of[Mats.m[k]] = k
+	soft["done"] = []
+	for key: String in lib:
+		var ms: Array = lib[key]
+		if ms.size() < 2 or _tree(key) or not ms[1] is ArrayMesh or (ms[1] as ArrayMesh).get_surface_count() < 3:
+			continue
+		var a: ArrayMesh = ms[1]
+		var parts := []
+		for i in a.get_surface_count():
+			var k: String = name_of.get(a.surface_get_material(i), "")
+			var A := a.surface_get_arrays(i)
+			if k == "" or A[Mesh.ARRAY_INDEX] == null or A[Mesh.ARRAY_NORMAL] == null or A[Mesh.ARRAY_TEX_UV] == null or A[Mesh.ARRAY_TEX_UV2] != null:
+				parts.clear()
+				break
+			parts.append([k, A[Mesh.ARRAY_VERTEX], A[Mesh.ARRAY_NORMAL], A[Mesh.ARRAY_COLOR], A[Mesh.ARRAY_TEX_UV], A[Mesh.ARRAY_INDEX]])
+		if not parts.is_empty():
+			soft[key] = parts
+
+func _bake(g: Geo, key: String, L: Array) -> void:
+	for e in L:
+		var T0: Transform3D = e[0]
+		var turn := Transform3D(T0.basis.orthonormalized(), Vector3.ZERO)
+		var tint: Color = e[1]
+		for d in soft[key]:
+			var B := g.buf(d[0])
+			var at := B.v.size()
+			B.v.append_array(T0 * (d[1] as PackedVector3Array))
+			B.n.append_array(turn * (d[2] as PackedVector3Array))
+			B.u.append_array(d[4])
+			var n: int = (d[1] as PackedVector3Array).size()
+			var tan := PackedFloat32Array([1., 0., 0., 1.])
+			while tan.size() < n * 4:
+				tan.append_array(tan)
+			B.t.append_array(tan.slice(0, n * 4))
+			var col := PackedColorArray()
+			if d[3] == null:
+				col.resize(n)
+				col.fill(tint)
+			else:
+				col = (d[3] as PackedColorArray).duplicate()
+				if tint != Color.WHITE:
+					for i in n:
+						col[i] *= tint
+			B.c.append_array(col)
+			var ix: PackedInt32Array = (d[5] as PackedInt32Array).duplicate()
+			for i in ix.size():
+				ix[i] += at
+			B.ix.append_array(ix)
+
 func _begin(q: Sec) -> void:
+	if lod == 0 and soft.is_empty():
+		_soften()
 	var c := Ctx.new()
 	c.sec = q
 	c.lod = lod
@@ -282,8 +339,6 @@ func _build(c: Ctx) -> void:
 	if watch:
 		c.sec.set_meta("audit", Guard.audit(c, lib))
 	Zones.surface(c)
-	for k in [["o", c.o], ["i", c.i], ["f", c.f], ["fall", c.fall]]:
-		c.mesh[k[0]] = (k[1] as Geo).commit() if not (k[1] as Geo).b.is_empty() else null
 	var mm := {}
 	var way := []
 	for i in range(c.sec.s0, c.sec.s1 + 4, 4):
@@ -312,9 +367,14 @@ func _build(c: Ctx) -> void:
 			out.append([_many(near, ms[0]), 1])
 			out.append([_many(near, ms[1]), 2])
 		if not away.is_empty():
-			out.append([_many(away, ms[1]), 3])
+			if c.lod == 0 and soft.has(key):
+				_bake(c.i if c.sec.dark > .5 else c.o, key, away)
+			else:
+				out.append([_many(away, ms[1]), 3])
 		mm[key] = out
 	c.mesh["mm"] = mm
+	for k in [["o", c.o], ["i", c.i], ["f", c.f], ["fall", c.fall]]:
+		c.mesh[k[0]] = (k[1] as Geo).commit() if not (k[1] as Geo).b.is_empty() else null
 	for e in c.dyn:
 		if e[1] is Geo:
 			e[1] = (e[1] as Geo).commit()
@@ -488,6 +548,7 @@ func hang(s: float, x: float, up: float, kind := 0) -> void:
 ## moving solids, spinning machinery, bobbing collectibles
 func tick(dt: float, s: float) -> void:
 	time += dt
+	RenderingServer.global_shader_parameter_set("tide", time)
 	for q in secs:
 		if not q.ready or q.s0 > s + 110.:
 			continue

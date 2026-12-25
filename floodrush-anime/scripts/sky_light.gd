@@ -24,7 +24,6 @@ var murk := 0. ## dust or powder in the air, 0..1
 var far := {}
 var far_y := {}
 var last := []
-var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 static var texs := {}
 
 func _ready() -> void:
@@ -118,7 +117,7 @@ func update(a: int, b: int, k: float, d: float, at: Vector3, dt: float) -> void:
 	_g("wet", L.call("wet"))
 	_g("snowfall", (1. - k if A in [Z[4], Z[9]] else 0.) + (k if B in [Z[4], Z[9]] else 0.))
 	sun.light_color = suc
-	sun.light_energy = se * (.75 if compat else 1.)
+	sun.light_energy = se
 	sun.visible = se > .02
 	sun.look_at_from_position(Vector3.ZERO, -dir)
 	env.fog_light_color = hz.linear_to_srgb()

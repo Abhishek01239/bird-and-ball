@@ -1,5 +1,20 @@
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define OLD_GL
+#endif
+#ifdef OLD_GL
+vec3 dec(vec3 c){ return c*(c*(c*0.305306011+0.682171111)+0.012522878); }
+vec4 dec4(vec4 c){ return vec4(dec(c.rgb),c.a); }
+vec3 enc(vec3 c){ return max(1.055*pow(max(c,vec3(0.0)),vec3(0.416666667))-0.055,vec3(0.0)); }
+#define LN3(c) dec(c)
+#define LN4(c) dec4(c)
+#define LNG(c,g) mix(dec4(c),c,g)
+#else
+#define LN3(c) c
+#define LN4(c) c
+#define LNG(c,g) c
+#endif
 // The one light every surface shares: a lit tone, a coloured shadow tone and a narrow soft edge between them.
 global uniform vec3 amb_col; global uniform vec3 sun_dir; global uniform vec4 sun_col : source_color; global uniform float sun_e; global uniform vec4 sky_hor : source_color;
 const vec3 INDOOR = vec3(0.20,0.23,0.34);
@@ -25,8 +40,12 @@ void fragment(){
 	else if(kind==3){ hi = band(0.975,nh,0.01); rim = 0.2; }
 	else if(kind==4){ c = mix(c,c*1.18+0.02,band(0.35,dot(n,up),0.04)); hi = band(0.968,dot(n,normalize(up+VIEW*0.8)),0.004); rim = 0.45; }
 	else if(kind==5){ hi = band(0.93,dot(n,up),0.02)*0.45; rim = 0.4; }
-	else if(kind==6){ vec3 wr = (INV_VIEW_MATRIX*vec4(reflect(-VIEW,n),0.0)).xyz; c = mix(vec3(0.04,0.10,0.20),sky_hor.rgb,band(0.22,wr.y,0.05)*0.55+0.15); }
+	else if(kind==6){ vec3 wr = (INV_VIEW_MATRIX*vec4(reflect(-VIEW,n),0.0)).xyz; c = mix(vec3(0.04,0.10,0.20),LN4(sky_hor).rgb,band(0.22,wr.y,0.05)*0.55+0.15); }
 	ALBEDO = c; float o = COLOR.a*COLOR.a;
 	vec3 sh = shade(c,1.0); if(kind==10) sh = mix(sh,c*vec3(0.74,0.44,0.44),0.45);
-	EMISSION = (kind==9 ? c*1.2 : vec3(0.0))+dim*(sh+hi*vec3(0.85)*step(0.02,sun_e)+(sky_hor.rgb*0.30+sun_col.rgb*sun_e*0.55)*rimlight(n,VIEW,kind==4?0.24:0.40)*rim*o*band(-0.1,dot(n,sv)+0.25,0.1));
+	EMISSION = (kind==9 ? c*1.2 : vec3(0.0))+dim*(sh+hi*vec3(0.85)*step(0.02,sun_e)+(LN4(sky_hor).rgb*0.30+LN4(sun_col).rgb*sun_e*0.55)*rimlight(n,VIEW,kind==4?0.24:0.40)*rim*o*band(-0.1,dot(n,sv)+0.25,0.1));
+
+#ifdef OLD_GL
+	EMISSION = enc(EMISSION); ALBEDO = enc(ALBEDO);
+#endif
 }

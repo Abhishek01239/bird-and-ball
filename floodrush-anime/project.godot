@@ -65,6 +65,10 @@ wet={"type": "float","value": 0.0}
 wind={"type": "float","value": 1.0}
 snowfall={"type": "float","value": 0.0}
 pusher={"type": "vec4","value": Vector4(0, -999, 0, 1)}
+tide={
+"type": "float",
+"value": 0.0
+}
 amb_col={
 "type": "vec3",
 "value": Vector3(0.4, 0.5, 0.6)
